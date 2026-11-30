@@ -233,7 +233,15 @@ Tests: `python3 tests/run.py` (fast, no models; `--gui` for the GTK tests under 
 
 NowCaption's own code is MIT licensed. Everything else it ships with, and the speech its model
 was trained on, is listed in [MODEL-LICENSES.md](MODEL-LICENSES.md). How speech model v4 was trained,
-chosen and exported is in its [model card](MODEL-CARD-v4.md) (v3's, used by 1.2.0 and 1.2.1:
-[MODEL-CARD-v3.md](MODEL-CARD-v3.md)).
+chosen and exported is in its [model card](MODEL-CARD-v4.md). Speech model v3, used by 1.2.0 and
+1.2.1, has its own card: [MODEL-CARD-v3.md](MODEL-CARD-v3.md).
+
+## Official NowCaption
 
 NowCaption™ is a trademark of Techlm77, in use since [11 October 2026](https://github.com/Techlm77/NowCaption/releases/tag/v1.0.0).
+The official NowCaption is only available from this GitHub repository and
+[techlm77.co.uk/nowcaption](https://techlm77.co.uk/nowcaption/). Other websites or apps using the
+NowCaption name are not made by Techlm77 and are not connected to this project.
+
+Anyone can use, change and share NowCaption's code under the MIT license, and forks are welcome.
+Please just make clear that yours is a fork, and don't present it as the official NowCaption.
