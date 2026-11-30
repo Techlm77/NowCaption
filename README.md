@@ -1,6 +1,6 @@
 # NowCaption
 
-Live captions for Linux. NowCaption shows what is being said in videos, calls,
+Live captions for Linux. NowCaption™ shows what is being said in videos, calls,
 streams and games, or into your microphone, in a small window that floats over
 your desktop. It is made for people who are deaf or hard of hearing.
 
@@ -235,3 +235,5 @@ NowCaption's own code is MIT licensed. Everything else it ships with, and the sp
 was trained on, is listed in [MODEL-LICENSES.md](MODEL-LICENSES.md). How speech model v4 was trained,
 chosen and exported is in its [model card](MODEL-CARD-v4.md) (v3's, used by 1.2.0 and 1.2.1:
 [MODEL-CARD-v3.md](MODEL-CARD-v3.md)).
+
+NowCaption™ is a trademark of Techlm77, in use since 11 October 2026.

@@ -177,6 +177,7 @@ class NowCaption(Adw.Application):
         about = Adw.AboutDialog(
             application_name='NowCaption', application_icon=APP_ID, version=__version__,
             developer_name='Techlm77', license_type=Gtk.License.MIT_X11,
+            copyright='© 2026 Techlm77\nNowCaption™ is a trademark of Techlm77, in use since 11 October 2026.',
             website='https://github.com/Techlm77/NowCaption',
             issue_url='https://github.com/Techlm77/NowCaption/issues',
             comments='Live captions for anything your computer plays, or your microphone. '
