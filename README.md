@@ -236,4 +236,4 @@ was trained on, is listed in [MODEL-LICENSES.md](MODEL-LICENSES.md). How speech 
 chosen and exported is in its [model card](MODEL-CARD-v4.md) (v3's, used by 1.2.0 and 1.2.1:
 [MODEL-CARD-v3.md](MODEL-CARD-v3.md)).
 
-NowCaption™ is a trademark of Techlm77, in use since 11 October 2026.
+NowCaption™ is a trademark of Techlm77, in use since [11 October 2026](https://github.com/Techlm77/NowCaption/releases/tag/v1.0.0).
