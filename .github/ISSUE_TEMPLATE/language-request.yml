@@ -1,0 +1,36 @@
+name: Language request
+description: Ask for a finished language to come to NowCaption first
+title: "Language request: "
+labels: ["language request"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for asking! The languages listed here have finished training and are coming in NowCaption 1.2.5 (see [nowcaption.co.uk](https://nowcaption.co.uk/#languages)). The one you ask for goes to the front of the queue, and I'll reply on this issue when I start on it.
+  - type: dropdown
+    id: language
+    attributes:
+      label: Language
+      description: The language you'd like captions in.
+      options:
+        - Spanish
+        - Portuguese
+        - French
+        - German
+        - Italian
+        - Russian
+        - Ukrainian
+        - Polish
+        - Dutch
+        - Swedish
+        - Danish
+        - Czech
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Anything else? (optional)
+      description: For example, what you'd use it for, or the country or accent you speak it with.
+    validations:
+      required: false
