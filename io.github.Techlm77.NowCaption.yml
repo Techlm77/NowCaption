@@ -16,6 +16,10 @@ finish-args:
   # Docked against a floating Plasma panel, the captions turn its floating off (Plasma only counts
   # windows as touching it) and back on after, through Plasma's desktop scripting.
   - --talk-name=org.kde.plasmashell
+  # Only to download a language: More options fetches the list of languages and the language
+  # packs from NowCaption's GitHub releases, and only when the user presses Download, Update or
+  # Check for updates. Never at start or in the background, and audio never leaves the computer.
+  - --share=network
 cleanup:
   - /include
   - /lib/pkgconfig
