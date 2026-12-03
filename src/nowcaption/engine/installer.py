@@ -23,6 +23,7 @@ from __future__ import annotations
 import hashlib
 import http.client
 import logging
+import os
 import secrets
 import shutil
 import ssl
@@ -70,12 +71,39 @@ class HttpsRedirects(urllib.request.HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
+# Where Linux systems keep the certificates of the authorities https trusts. The AppImage's
+# OpenSSL comes from Ubuntu and only looks in Ubuntu's place (/usr/lib/ssl), which Arch, Fedora,
+# openSUSE and others don't have, so without these every download there would fail.
+CA_BUNDLES = (
+    '/etc/ssl/certs/ca-certificates.crt',  # Debian, Ubuntu, Mint, Arch, Gentoo, Void, the Flatpak runtime
+    '/etc/pki/tls/certs/ca-bundle.crt',  # Fedora, RHEL
+    '/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem',  # Fedora, RHEL, CentOS
+    '/etc/ssl/ca-bundle.pem',  # openSUSE
+    '/var/lib/ca-certificates/ca-bundle.pem',  # openSUSE
+    '/etc/ssl/cert.pem',  # Alpine, Arch
+)
+
+
+def tls_context(bundles: tuple[str, ...] = CA_BUNDLES) -> ssl.SSLContext:
+    """A verifying https context: OpenSSL's own defaults (and SSL_CERT_FILE / SSL_CERT_DIR), plus
+    the system's certificate bundle from the first place in bundles that has one."""
+    context = ssl.create_default_context()
+    for path in bundles:
+        if os.path.isfile(path):
+            try:
+                context.load_verify_locations(cafile=path)
+                break
+            except (OSError, ssl.SSLError):
+                LOG.warning('Could not read the certificates in %s', path)
+    return context
+
+
 def opener(url: str) -> urllib.request.OpenerDirector:
-    """An opener for url with only what downloads need: https (and plain http only for an http
-    address, which only tests give), proxies, and redirects to https only."""
+    """An opener for url with only what downloads need: https that checks certificates (and plain
+    http only for an http address, which only tests give), proxies, and redirects to https only."""
     o = urllib.request.OpenerDirector()
-    handlers = [urllib.request.ProxyHandler(), urllib.request.HTTPSHandler(), HttpsRedirects(),
-                urllib.request.HTTPDefaultErrorHandler(), urllib.request.HTTPErrorProcessor()]
+    handlers = [urllib.request.ProxyHandler(), urllib.request.HTTPSHandler(context=tls_context()),
+                HttpsRedirects(), urllib.request.HTTPDefaultErrorHandler(), urllib.request.HTTPErrorProcessor()]
     if urllib.parse.urlsplit(url).scheme == 'http':
         handlers.append(urllib.request.HTTPHandler())
     for handler in handlers:

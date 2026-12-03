@@ -296,5 +296,38 @@ class InstallerTests(unittest.TestCase):
         self.assertTrue(built_in.folder.is_dir())
 
 
+
+class CertificateTests(unittest.TestCase):
+    """The AppImage's OpenSSL (Ubuntu's) only looks for certificates in /usr/lib/ssl, which most
+    other systems don't have: https must also use the system's own bundle, or every download fails."""
+
+    def system_bundle(self):
+        for path in installer.CA_BUNDLES:
+            if os.path.isfile(path):
+                return path
+        self.skipTest('no certificate bundle on this system')
+
+    def test_the_system_bundle_is_loaded_even_when_openssl_has_no_certificates(self):
+        bundle = self.system_bundle()
+        with patch.dict(os.environ, {'SSL_CERT_FILE': '/nonexistent.pem', 'SSL_CERT_DIR': '/nonexistent'}):
+            self.assertEqual(installer.tls_context(()).cert_store_stats()['x509_ca'], 0)  # the AppImage's case
+            context = installer.tls_context(('/nonexistent/one.pem', bundle))
+        self.assertGreater(context.cert_store_stats()['x509_ca'], 0)
+        self.assertTrue(context.check_hostname)
+        self.assertEqual(context.verify_mode, installer.ssl.CERT_REQUIRED)
+
+    def test_an_unreadable_bundle_is_skipped(self):
+        with tempfile.NamedTemporaryFile('w', suffix='.pem') as bad:
+            bad.write('not a certificate')
+            bad.flush()
+            context = installer.tls_context((bad.name,))
+        self.assertTrue(context.check_hostname)
+
+    def test_downloads_use_it(self):
+        with patch.object(installer, 'tls_context', wraps=installer.tls_context) as made:
+            installer.opener('https://example.invalid/')
+        made.assert_called_once()
+
+
 if __name__ == '__main__':
     unittest.main()
