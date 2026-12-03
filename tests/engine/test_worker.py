@@ -8,6 +8,7 @@ WorkerCommandTests from 1.1.2 and SustainedOverloadTests from 1.1.6.
 """
 import threading
 import unittest
+from pathlib import Path
 from types import SimpleNamespace as NS
 from unittest.mock import patch
 
@@ -548,6 +549,123 @@ class RecogniseTests(unittest.TestCase):
         events.snapshot(self.worker)
         events.snapshot(self.worker)  # and the new source's stream has been made
         self.assertEqual(rec.script, ['old ', 'new '])
+
+
+def fake_pack(language='fr', name='French', version=4):
+    return engine.Pack(f'nowcaption-{language}-v{version}', language, name, version, Path('/nowhere'), (),
+                       writes='capitals, punctuation and digits')
+
+
+class LanguageSwitchTests(unittest.TestCase):
+    """1.2.5: set_language swaps the speech model on the worker thread, one model in memory at a
+    time; the session's lines carry on, and a pack that will not load leaves the old language."""
+
+    def setUp(self):
+        self.models = {None: lambda: (FakeRecognizer(['hello '] * 20), FakePunct()),
+                       'fr': lambda: (FakeRecognizer(['Bonjour '] * 20), None)}
+        self.loads, self.at_load = [], []
+
+    def tearDown(self):
+        if getattr(self, 'worker', None):
+            self.worker.stop()
+            self.worker.join(2)
+
+    def load(self):
+        language = self.worker.pack and self.worker.pack.language
+        self.loads.append(language)
+        old = self.worker.captioner
+        self.at_load.append((self.worker.models is None, old is None or (old.rec, old.punct) == (None, None)))
+        return self.models[language]()
+
+    def start(self, pack=None):
+        self.events = Events()
+        self.worker = engine.RecognitionWorker(self.events, load=self.load, pack=pack)
+        self.worker.start()
+        self.events.wait('ready')
+        self.worker.set_source(1)
+        return self.events
+
+    def test_a_switch_loads_the_new_model_after_the_old_one_goes_and_keeps_the_lines(self):
+        events = self.start()
+        self.worker.feed(1, SPEECH)
+        events.wait('caption', lambda v: 'Hello' in v[1])
+        fr = fake_pack()
+        self.worker.set_language(fr)
+        self.assertIs(events.wait('language'), fr)
+        self.assertEqual(self.loads, [None, 'fr'])
+        self.assertEqual(self.at_load[1], (True, True))  # nothing of the old model was kept
+        self.assertTrue(self.worker.captioner.cased)
+        self.assertIsNone(self.worker.captioner.punct)
+        self.assertFalse(self.worker.switching)
+        self.worker.feed(1, SPEECH)
+        events.wait('caption', lambda v: 'Bonjour' in v[1])
+        text = events.snapshot(self.worker)
+        self.assertEqual([line.split('] ', 1)[1] for line in text.splitlines()], ['Hello.', 'Bonjour'])
+        self.worker.set_language(None)
+        self.assertIsNone(events.wait('language'))
+        self.assertFalse(self.worker.captioner.cased)
+        self.assertIsNotNone(self.worker.captioner.punct)
+
+    def test_the_same_language_again_loads_nothing(self):
+        events = self.start()
+        self.worker.set_language(None)
+        self.assertIsNone(events.wait('language'))
+        self.assertEqual(self.loads, [None])
+
+    def test_a_pack_that_will_not_load_leaves_the_language_before_it(self):
+        def broken():
+            raise RuntimeError('the model file is damaged')
+        self.models['fr'] = broken
+        events = self.start()
+        fr = fake_pack()
+        self.worker.set_language(fr)
+        pack, message = events.wait('language-error')
+        self.assertIs(pack, fr)
+        self.assertEqual(message, 'Could not load the French speech model: the model file is damaged.')
+        self.assertEqual(self.loads, [None, 'fr', None])
+        self.assertIsNone(self.worker.pack)
+        self.worker.feed(1, SPEECH)
+        events.wait('caption', lambda v: 'Hello' in v[1])
+
+    def test_audio_while_the_new_model_loads_is_let_go(self):
+        loading, go_on = threading.Event(), threading.Event()
+        def slow():
+            loading.set()
+            go_on.wait(3)
+            return FakeRecognizer(['Bonjour '] * 20), None
+        self.models['fr'] = slow
+        events = self.start()
+        self.worker.set_language(fake_pack())
+        self.assertTrue(loading.wait(3))
+        for _ in range(5):
+            self.worker.feed(1, SPEECH)
+        go_on.set()
+        events.wait('language')
+        self.assertEqual(self.worker.backlog, 0)
+        self.worker.feed(1, SPEECH)
+        events.wait('caption', lambda v: 'Bonjour' in v[1])
+        self.assertEqual(events.snapshot(self.worker).count('Bonjour'), 1)
+
+    def test_a_saved_pack_that_will_not_load_at_start_falls_back_to_english(self):
+        self.models['fr'] = lambda: (_ for _ in ()).throw(OSError('no such file'))
+        self.events = Events()
+        self.worker = engine.RecognitionWorker(self.events, load=self.load, pack=fake_pack())
+        self.worker.start()
+        pack, message = self.events.wait('language-error')
+        self.assertEqual(pack.language, 'fr')
+        self.assertIn('Could not load the French speech model', message)
+        self.events.wait('ready')
+        self.assertEqual(self.loads, ['fr', None])
+        self.assertIsNone(self.worker.pack)
+
+    def test_by_default_the_pack_is_what_loads(self):
+        fr = fake_pack()
+        with patch.object(engine.worker, 'load_models', return_value=(FakeRecognizer(), None)) as load:
+            events = Events()
+            self.worker = engine.RecognitionWorker(events, pack=fr)
+            self.worker.start()
+            events.wait('ready')
+        self.assertIs(load.call_args.args[1], fr)
 
 
 if __name__ == '__main__':

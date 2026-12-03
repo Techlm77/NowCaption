@@ -278,5 +278,66 @@ class WarmUpTests(unittest.TestCase):
         self.assertEqual([len(x) for x in rec.accepted], [int(engine.WARMUP_S * engine.RATE) + 640] * 2)
 
 
+class CasedModelTests(unittest.TestCase):
+    """1.2.5's language packs write their own capitals and punctuation. Their words are shown as
+    written; a sentence's final mark that only came once the next sentence began goes back to the
+    end of its line, and an opening ¿ or ¡ written straight after the word before gets a space."""
+
+    def make(self, script):
+        self.updates = []
+        return engine.Captioner(FakeRecognizer(script), FakePunct(), on_update=self.updates.append,
+                                keep_raw=True, cased=True)
+
+    def lines(self, cap):
+        return [line.split('] ', 1)[1] for line in cap.transcript().splitlines()]
+
+    def test_words_are_shown_as_the_model_wrote_them(self):
+        cap = self.make(['das ', 'iPhone ', 'ist ', 'gut'])
+        talk(cap, 4)
+        self.assertEqual(self.lines(cap), ['das iPhone ist gut'])  # no punctuation model, no sentence case
+
+    def test_a_late_full_stop_goes_back_to_the_end_of_its_line(self):
+        cap = self.make(['Das ', 'ist ', 'gut', '. Und ', 'dann?'])
+        talk(cap, 3)
+        self.assertEqual(self.lines(cap), ['Das ist gut'])
+        cap.feed(SPEECH)
+        self.assertTrue(self.updates[-1].startswith('Das ist gut. Und'), self.updates[-1])
+        talk(cap, 1)
+        self.assertEqual(self.lines(cap), ['Das ist gut.', 'Und dann?'])
+        self.assertEqual(cap.raw_text(), 'Das ist gut. Und dann?')
+
+    def test_a_late_mark_on_its_own_ends_the_line_too(self):
+        cap = self.make(['Wie ', 'geht', '?', 'Gut.'])
+        talk(cap, 2)
+        talk(cap, 1)  # the question mark alone, then another pause
+        talk(cap, 1)
+        self.assertEqual(self.lines(cap), ['Wie geht?', 'Gut.'])
+
+    def test_a_late_mark_reaches_a_line_already_frozen_only_while_it_is_live(self):
+        cap = self.make(['Eins', 'zwei', 'drei', '.', 'vier'])
+        for _ in range(3):
+            talk(cap, 1)
+        self.assertEqual(cap.count - cap.settled, cap.LIVE_LINES)  # the newest lines are still live
+        talk(cap, 1)
+        talk(cap, 1)
+        self.assertEqual(self.lines(cap), ['Eins', 'zwei', 'drei.', 'vier'])
+
+    def test_a_mark_before_any_words_is_dropped(self):
+        cap = self.make(['. ', 'Hallo'])
+        talk(cap, 2)
+        self.assertEqual(self.lines(cap), ['Hallo'])
+
+    def test_an_opening_question_mark_gets_a_space_after_a_comma(self):
+        cap = self.make(['Bueno', ',¿', 'qué ', 'tal?', ' ¿Y ', 'tú?¡', 'Hola!'])
+        talk(cap, 7)
+        self.assertEqual(self.lines(cap), ['Bueno, ¿qué tal? ¿Y tú? ¡Hola!'])
+
+    def test_english_is_not_changed(self):
+        cap = engine.Captioner(FakeRecognizer(['hello ', '. there']), FakePunct())
+        talk(cap, 1)
+        talk(cap, 1)
+        self.assertEqual(self.lines(cap), ['Hello', '. there.'])  # the mark stays where it came
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=2)

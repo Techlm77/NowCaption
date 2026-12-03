@@ -1,11 +1,15 @@
 """The speech pipeline and transcript storage: audio capture, speech recognition (a sherpa-onnx
-streaming transducer plus a punctuation model), caption text and the history files.
+streaming transducer plus a punctuation model, or a language pack's transducer), caption text and
+the history files; and the language packs: finding them, the list of those that can be
+downloaded, and installing them (installer.py, the only module that goes online).
 
 Uses words only, and no gi but capture.py's GStreamer, imported when a Capture is made, so the
 engine imports with NumPy alone (CONTRIBUTING.md).
 """
 from .captioner import MAX_LINE, PAUSE_S, RATE, WARMUP_S, Captioner
 from .capture import DESKTOP, MICROPHONE, Capture
+from .catalogue import Catalogue, CatalogueError, Offer
+from .catalogue import current as current_catalogue
 from .history import (
     HISTORY_CHOICES,
     HISTORY_DAYS,
@@ -18,31 +22,40 @@ from .history import (
     prune_history,
     session_heading,
 )
+from .installer import Cancelled, InstallError, fetch_catalogue, megabytes
+from .installer import install as install_pack
+from .installer import remove as remove_pack
 from .memory import release_free_memory
 from .models import (
     ASR_DIR,
     ASR_FILES,
     PUNCT_DIR,
     PUNCT_FILES,
+    built_in_dirs,
     complete,
     load_models,
     load_punctuation,
     load_recognizer,
     models_dir,
 )
+from .packs import ENGLISH, Pack, all_packs, find_pack, installed_packs, user_models_dir
+from .packs import credit as pack_credit
 from .tokens import join_tokens
 from .transcript import TranscriptStore, cache_dir, stamp
-from .worker import RecognitionWorker
+from .worker import RecognitionWorker, language_name
 
 __all__ = [
     'MAX_LINE', 'PAUSE_S', 'RATE', 'WARMUP_S', 'Captioner',
     'DESKTOP', 'MICROPHONE', 'Capture',
+    'Catalogue', 'CatalogueError', 'Offer', 'current_catalogue',
     'HISTORY_CHOICES', 'HISTORY_DAYS', 'history_cutoff', 'history_dir', 'history_file',
     'history_files', 'history_span', 'history_title', 'prune_history', 'session_heading',
+    'Cancelled', 'InstallError', 'fetch_catalogue', 'install_pack', 'megabytes', 'remove_pack',
     'release_free_memory',
-    'ASR_DIR', 'ASR_FILES', 'PUNCT_DIR', 'PUNCT_FILES', 'complete', 'load_models',
+    'ASR_DIR', 'ASR_FILES', 'PUNCT_DIR', 'PUNCT_FILES', 'built_in_dirs', 'complete', 'load_models',
     'load_punctuation', 'load_recognizer', 'models_dir',
+    'ENGLISH', 'Pack', 'all_packs', 'find_pack', 'installed_packs', 'user_models_dir', 'pack_credit',
     'join_tokens',
     'TranscriptStore', 'cache_dir', 'stamp',
-    'RecognitionWorker',
+    'RecognitionWorker', 'language_name',
 ]

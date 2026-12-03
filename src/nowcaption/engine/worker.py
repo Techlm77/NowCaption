@@ -1,6 +1,7 @@
 """RecognitionWorker: the one thread that touches the speech models. Other threads send it
 audio and commands; it answers through on_event, on its own thread (the app hands events on to
-GTK). Depends on captioner.py, models.py and words.py.
+GTK). Depends on captioner.py, memory.py, models.py and words.py (a language pack is only named in
+annotations).
 """
 from __future__ import annotations
 
@@ -12,6 +13,7 @@ from typing import TYPE_CHECKING
 
 from ..words import WordFixes
 from .captioner import RATE, Captioner
+from .memory import release_free_memory
 from .models import load_models
 
 if TYPE_CHECKING:  # for annotations only
@@ -19,7 +21,14 @@ if TYPE_CHECKING:  # for annotations only
 
     import numpy as np
 
+    from .packs import Pack
+
 LOG = logging.getLogger(__name__)
+
+
+def language_name(pack: Pack | None) -> str:
+    """The name of a pack's language, or English for none."""
+    return pack.name if pack is not None else 'English'
 
 
 def duration(pcm: bytes | bytearray | memoryview | np.ndarray) -> float:
@@ -42,6 +51,10 @@ class RecognitionWorker(threading.Thread):
       ('load-error', message)    the models could not be loaded; a new source or restart() retries
       ('overload', seconds)      audio arrived faster than it could be recognised and was dropped
       ('recognition-ok', gen)    the new stream processed audio successfully
+      ('language', pack)         set_language(pack) is done: that pack's model (None: English's)
+                                 captions now
+      ('language-error', (pack, message)) a pack's model could not be loaded: the language before it
+                                 carries on (at start, English)
     Audio is tagged with a source generation; blocks from an older source are ignored, so a
     capture thread that is still shutting down can never feed the new source's captions.
     Pending audio is bounded at enqueue time; commands are never dropped for lack of space.
@@ -50,20 +63,24 @@ class RecognitionWorker(threading.Thread):
     MAX_BACKLOG = 50  # at most 2 s of pending 40 ms capture blocks, excluding one in-flight call
 
     def __init__(self, on_event: Callable[[str, object], None], load: Callable[[], tuple] | None = None,
-                 on_trace: Callable[[str], None] | None = None) -> None:
-        """load() returns (recognizer, punctuation or None); by default models.load_models.
-        on_trace(text), for benchmarks only, receives the complete raw text after each caption."""
+                 on_trace: Callable[[str], None] | None = None, pack: Pack | None = None) -> None:
+        """load() returns (recognizer, punctuation or None) for the language in self.pack; by default
+        models.load_models. on_trace(text), for benchmarks only, receives the complete raw text
+        after each caption. pack: the language pack to caption with, None for English."""
         super().__init__(name='nowcaption-recognition', daemon=True)
         self.on_event = on_event
         self.on_trace = on_trace  # optional complete-text trace, used only by benchmarks
-        self.load = load or (lambda: load_models(lambda m: self.on_event('warning', m)))
+        self.pack = pack  # read by load(): the language whose model loads next
+        self.load = load or (lambda: load_models(lambda m: self.on_event('warning', m), self.pack))
         self.inbox = deque()  # ordered commands and at most MAX_BACKLOG audio blocks
         self.lock = threading.Condition()
         self.backlog = 0
         self.discontinuity = self.stopping = False
+        self.switching = False  # another language's model is loading: audio meanwhile is let go
         self.source_gen, self.ui_gen = 0, 0
         self.stream_gen = 0
         self._event_source_gen = 0  # the command/audio being processed, not a newer queued source
+        self.models = None  # (recognizer, punctuation or None) once loaded
         self.captioner, self.broken = None, False
         self.history = None  # the session's history file, or None while history is off
         self.fixes = WordFixes()  # the user's word list
@@ -75,7 +92,7 @@ class RecognitionWorker(threading.Thread):
         """Queue a block of audio from capture generation gen; older generations are ignored."""
         dropped = 0
         with self.lock:
-            if self.stopping or gen != self.source_gen:
+            if self.stopping or gen != self.source_gen or self.switching:
                 return
             if self.backlog >= self.MAX_BACKLOG:
                 # Recognition is slower than real time. Skip all pending audio at once (commands
@@ -139,6 +156,19 @@ class RecognitionWorker(threading.Thread):
         """Use this word list (a WordFixes) from now on."""
         self._put('words', fixes)
 
+    def set_language(self, pack: Pack | None) -> None:
+        """Caption with this language pack from now on (None: English). The words being spoken are
+        finished in the old language first, and its lines are final as they were shown; then its
+        model goes and the new one loads, on this thread, so only one is ever in memory, and the
+        transcript carries on. Audio during the second or so that takes is let go: queued, it
+        would only come out late. If the new model cannot load, the old one loads again."""
+        with self.lock:
+            if self.stopping:
+                return
+            self.switching = True  # audio already queued is still captioned in the old language
+            self.inbox.append(('language', pack))
+            self.lock.notify()
+
     def restart(self, recover_only: bool = False, source_gen: int | None = None) -> None:
         """Manual restart, or a guarded automatic retry for a failed source generation."""
         self._put('recover' if recover_only else 'restart', source_gen)
@@ -167,6 +197,11 @@ class RecognitionWorker(threading.Thread):
                     self._recognise(*value, discontinuity)
             elif kind == 'clear':
                 self._safely(self._handle, kind, value)  # generations apply even when loading failed
+            elif kind == 'language':
+                loaded = self._switch_language(value, loaded)
+                with self.lock:
+                    if not any(k == 'language' for k, _ in self.inbox):  # unless a newer choice is to come
+                        self.switching = False
             elif kind in ('snapshot', 'history', 'words'):
                 self._safely(self._handle, kind, value)
             elif loaded:
@@ -212,22 +247,65 @@ class RecognitionWorker(threading.Thread):
             self.models = (rec, punct)
             self._new_captioner()
         except Exception as e:
+            if self.pack is not None:  # a language pack that will not load: English instead
+                failed, self.pack = self.pack, None
+                LOG.exception('Could not load the %s speech model', failed.name)
+                self.on_event('language-error', (failed, f'Could not load the {failed.name} speech model: {e}.'))
+                return self._load()
             LOG.exception('Could not load the speech model')
             self.on_event('load-error', f'Could not load the speech model: {e}.')
             return False
         self.on_event('ready', None)
         return True
 
-    def _new_captioner(self):
+    def _switch_language(self, pack, loaded):
+        """Caption with pack's model in place of the current one; returns whether a model is loaded."""
+        if loaded and pack == self.pack:
+            self.on_event('language', pack)
+            return True
+        before, self.pack = self.pack, pack
+        if not loaded:  # nothing loaded (an earlier load failed): an ordinary load, with its events
+            loaded = self._load()
+            if loaded and self.pack == pack:
+                self.on_event('language', pack)
+            return loaded
+        old = self.captioner
+        if old and not self.broken:
+            self._safely(old.flush)  # the last words heard, in the old language
+        if old:
+            self._safely(old.finish)  # its lines are final, as they were shown
+            old.release()
+        self.models = None  # the old model goes before the new one loads
+        release_free_memory()
+        try:
+            self.models = self.load()
+        except Exception as e:
+            LOG.exception('Could not load the %s speech model', language_name(pack))
+            self.pack = before
+            self.on_event('language-error', (pack, f'Could not load the {language_name(pack)} speech model: {e}.'))
+            try:
+                self.models = self.load()
+            except Exception as e2:  # nor the one before: a restart or a new source tries again
+                LOG.exception('Could not load the speech model again')
+                self.on_event('load-error', f'Could not load the speech model: {e2}.')
+                return False
+            self._safely(self._new_captioner, False)
+            return True
+        self._safely(self._new_captioner, False)
+        release_free_memory()
+        self.on_event('language', pack)
+        return True
+
+    def _new_captioner(self, same_models=True):
         self.stream_gen += 1
         rec, punct = self.models
         old = self.captioner
         new = Captioner(rec, punct, on_update=self._caption,
                         on_warning=lambda m: self.on_event('warning', m),
                         store=old.store if old else None, keep_raw=self.on_trace is not None,
-                        fixes=self.fixes)
-        if old:  # keep the session transcript when recovering from an error
-            new.continue_from(old)
+                        fixes=self.fixes, cased=self.pack is not None and self.pack.cased)
+        if old:  # keep the session transcript when recovering from an error or changing language
+            new.continue_from(old, same_models)
         else:
             new.store.set_history(self.history)
         self.captioner = new

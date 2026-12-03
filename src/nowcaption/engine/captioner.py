@@ -5,6 +5,9 @@ The recognizer stream is never reset at pauses. Resetting drops the first words
 of the next phrase (it doubled the word error rate in testing), so pauses only
 split caption lines. Silence is fed briefly to flush words, then recognition waits.
 
+A language pack's model writes its own capitals and punctuation (cased): its words are shown as
+written, with no punctuation model, apart from two habits put right (see LATE_MARKS and OPENERS).
+
 No threads: RecognitionWorker (worker.py) owns the Captioner. Depends on words.py and
 transcript.py only.
 """
@@ -31,6 +34,15 @@ WARMUP_S = 0.96         # silence before a new stream's first audio (12 encoder 
                         # LibriSpeech test-other in 5 of 6 continuous runs, so 0.96 s stays
 PAUSE_S = 0.8           # no new words for this long starts a new caption line
 MAX_LINE = 160          # characters before a running line is split anyway
+# A model that writes its own punctuation often ends a sentence only once it hears the next one
+# begin: after a pause, the full stop or question mark came first in the next line in 30 of 39
+# German and 15 of 39 Spanish test sentences (FLEURS, 1.2.5's packs). It goes back to the end of
+# the line it belongs to.
+LATE_MARKS = re.compile(r'\s*([.?!,;:…»)]+)(?=\s|$)')
+# Opening question and exclamation marks that the model wrote straight after the word or mark
+# before them (Spanish ",¿cierto?"): a space goes in front of them. It only adds a space in front of
+# a mark already there, so text read earlier stays the start of the text read later.
+OPENERS = re.compile(r'(?<=[^\s¿¡(«"“])([¿¡])')
 
 
 def tidy(text: str) -> str:
@@ -51,12 +63,14 @@ class Captioner:
 
     def __init__(self, recognizer, punctuation=None, on_update: Callable[[str], None] | None = None,
                  on_warning: Callable[[str], None] | None = None, store: TranscriptStore | None = None,
-                 keep_raw: bool = False, fixes: WordFixes | None = None) -> None:
+                 keep_raw: bool = False, fixes: WordFixes | None = None, cased: bool = False) -> None:
         """recognizer: a sherpa-onnx OnlineRecognizer (see models.load_recognizer); punctuation: an
         OnlinePunctuation, or None for sentence case only. on_warning(message) says when something
         degrades; store keeps the finished lines (a new TranscriptStore by default); keep_raw also
-        keeps the raw text, for raw_text()."""
+        keeps the raw text, for raw_text(). cased: the recognizer writes its own capitals and
+        punctuation (a language pack's), so its words are shown as written."""
         self.rec, self.punct = recognizer, punctuation
+        self.cased = cased
         self.fixes = fixes or WordFixes()  # the user's word list
         self.on_update, self.on_warning = on_update, on_warning
         # settled lines, until cleared
@@ -81,8 +95,11 @@ class Captioner:
 
     def format(self, text: str) -> str:
         """The model's words punctuated and cased, then spelled the word list's way. Without the
-        punctuation model (or once it has failed), and for mixed-case text, tidy() does the casing."""
+        punctuation model (or once it has failed), and for mixed-case text, tidy() does the casing.
+        A cased model's words are kept as it wrote them."""
         text = text.strip()
+        if self.cased:
+            return self.spell(text)
         if self.punct and text and (text.islower() or text.isupper()):
             try:
                 return self.spell(self.punct.add_punctuation_with_case(text.lower()).rstrip(',;'))
@@ -161,10 +178,17 @@ class Captioner:
             self.add_line(raw)
         self.partial, self.partial_since = '', None
 
-    def continue_from(self, old: Captioner) -> None:
-        """Carry a replaced captioner's session over: its lines and frozen punctuation."""
-        old.commit_partial()
-        self.store, self.punct, self.raw = old.store, old.punct, old.raw
+    def continue_from(self, old: Captioner, same_models: bool = True) -> None:
+        """Carry a replaced captioner's session over: its lines and frozen punctuation. With the
+        same models, punctuation stays off if it was turned off after an error. Another language's
+        models keep their own punctuation (or none), and the old language's lines are final, as
+        they were last shown."""
+        if same_models:
+            old.commit_partial()
+            self.punct = old.punct
+        else:
+            old.finish()
+        self.store, self.raw = old.store, old.raw
         self.fixes = old.fixes
         self.recent, self.first, self.settled = old.recent, old.first, old.settled
         self.shown, self.live = old.shown.copy(), old.live.copy()
@@ -202,6 +226,12 @@ class Captioner:
         del self.recent[:keep - self.first]
         self.first = keep
 
+    def release(self) -> None:
+        """Let go of the models and the stream, so their memory can go before another language's
+        model loads. Call finish() first: the session's lines stay, as they were last shown, for
+        continue_from; feeding audio fails from now on."""
+        self.rec = self.stream = self.punct = None
+
     def _decode(self, samples, force=False):
         rec, s = self.rec, self.stream
         if not self.primed:  # silence in front of the stream's first block: see WARMUP_S
@@ -215,8 +245,16 @@ class Captioner:
             ran = self.decoded = True
         if ran or self.result is None:  # only a decode changes it: one 40 ms block in four here
             self.result = rec.get_result(s)
+            if self.cased:
+                self.result = OPENERS.sub(r' \1', self.result)
         text = self.result
         new, committed = text[self.done:], False
+        late = LATE_MARKS.match(new) if self.cased else None
+        if late:  # the end of the newest finished line's sentence (a stray mark, if there is none)
+            if self.count > self.settled:
+                self.end_line(late.group(1))
+            self.done += late.end()
+            new = text[self.done:]
         self.quiet = 0.0 if new != self.partial else self.quiet + len(samples) / RATE
         if new.strip() and (force or self.quiet >= PAUSE_S or len(new) > MAX_LINE):
             cut = len(new)
@@ -239,6 +277,14 @@ class Captioner:
             self.partial = new
             if self.on_update:
                 self.on_update(self.caption_text(growing=not committed))
+
+    def end_line(self, marks: str) -> None:
+        """Add marks (a full stop, say) to the end of the newest finished line, still live."""
+        at = self.count - 1 - self.first
+        ts, unused, raw = self.recent[at]
+        self.recent[at] = (ts, unused, raw + marks)
+        if self.raw:
+            self.raw[-1] += marks
 
     def caption_text(self, growing: bool = False) -> str:
         """The last few lines and the words still coming, punctuated together as one passage,

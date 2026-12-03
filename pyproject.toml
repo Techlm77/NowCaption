@@ -18,6 +18,10 @@ nowcaption = "nowcaption.launch:main"
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.setuptools.package-data]
+# The list of languages that can be downloaded, as it was when this version was released.
+"nowcaption.engine" = ["languages.json"]
+
 [tool.ruff]
 # The code wraps at about 120 characters (99% of lines are under 114); no formatter is used.
 line-length = 120

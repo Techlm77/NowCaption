@@ -5,6 +5,7 @@ model only turns punctuation off (the reliability review, finding 8).
 import os
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 import support.sandbox  # noqa: F401 - private XDG folders and a quiet log for this process
 from nowcaption import engine
@@ -57,6 +58,22 @@ class ModelFileTests(unittest.TestCase):
         self.assertIsInstance(rec, FakeRecognizer)
         self.assertIsNone(punct)
         self.assertIn('Punctuation is off', warnings[0])
+
+    def test_a_language_pack_loads_its_own_model_and_no_punctuation_model(self):
+        folder = self.root / 'nowcaption-fr-v4'
+        pack = engine.Pack('nowcaption-fr-v4', 'fr', 'French', 4, folder, ())
+        with patch.object(engine.models, 'load_recognizer', return_value=FakeRecognizer()) as rec, \
+                patch.object(engine.models, 'load_punctuation') as punct:
+            self.assertEqual(engine.load_models(pack=pack), (rec.return_value, None))
+        rec.assert_called_once_with(folder=folder)
+        punct.assert_not_called()
+
+    def test_a_pack_folder_missing_a_model_file_is_not_loaded(self):
+        folder = self.root / 'nowcaption-fr-v4'
+        folder.mkdir()
+        (folder / 'tokens.txt').write_text('x')
+        with self.assertRaisesRegex(FileNotFoundError, 'the speech model in nowcaption-fr-v4 is missing'):
+            engine.models.load_recognizer(folder=folder)
 
 
 if __name__ == '__main__':

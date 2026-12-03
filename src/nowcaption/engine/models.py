@@ -1,7 +1,8 @@
-"""Finding and loading the speech models: the streaming transducer and the punctuation model.
+"""Finding and loading the speech models: English's streaming transducer and its punctuation model,
+or a language pack's transducer (packs.py finds those).
 
 sherpa-onnx is imported only when a model loads, so tests and tools can import the engine
-without it. Depends on tokens.py only.
+without it. Depends on tokens.py only (a pack is only named in annotations).
 """
 from __future__ import annotations
 
@@ -9,8 +10,12 @@ import logging
 import os
 from collections.abc import Callable, Iterable
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from .tokens import join_tokens
+
+if TYPE_CHECKING:  # for annotations only
+    from .packs import Pack
 
 LOG = logging.getLogger(__name__)
 
@@ -25,6 +30,13 @@ def complete(folder: Path, names: Iterable[str]) -> bool:
     return all((folder / n).is_file() and (folder / n).stat().st_size > 0 for n in names)
 
 
+def built_in_dirs() -> tuple[Path, ...]:
+    """Where the models that come with NowCaption are: ./models in a checkout, then the Flatpak's
+    and the system's installs."""
+    return (Path(__file__).resolve().parents[3] / 'models', Path('/app/share/nowcaption/models'),
+            Path('/usr/local/share/nowcaption/models'), Path('/usr/share/nowcaption/models'))
+
+
 def models_dir() -> Path:
     """$NOWCAPTION_MODELS, the Flatpak/system install, or ./models in a checkout."""
     explicit = os.environ.get('NOWCAPTION_MODELS')
@@ -32,17 +44,20 @@ def models_dir() -> Path:
         if not complete(Path(explicit) / ASR_DIR, ASR_FILES):
             raise FileNotFoundError(f'NOWCAPTION_MODELS={explicit} does not contain a complete {ASR_DIR}')
         return Path(explicit)
-    for c in (Path(__file__).resolve().parents[3] / 'models', Path('/app/share/nowcaption/models'),
-              Path('/usr/local/share/nowcaption/models'), Path('/usr/share/nowcaption/models')):
+    for c in built_in_dirs():
         if complete(c / ASR_DIR, ASR_FILES):
             return c
     raise FileNotFoundError('Speech model not found or incomplete. Run tools/fetch-models.sh '
                             'or set NOWCAPTION_MODELS.')
 
 
-def load_recognizer(threads: int = 1):
+def load_recognizer(threads: int = 1, folder: Path | None = None):
     """NowCaption's streaming transducer as a sherpa-onnx OnlineRecognizer, decoding greedily on
-    this many threads. Raises FileNotFoundError if the model is missing (see models_dir)."""
+    this many threads: English's, or the one in folder (a language pack's). Raises
+    FileNotFoundError if the model is missing (see models_dir)."""
+    p = Path(folder) if folder else models_dir() / ASR_DIR
+    if not complete(p, ASR_FILES):
+        raise FileNotFoundError(f'the speech model in {p.name} is missing or incomplete')
     import sherpa_onnx as so  # imported here so that tests and tools can import this module without it
 
     class Recognizer(so.OnlineRecognizer):
@@ -56,7 +71,6 @@ def load_recognizer(threads: int = 1):
             result = self.recognizer.get_result(s)
             return join_tokens(result.tokens, result.timestamps)
 
-    p = models_dir() / ASR_DIR
     return Recognizer.from_transducer(
         tokens=str(p / 'tokens.txt'), encoder=str(p / 'encoder.int8.onnx'),
         decoder=str(p / 'decoder.int8.onnx'), joiner=str(p / 'joiner.int8.onnx'),
@@ -73,9 +87,13 @@ def load_punctuation():
         cnn_bilstm=str(p / 'model.int8.onnx'), bpe_vocab=str(p / 'bpe.vocab'), num_threads=1)))
 
 
-def load_models(on_warning: Callable[[str], None] | None = None):
+def load_models(on_warning: Callable[[str], None] | None = None, pack: Pack | None = None):
     """The recognizer (required) and the punctuation model (optional: without it, captions are
-    sentence-cased but not punctuated, and on_warning says why)."""
+    sentence-cased but not punctuated, and on_warning says why). With a language pack, its
+    recognizer and no punctuation model: the punctuation model is English's, and a pack's model
+    writes its own capitals and punctuation."""
+    if pack is not None:
+        return load_recognizer(folder=pack.folder), None
     rec = load_recognizer()
     try:
         punct = load_punctuation()
