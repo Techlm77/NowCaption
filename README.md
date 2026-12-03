@@ -8,7 +8,8 @@ your desktop. It is made for people who are deaf or hard of hearing.
 
 ![NowCaption showing three lines of live captions](data/screenshots/captions.png)
 
-- **Private.** Everything runs on your computer, offline. No account, and audio never leaves it.
+- **Private.** Captions are made on your computer, offline. No account, and audio never leaves it.
+  NowCaption only goes online when you ask it to download or update a language.
 - **Accurate.** Punctuation and capital letters included. NowCaption's own speech model
   makes 2.7% word errors on clear speech, a third of upstream Live Captions' 8.1%, and
   13.0% on everyday speech from meetings, calls, podcasts, accents and noisy recordings
@@ -34,6 +35,23 @@ To uninstall: `flatpak uninstall io.github.Techlm77.NowCaption`.
 `chmod +x NowCaption-*.AppImage` and `./NowCaption-*.AppImage`. It runs on Ubuntu 22.04,
 Debian 12 and anything newer: on systems older than 2024 it brings its own C library.
 Gear Lever or AppImageUpdate can keep it up to date.
+
+## Languages
+
+NowCaption understands English out of the box. Twelve more languages can be downloaded under
+**More options… → Languages**, about 120 MB each:
+
+Czech, Danish, Dutch, French, German, Italian, Polish, Portuguese, Russian, Spanish, Swedish
+and Ukrainian.
+
+Choose the language being spoken under **Language spoken** and press **Apply**: captions switch
+straight away, with no restart, and are written in that language with its own punctuation and
+capital letters. Only that language's speech model is loaded, so NowCaption stays as light as
+with English. **Check for updates** looks for newer versions of your languages, and **Remove** (the
+bin button) frees a language's space. NowCaption goes online only when you press **Download**,
+**Update** or **Check for updates**.
+
+Is your language missing? [Ask for it](https://nowcaption.co.uk/#languages).
 
 ## Tested on
 
@@ -91,9 +109,9 @@ move, drag an edge to resize. **Right-click** for the menu:
 - **Position:** floating, or docked along an edge of the screen; reset the position and size
 - **Transcript:** open the transcript, keep history, or clear this session
 - **Pause captions:** stop listening until you turn it off again
-- **More options…:** what to listen to, desktop audio or your microphone; the caption
-  font and how new words appear; how long transcripts are kept; word fixes; starting
-  when you log in; keyboard shortcuts
+- **More options…:** what to listen to, desktop audio or your microphone; the language
+  spoken, and languages to download; the caption font and how new words appear; how long
+  transcripts are kept; word fixes; starting when you log in; keyboard shortcuts
 
 On a touchscreen, touch and hold the captions for the menu, and right-click NowCaption in
 your app launcher for **Open transcript**, **More options**, **Show or hide captions**,
@@ -232,9 +250,11 @@ Tests: `python3 tests/run.py` (fast, no models; `--gui` for the GTK tests under 
 |---|---|---|
 | Speech recognition | NowCaption's own, fine-tuned from NVIDIA's [FastConformer streaming](https://huggingface.co/nvidia/stt_en_fastconformer_hybrid_large_streaming_multi) | CC-BY-4.0 |
 | Punctuation and capital letters | [Edge-Punct-Casing](https://github.com/frankyoujian/Edge-Punct-Casing) by frankyoujian | Apache-2.0 |
+| Other languages (downloaded) | NowCaption's own, one per language, trained from the same NVIDIA model; each writes its own punctuation and capital letters | CC-BY-4.0 |
 
 NowCaption's own code is MIT licensed. Everything else it ships with, and the speech its model
-was trained on, is listed in [MODEL-LICENSES.md](MODEL-LICENSES.md). How speech model v4 was trained,
+was trained on, is listed in [MODEL-LICENSES.md](MODEL-LICENSES.md). Each language you download
+lists its own sources and their licences in NowCaption's **About** window. How speech model v4 was trained,
 chosen and exported is in its [model card](MODEL-CARD-v4.md). Speech model v3, used by 1.2.0 and
 1.2.1, has its own card: [MODEL-CARD-v3.md](MODEL-CARD-v3.md).
 

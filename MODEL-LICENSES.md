@@ -22,6 +22,15 @@ Version 3, used by NowCaption 1.2.0 and 1.2.1, stays available from the
 [models-v3](https://github.com/Techlm77/NowCaption/releases/tag/models-v3) release
 ([model card](MODEL-CARD-v3.md)).
 
+### Languages you download
+
+The other languages are not part of the Flatpak or the AppImage: More options downloads them,
+one pack per language, from the
+[language-packs](https://github.com/Techlm77/NowCaption/releases/tag/language-packs) release.
+Each is NowCaption's own speech model for that language, trained from the same NVIDIA model and
+licensed CC-BY-4.0. NowCaption's About window lists, for every language installed, the speech and
+labels it was trained on, each with its licence (from the pack's `manifest.json`).
+
 ## Libraries
 
 | Library | By | License |
