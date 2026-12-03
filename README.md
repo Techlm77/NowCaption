@@ -4,6 +4,8 @@ Live captions for Linux. NowCaption™ shows what is being said in videos, calls
 streams and games, or into your microphone, in a small window that floats over
 your desktop. It is made for people who are deaf or hard of hearing.
 
+**Website:** [nowcaption.co.uk](https://nowcaption.co.uk/)
+
 ![NowCaption showing three lines of live captions](data/screenshots/captions.png)
 
 - **Private.** Everything runs on your computer, offline. No account, and audio never leaves it.
@@ -239,7 +241,8 @@ chosen and exported is in its [model card](MODEL-CARD-v4.md). Speech model v3, u
 ## Official NowCaption
 
 NowCaption™ is a trademark of Techlm77, in use since [11 October 2026](https://github.com/Techlm77/NowCaption/releases/tag/v1.0.0).
-The official NowCaption is only available from this GitHub repository and
+The official NowCaption is only available from this GitHub repository,
+[nowcaption.co.uk](https://nowcaption.co.uk/) and
 [techlm77.co.uk/nowcaption](https://techlm77.co.uk/nowcaption/). Other websites or apps using the
 NowCaption name are not made by Techlm77 and are not connected to this project.
 
