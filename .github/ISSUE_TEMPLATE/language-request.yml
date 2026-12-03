@@ -6,25 +6,13 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for asking! The languages listed here have finished training and are coming in NowCaption 1.2.5 (see [nowcaption.co.uk](https://nowcaption.co.uk/#languages)). The one you ask for goes to the front of the queue, and I'll reply on this issue when I start on it.
-  - type: dropdown
+        Thanks for asking! The languages marked **Ready** on [nowcaption.co.uk](https://nowcaption.co.uk/#languages) have finished training and are coming in NowCaption 1.2.5. The one you ask for goes to the front of the queue, and I'll reply on this issue when I start on it.
+  - type: input
     id: language
     attributes:
       label: Language
-      description: The language you'd like captions in.
-      options:
-        - Spanish
-        - Portuguese
-        - French
-        - German
-        - Italian
-        - Russian
-        - Ukrainian
-        - Polish
-        - Dutch
-        - Swedish
-        - Danish
-        - Czech
+      description: One of the languages marked Ready on nowcaption.co.uk, for example French.
+      placeholder: French
     validations:
       required: true
   - type: textarea
