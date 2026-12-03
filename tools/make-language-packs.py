@@ -1,0 +1,108 @@
+#!/usr/bin/env python3
+"""Build NowCaption's language-pack release files from finished pack folders.
+
+    make-language-packs.py PACKS_DIR OUT_DIR [--updated YYYY-MM-DD]
+
+For every PACKS_DIR/nowcaption-<lang>-v<N>/ (the newest version per language only; give it the
+public copies of the packs, whose README.txt and manifest.json hold only public text) this checks
+the pack against its own manifest.json (sizes and SHA-256s), writes a reproducible
+OUT_DIR/nowcaption-<lang>-v<N>.tar.gz (one top folder named like the pack, regular files only,
+owner 0, mode 0644, fixed times) and then OUT_DIR/languages.json, the catalogue the app reads from
+https://github.com/Techlm77/NowCaption/releases/download/language-packs/.
+
+A pack whose manifest says its requirements are not all met is refused.
+"""
+import argparse
+import datetime
+import gzip
+import hashlib
+import io
+import json
+import re
+import sys
+import tarfile
+from pathlib import Path
+
+NATIVE = {
+    "cs": "Čeština", "da": "Dansk", "de": "Deutsch", "el": "Ελληνικά", "es": "Español",
+    "fi": "Suomi", "fr": "Français", "he": "עברית", "hu": "Magyar", "it": "Italiano",
+    "nl": "Nederlands", "pl": "Polski", "pt": "Português", "ro": "Română", "ru": "Русский",
+    "sv": "Svenska", "uk": "Українська",
+}
+PACK_RE = re.compile(r"^nowcaption-([a-z]{2,3})-v([0-9]+)$")
+MTIME = 1764547200  # 2025-12-01 00:00 UTC: fixed, so the same pack always gives the same file
+
+
+def sha256(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for block in iter(lambda: f.read(1 << 20), b""):
+            h.update(block)
+    return h.hexdigest()
+
+
+def check_pack(folder):
+    m = json.loads((folder / "manifest.json").read_text())
+    if m["id"] != folder.name:
+        raise SystemExit(f"{folder.name}: manifest id is {m['id']}")
+    if not m.get("requirements", {}).get("all_met"):
+        raise SystemExit(f"{folder.name}: requirements not all met, not publishing it")
+    names = [f["name"] for f in m["files"]]
+    for f in m["files"]:
+        p = folder / f["name"]
+        if "/" in f["name"] or not p.is_file() or p.is_symlink():
+            raise SystemExit(f"{folder.name}: {f['name']} missing or not a plain file")
+        if p.stat().st_size != f["bytes"] or sha256(p) != f["sha256"]:
+            raise SystemExit(f"{folder.name}: {f['name']} does not match the manifest")
+    return m, names + ["manifest.json"] + (["SHA256SUMS"] if (folder / "SHA256SUMS").is_file() else [])
+
+
+def write_tar(folder, names, out):
+    with (open(out, "wb") as raw,
+          gzip.GzipFile(fileobj=raw, mode="wb", mtime=0, compresslevel=6) as gz,
+          tarfile.open(fileobj=gz, mode="w|", format=tarfile.PAX_FORMAT) as tar):
+        top = tarfile.TarInfo(folder.name)
+        top.type, top.mode, top.mtime = tarfile.DIRTYPE, 0o755, MTIME
+        tar.addfile(top)
+        for name in sorted(names):
+            data = (folder / name).read_bytes()
+            info = tarfile.TarInfo(f"{folder.name}/{name}")
+            info.size, info.mode, info.mtime = len(data), 0o644, MTIME
+            tar.addfile(info, io.BytesIO(data))
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("packs", type=Path)
+    ap.add_argument("out", type=Path)
+    ap.add_argument("--updated", default=datetime.date.today().isoformat())
+    a = ap.parse_args()
+    newest = {}
+    for d in a.packs.iterdir():
+        m = PACK_RE.match(d.name)
+        if d.is_dir() and m:
+            lang, ver = m.group(1), int(m.group(2))
+            if ver > newest.get(lang, (0, None))[0]:
+                newest[lang] = (ver, d)
+    a.out.mkdir(parents=True, exist_ok=True)
+    packs = []
+    for lang, (ver, d) in sorted(newest.items()):
+        m, names = check_pack(d)
+        tar = a.out / f"{d.name}.tar.gz"
+        write_tar(d, names, tar)
+        packs.append({
+            "id": d.name, "language": lang, "name": m["language_name"], "native": NATIVE.get(lang, m["language_name"]),
+            "version": ver, "file": tar.name, "bytes": tar.stat().st_size, "sha256": sha256(tar),
+            "unpacked_bytes": sum((d / n).stat().st_size for n in names),
+            "wer_youtube": m["test"]["wer_youtube"], "cpu_cores": m["footprint"]["cpu_cores"],
+            "ram_mb": m["footprint"]["ram_mb"], "licence": m["licence"],
+        })
+        print(f"{d.name}: {tar.stat().st_size / 1e6:.1f} MB", flush=True)
+    packs.sort(key=lambda p: p["name"])
+    cat = {"catalogue": 1, "updated": a.updated, "packs": packs}
+    (a.out / "languages.json").write_text(json.dumps(cat, ensure_ascii=False, indent=1) + "\n")
+    print(f"languages.json: {len(packs)} packs")
+
+
+if __name__ == "__main__":
+    sys.exit(main())
