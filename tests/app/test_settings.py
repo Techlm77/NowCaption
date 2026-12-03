@@ -44,6 +44,14 @@ class SettingsTests(unittest.TestCase):
         self.settings.set('size', 42)
         self.assertEqual((self.settings.get('source'), self.settings.get('size')), ('mic', 42))
 
+    def test_the_language_spoken_is_english_until_another_is_chosen(self):
+        self.assertEqual(self.settings.get('language'), 'en')
+        self.settings.set('language', 'fr')
+        self.assertEqual(self.settings.get('language'), 'fr')
+        for hand_edited in ('French', '../fr', 'fr-FR', ''):
+            self.settings.kf.set_string('main', 'language', hand_edited)
+            self.assertEqual(self.settings.get('language'), 'en', hand_edited)
+
     def test_the_text_colour_is_remembered_after_a_restart(self):
         self.settings.set('colour', 'lime')
         again = settings.Settings()  # as NowCaption reads it the next time it starts

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 from collections.abc import Iterable
+from dataclasses import dataclass
 
 import gi
 
@@ -12,6 +13,7 @@ gi.require_version('Adw', '1')
 gi.require_version('Pango', '1.0')
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk, Pango
 
+from .. import engine
 from ..desktop import portal
 from ..settings import APP_ID
 from ..style import WORD_EFFECTS, WORD_SPEEDS, css_font
@@ -19,16 +21,30 @@ from .preview import Preview
 from .screen_fit import fit_height
 from .weak import weakly
 
+LANGUAGES_LINK = 'https://nowcaption.co.uk/#languages'
+LANGUAGES_NOTE = 'NowCaption goes online only when you press Download, Update or Check for updates.'
+
+
+@dataclass
+class LanguageButtons:
+    """A language's row in the list and what it holds: Download or Update, Cancel, Remove, progress."""
+    row: Adw.ActionRow
+    progress: Gtk.ProgressBar
+    get: Gtk.Button
+    cancel: Gtk.Button
+    remove: Gtk.Button
+
 
 class OptionsWindow(Adw.Window):
     """More options, for what the caption box's menu has no room for: what to listen to, the
-    font and how new words arrive (with a sample caption showing them), how long transcripts are
-    kept, the word list, starting at login and keyboard shortcuts. Choices show in the sample first
-    and reach the captions only with Apply; closing without it drops them. The word list, starting
-    at login and the shortcuts are not choices to compare, so they apply at once."""
+    language spoken and the languages to download, the font and how new words arrive (with a
+    sample caption showing them), how long transcripts are kept, the word list, starting at login
+    and keyboard shortcuts. Choices show in the sample first and reach the captions only with
+    Apply; closing without it drops them. Downloads, the word list, starting at login and the
+    shortcuts are not choices to compare, so they happen at once."""
 
-    SETTINGS = {'source': 'source', 'word-effect': 'word_effect', 'word-speed': 'word_speed',
-                'history-days': 'history_days', 'font': 'font'}  # action: key
+    SETTINGS = {'source': 'source', 'language': 'language', 'word-effect': 'word_effect',
+                'word-speed': 'word_speed', 'history-days': 'history_days', 'font': 'font'}  # action: key
     HISTORY = {1: '1 day', 7: '7 days', 30: '30 days', 90: '90 days', 0: 'Until you delete them'}
 
     def __init__(self, app) -> None:
@@ -60,6 +76,9 @@ class OptionsWindow(Adw.Window):
         again.add_suffix(restart)
         listen.add(again)
         page.add(listen)
+        page.add(self.spoken_group())
+        page.add(self.languages_group())
+        page.add(self.ask_group())
         page.add(self.font_group())
         self.preview = Preview(app)
         self.preview.add_css_class('options-sample')
@@ -103,6 +122,7 @@ class OptionsWindow(Adw.Window):
         close.add_shortcut(Gtk.Shortcut.new(Gtk.ShortcutTrigger.parse_string('Escape'),
                                             Gtk.NamedAction.new('window.close')))
         self.add_controller(close)
+        self.show_languages()
         self.show_choices()
         self.show_fixes()
         self.show_shortcuts()
@@ -119,6 +139,149 @@ class OptionsWindow(Adw.Window):
     def changed(self) -> list[str]:
         """The choices that differ from what the captions use."""
         return [name for name, key in self.SETTINGS.items() if self.choice(name) != str(self.app.settings.get(key))]
+
+    # --- languages --------------------------------------------------------------------------
+
+    def spoken_group(self) -> Adw.PreferencesGroup:
+        """Language spoken: English and the languages downloaded, one chosen (with Apply)."""
+        self.spoken = Adw.PreferencesGroup(title='Language spoken',
+                                           description='Captions are written in the language spoken.')
+        self.spoken_items, self.spoken_rows = None, []
+        return self.spoken
+
+    def languages_group(self) -> Adw.PreferencesGroup:
+        """Languages: every one that can be downloaded, each with its buttons, and Check for updates."""
+        self.languages = Adw.PreferencesGroup(title='Languages', description=LANGUAGES_NOTE)
+        self.check_button = Gtk.Button(label='Check for updates', valign=Gtk.Align.CENTER, css_classes=['flat'])
+        self.check_button.connect('clicked', weakly(self.on_check_languages))
+        self.languages.set_header_suffix(self.check_button)
+        self.language_buttons: dict[str, LanguageButtons] = {}
+        return self.languages
+
+    def ask_group(self) -> Adw.PreferencesGroup:
+        """Where to ask for a language that is not listed yet."""
+        group = Adw.PreferencesGroup()
+        ask = Gtk.LinkButton(label='Ask for it', uri=LANGUAGES_LINK, valign=Gtk.Align.CENTER)
+        self.ask_row = Adw.ActionRow(title='Your language is not listed?', subtitle='Ask for it on nowcaption.co.uk',
+                                     activatable_widget=ask)
+        self.ask_row.add_suffix(ask)
+        group.add(self.ask_row)
+        return group
+
+    def language_row(self, code: str) -> LanguageButtons:
+        """A new row for a language in the list, with its buttons."""
+        progress = Gtk.ProgressBar(valign=Gtk.Align.CENTER, width_request=80, visible=False)
+        get = Gtk.Button(valign=Gtk.Align.CENTER)
+        get.connect('clicked', weakly(self.on_get_language), code)
+        cancel = Gtk.Button(label='Cancel', valign=Gtk.Align.CENTER, visible=False)
+        cancel.connect('clicked', weakly(self.on_cancel_language))
+        remove = Gtk.Button(icon_name='user-trash-symbolic', valign=Gtk.Align.CENTER, css_classes=['flat'])
+        remove.connect('clicked', weakly(self.on_remove_language), code)
+        row = Adw.ActionRow()
+        for widget in (progress, get, cancel, remove):
+            row.add_suffix(widget)
+        self.languages.add(row)
+        return LanguageButtons(row, progress, get, cancel, remove)
+
+    def show_languages(self) -> None:
+        """Show the languages: those that can be chosen, and each one's state in the list."""
+        spoken = self.app.languages_spoken()
+        if spoken != self.spoken_items:
+            for row in self.spoken_rows:
+                self.spoken.remove(row)
+            self.spoken_items = spoken
+            escape = GLib.markup_escape_text
+            self.spoken_rows = self.choices(self.spoken, 'options.language',
+                                            ((code, escape(title), escape(note)) for code, title, note in spoken))
+            if self.choice('language') not in {code for code, _, _ in spoken}:  # removed: back to what is in use
+                in_use = str(self.app.settings.get('language'))
+                self.chosen.lookup_action('language').set_state(GLib.Variant('s', in_use))
+        rows = self.app.language_rows()
+        for code in set(self.language_buttons) - {row.language for row in rows}:
+            self.languages.remove(self.language_buttons.pop(code).row)
+        for row in rows:
+            buttons = self.language_buttons.get(row.language)
+            if buttons is None:
+                buttons = self.language_buttons[row.language] = self.language_row(row.language)
+            self.show_language(buttons, row)
+        message = self.app.languages_message()
+        self.languages.set_description(GLib.markup_escape_text(f'{message}\n{LANGUAGES_NOTE}' if message
+                                                               else LANGUAGES_NOTE))
+        self.check_button.set_sensitive(not any(row.busy for row in rows))
+        self.apply_button.set_sensitive(bool(self.changed()))
+
+    @staticmethod
+    def show_language(buttons: LanguageButtons, row) -> None:
+        """One language's state (a control.languages.LanguageRow) in its row: Installed v4, Update to
+        v5, a download's progress with Cancel, Remove."""
+        job = row.job
+        buttons.row.set_title(GLib.markup_escape_text(row.title))
+        buttons.progress.set_visible(job is not None)
+        buttons.cancel.set_visible(job is not None)
+        if job:
+            percent = f'{int(job.fraction * 100)}%'
+            subtitle = f'Downloading {percent}' if job.stage == 'download' else f'Checking and installing {percent}'
+            buttons.progress.set_fraction(job.fraction)
+        elif row.installed is None:
+            subtitle = f'{engine.megabytes(row.download_bytes)} download'
+        else:
+            parts = [f'Installed v{row.installed}']
+            if row.update:
+                parts.append(f'update to v{row.offered} ({engine.megabytes(row.download_bytes)})')
+            if row.in_use:
+                parts.append('in use')
+            subtitle = ' · '.join(parts)
+        buttons.row.set_subtitle(GLib.markup_escape_text(subtitle))
+        buttons.get.set_visible(job is None and (row.installed is None or row.update) and row.offered is not None)
+        buttons.get.set_label('Update' if row.installed is not None else 'Download')
+        buttons.get.set_sensitive(not row.busy)
+        buttons.get.set_tooltip_text('One download at a time' if row.busy else None)
+        buttons.remove.set_visible(job is None and row.installed is not None and row.removable)
+        buttons.remove.set_sensitive(not row.busy)
+        name = row.title.split(' (')[0]
+        buttons.remove.set_tooltip_text(f'Remove {name}')
+        buttons.remove.update_property([Gtk.AccessibleProperty.LABEL], [f'Remove {name}'])
+
+    def pick_language(self, code: str) -> None:
+        """A language was just downloaded: choose it here, so Apply uses it."""
+        self.show_languages()
+        if code in {c for c, _, _ in self.spoken_items}:
+            self.chosen.lookup_action('language').activate(GLib.Variant('s', code))
+
+    def on_get_language(self, button, code):
+        """Download or Update: get the language's newest pack."""
+        self.app.lookup_action('download-language').activate(GLib.Variant('s', code))
+
+    def on_cancel_language(self, button):
+        """Cancel: stop the download; nothing it did stays."""
+        self.app.lookup_action('cancel-download').activate(None)
+
+    def on_check_languages(self, button):
+        """Check for updates: fetch the list of languages and say which have a newer version."""
+        self.app.lookup_action('check-languages').activate(None)
+
+    def on_remove_language(self, button, code):
+        """Remove: ask first, then free the language's space."""
+        row = next((r for r in self.app.language_rows() if r.language == code), None)
+        if row is None:
+            return
+        name = row.title.split(' (')[0]
+        body = f'This frees {engine.megabytes(row.pack_bytes)}. You can download it again at any time.'
+        if row.in_use:
+            body += ' Captions switch to English first.'
+        dialog = Adw.AlertDialog(heading=f'Remove {name}?', body=body)
+        dialog.add_response('cancel', 'Cancel')
+        dialog.add_response('remove', 'Remove')
+        dialog.set_response_appearance('remove', Adw.ResponseAppearance.DESTRUCTIVE)
+        dialog.set_default_response('cancel')
+        dialog.set_close_response('cancel')
+        dialog.connect('response', weakly(self.on_remove_answer), code)
+        dialog.present(self)
+
+    def on_remove_answer(self, dialog, response, code):
+        """The Remove dialog's answer."""
+        if response == 'remove':
+            self.app.lookup_action('remove-language').activate(GLib.Variant('s', code))
 
     # --- font -------------------------------------------------------------------------------
 
@@ -329,9 +492,11 @@ class OptionsWindow(Adw.Window):
         self.show_choices()
 
     @staticmethod
-    def choices(group: Adw.PreferencesGroup, action: str, options: Iterable[tuple[str, str, str | None]]) -> None:
-        """A row for each (value, title, subtitle), chosen with a radio button bound to action."""
-        first = None
+    def choices(group: Adw.PreferencesGroup, action: str,
+                options: Iterable[tuple[str, str, str | None]]) -> list[Adw.ActionRow]:
+        """A row for each (value, title, subtitle), chosen with a radio button bound to action.
+        Returns the rows."""
+        first, rows = None, []
         for value, title, subtitle in options:
             check = Gtk.CheckButton(action_name=action, action_target=GLib.Variant('s', value),
                                     valign=Gtk.Align.CENTER)
@@ -341,3 +506,5 @@ class OptionsWindow(Adw.Window):
             row = Adw.ActionRow(title=title, subtitle=subtitle, activatable_widget=check)
             row.add_prefix(check)
             group.add(row)
+            rows.append(row)
+        return rows

@@ -41,11 +41,13 @@ class Listening:
             on_started=lambda gen: GLib.idle_add(self.capture_started, gen),
             on_ended=lambda gen, reason: GLib.idle_add(self.capture_ended, gen, reason))
 
-    def start(self, history: Path | None, word_list: list[tuple[str, str]]) -> None:
+    def start(self, history: Path | None, word_list: list[tuple[str, str]], pack: engine.Pack | None = None) -> None:
         """Start the recognition worker, keeping what is said in history (a file, or None while
-        history is off) and fixing the words in word_list. The models load on the worker thread,
-        so the window stays responsive meanwhile; capture starts once they are ready."""
-        self.worker = engine.RecognitionWorker(lambda kind, value: GLib.idle_add(self.on_worker, kind, value))
+        history is off), fixing the words in word_list and captioning with pack's model (None:
+        English). The models load on the worker thread, so the window stays responsive meanwhile;
+        capture starts once they are ready."""
+        self.worker = engine.RecognitionWorker(lambda kind, value: GLib.idle_add(self.on_worker, kind, value),
+                                               pack=pack)
         if history:
             self.worker.set_history(history)
         if word_list:
@@ -158,6 +160,11 @@ class Listening:
             self.ready = True
             self.app.window.clear_failure('model')
             self.start_capture()
+            self.app.languages.on_ready()
+        elif kind == 'language':
+            self.app.languages.on_switched(value)
+        elif kind == 'language-error':
+            self.app.languages.on_switch_failed(*value)
         elif kind == 'caption':
             gen, text = value
             if gen == self.ui_gen:  # ignore captions from before the last Clear

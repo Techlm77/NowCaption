@@ -6,13 +6,15 @@ OptionsWindowTests come from the first window tests, OptionsWindowFixTests from 
 OptionsWindowScreenTests from the distro test lab's 1366x768 laptop screen.
 """
 import gc
+import shutil
 import time
 import unittest
 import weakref
 from unittest.mock import patch
 
 import support.sandbox  # noqa: F401 - private XDG folders and a quiet log for this process
-from nowcaption import style
+from nowcaption import engine, style
+from support import fake_packs
 from support.windows import SKIP, nc, screen_size, shared_app
 
 if nc:  # GTK and a display are there
@@ -44,7 +46,7 @@ class OptionsWindowTests(unittest.TestCase):
     def test_choices_show_in_the_sample_and_reach_the_captions_only_with_apply(self):
         checks = self.checks()
         self.assertEqual(set(checks), set(style.WORD_EFFECTS) | {'desktop', 'mic'} |
-                         {str(days) for days in nc.engine.HISTORY_CHOICES})
+                         {str(days) for days in nc.engine.HISTORY_CHOICES} | {nc.engine.ENGLISH})
         self.assertFalse(self.window.apply_button.get_sensitive())
         checks['assemble'].activate()
         speeds = {b.get_label(): b for b in self.find(self.window, nc.Gtk.ToggleButton)
@@ -160,6 +162,98 @@ class OptionsWindowFixTests(unittest.TestCase):
         gc.collect()
         self.assertIsNone(window())
         self.assertIsNone(preview())
+
+
+@unittest.skipIf(nc is None, SKIP)
+class OptionsLanguagesTests(unittest.TestCase):
+    """1.2.5: Language spoken lists English and the languages installed, chosen with Apply; the
+    list of languages shows each one's state and buttons. Nothing here goes online: a download's
+    thread is replaced."""
+
+    def setUp(self):
+        self.app = shared_app()
+        self.languages = self.app.languages
+        self.pack = fake_packs.write_pack(engine.user_models_dir(), 'fr', 3)
+        self.addCleanup(shutil.rmtree, self.pack, True)
+        self.addCleanup(self.app.lookup_action('language').change_state, nc.GLib.Variant('s', 'en'))
+        self.addCleanup(self.app.settings.set, 'language', 'en')
+        self.addCleanup(setattr, self.languages, 'target', None)
+        self.addCleanup(setattr, self.languages, 'in_use', None)
+        self.addCleanup(setattr, self.languages, 'message', '')
+        self.addCleanup(self.languages.refresh)
+        self.languages.refresh()
+        self.app.open_options()
+        self.window = self.app.options
+        self.addCleanup(lambda: self.app.options and self.app.options.close())
+
+    find, checks = OptionsWindowTests.find, OptionsWindowTests.checks
+
+    def rows(self):
+        return {row.get_title(): row for row in self.find(self.window, nc.Adw.ActionRow)}
+
+    def spoken(self):
+        return [row.get_title() for row in self.window.spoken_rows]
+
+    def test_english_and_the_languages_installed_can_be_spoken_and_wait_for_apply(self):
+        self.assertEqual(self.spoken(), ['English', 'French (Français)'])
+        self.assertEqual(self.rows()['English'].get_subtitle(), 'Comes with NowCaption')
+        checks = self.checks()
+        self.assertTrue(checks['en'].get_active())
+        checks['fr'].activate()
+        self.assertEqual(self.app.settings.get('language'), 'en')
+        self.window.apply_button.emit('clicked')
+        self.assertEqual(self.app.settings.get('language'), 'fr')
+        self.assertEqual(self.languages.in_use.id, 'nowcaption-fr-v3')
+
+    def test_every_language_is_listed_by_name_with_its_state(self):
+        buttons = self.window.language_buttons
+        self.assertEqual(len(buttons), 12)
+        titles = [b.row.get_title() for b in sorted(buttons.values(), key=lambda b: b.row.get_index())]
+        self.assertEqual(titles, sorted(titles))
+        self.assertEqual(titles[:3], ['Czech (Čeština)', 'Danish (Dansk)', 'Dutch (Nederlands)'])
+        fr, de = buttons['fr'], buttons['de']
+        self.assertRegex(de.row.get_subtitle(), r'^[0-9]+ MB download$')
+        self.assertEqual((de.get.get_label(), de.get.get_visible(), de.remove.get_visible()), ('Download', True, False))
+        self.assertRegex(fr.row.get_subtitle(), r'^Installed v3 · update to v4 \([0-9]+ MB\)$')
+        self.assertEqual((fr.get.get_label(), fr.get.get_visible(), fr.remove.get_visible()), ('Update', True, True))
+        self.assertIn(options_window.LANGUAGES_NOTE, self.window.languages.get_description())
+        ask = self.rows()['Your language is not listed?']
+        [link] = self.find(ask, nc.Gtk.LinkButton)
+        self.assertEqual(link.get_uri(), 'https://nowcaption.co.uk/#languages')
+
+    def test_a_download_shows_its_progress_and_one_runs_at_a_time(self):
+        jobs = []
+        with patch.object(self.languages, 'download_thread', jobs.append):
+            self.window.language_buttons['de'].get.emit('clicked')
+        self.addCleanup(setattr, self.languages, 'job', None)
+        [job] = jobs
+        self.assertEqual(job.language, 'de')
+        self.languages.on_progress(job, 'download', 0.45)
+        de, it = self.window.language_buttons['de'], self.window.language_buttons['it']
+        self.assertEqual(de.row.get_subtitle(), 'Downloading 45%')
+        self.assertEqual((de.cancel.get_visible(), de.get.get_visible()), (True, False))
+        self.assertEqual(de.progress.get_fraction(), 0.45)
+        self.assertFalse(it.get.get_sensitive())
+        self.assertEqual(it.get.get_tooltip_text(), 'One download at a time')
+        self.assertFalse(self.window.check_button.get_sensitive())
+        self.languages.on_progress(job, 'install', 0.5)
+        self.assertEqual(de.row.get_subtitle(), 'Checking and installing 50%')
+        de.cancel.emit('clicked')
+        self.assertTrue(job.cancel.is_set())
+        self.languages.on_downloaded(job, None, 'Download cancelled.')
+        self.assertEqual(de.row.get_subtitle().split(' ')[1:], ['MB', 'download'])
+        self.assertTrue(it.get.get_sensitive())
+        self.assertTrue(self.window.languages.get_description().startswith('Download cancelled.'))
+
+    def test_remove_asks_first_then_frees_the_space(self):
+        self.window.on_remove_answer(None, 'cancel', 'fr')
+        self.assertTrue(self.pack.is_dir())
+        self.window.on_remove_answer(None, 'remove', 'fr')
+        self.assertFalse(self.pack.exists())
+        self.assertEqual(self.spoken(), ['English'])
+        fr = self.window.language_buttons['fr']
+        self.assertEqual((fr.get.get_label(), fr.remove.get_visible()), ('Download', False))
+        self.assertTrue(self.window.languages.get_description().startswith('French is removed.'))
 
 
 @unittest.skipIf(nc is None, SKIP)

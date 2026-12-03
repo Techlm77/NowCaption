@@ -4,6 +4,7 @@ Flatpak's own, but never GTK, the windows or app.py."""
 from __future__ import annotations
 
 import logging
+import re
 from pathlib import Path
 
 from gi.repository import GLib
@@ -17,11 +18,15 @@ DEFAULTS = {'source': 'desktop', 'size': 30, 'opacity': 0.78, 'x': -1, 'y': -1, 
             'width': -1, 'rows': ROWS, 'colour': 'white', 'history': True,
             'position': 'floating', 'dock_rows': ROWS, 'dock_width': -1,
             'word_effect': 'fade', 'word_speed': 'normal', 'unfloated': '',
-            'history_days': engine.HISTORY_DAYS, 'font': '', 'shortcuts': False, 'autostart': False}
+            'history_days': engine.HISTORY_DAYS, 'font': '', 'shortcuts': False, 'autostart': False,
+            'language': engine.ENGLISH}
 LIMITS = {'size': (SIZES[0], SIZES[-1]), 'opacity': (0.2, 1.0), 'rows': (1, 100), 'dock_rows': (1, 100)}
 CHOICES = {'source': ('desktop', 'mic'), 'colour': tuple(COLOURS), 'position': tuple(POSITIONS),
            'word_effect': tuple(WORD_EFFECTS), 'word_speed': tuple(WORD_SPEEDS),
            'history_days': engine.HISTORY_CHOICES}
+# Settings whose values are not a fixed list: the language spoken is any language code, and its pack
+# may or may not be installed (Languages.start_pack falls back to English when it is not).
+FORMS = {'language': re.compile(r'^[a-z]{2,3}$')}
 
 
 class Settings:
@@ -54,7 +59,7 @@ class Settings:
             value = max(low, min(high, value))
         if key == 'width' and 0 < value < MIN_WIDTH:
             value = MIN_WIDTH
-        if key in CHOICES and value not in CHOICES[key]:
+        if (key in CHOICES and value not in CHOICES[key]) or (key in FORMS and not FORMS[key].match(value)):
             value = default
         return value
 

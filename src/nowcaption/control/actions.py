@@ -26,6 +26,7 @@ def add_actions(app: NowCaption) -> dict[str, list[str]]:
         if keys:
             accels['app.' + name] = list(keys)
     settings, appearance, history, listening = app.settings, app.appearance, app.history, app.listening
+    languages = app.languages
     source = Gio.SimpleAction.new_stateful('source', GLib.VariantType.new('s'),
                                            GLib.Variant('s', settings.get('source')))
     source.connect('activate', listening.on_source)
@@ -50,6 +51,16 @@ def add_actions(app: NowCaption) -> dict[str, list[str]]:
                                                GLib.Variant('s', str(settings.get(key))))
         action.connect('activate', handler)
         app.add_action(action)
+    language = Gio.SimpleAction.new_stateful('language', GLib.VariantType.new('s'),
+                                             GLib.Variant('s', settings.get('language')))
+    language.connect('activate', languages.on_language)
+    app.add_action(language)
+    for name, fn in (('download-language', languages.download), ('remove-language', languages.remove)):
+        a = Gio.SimpleAction.new(name, GLib.VariantType.new('s'))
+        a.connect('activate', lambda action, value, fn=fn: fn(value.get_string()))
+        app.add_action(a)
+    act('cancel-download', languages.cancel)
+    act('check-languages', languages.check)
     history_on = Gio.SimpleAction.new_stateful('history', None, GLib.Variant('b', settings.get('history')))
     history_on.connect('activate', history.on_history)
     app.add_action(history_on)

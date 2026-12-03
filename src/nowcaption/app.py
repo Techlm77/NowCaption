@@ -18,7 +18,7 @@ gi.require_version('Adw', '1')
 from gi.repository import Adw, Gio, GLib, Gtk
 
 from . import __version__, engine, words
-from .control import Appearance, History, Listening, Quitting, Saving, actions, commands, quit_on_signals
+from .control import Appearance, History, Languages, Listening, Quitting, Saving, actions, commands, quit_on_signals
 from .desktop import (
     FULLSCREEN_PATH,
     FULLSCREEN_XML,
@@ -38,8 +38,8 @@ LOG = logging.getLogger(__name__)
 class NowCaption(Adw.Application):
     """Owns the windows, the desktop integration and the collaborators in control/, and wires
     them together: listening (the recognition worker and the capture), history and saving (the
-    transcript), appearance, quitting, and the actions and launch options that reach them. All
-    methods run on the GTK thread."""
+    transcript), appearance, languages, quitting, and the actions and launch options that reach
+    them. All methods run on the GTK thread."""
 
     def __init__(self) -> None:
         super().__init__(application_id=APP_ID, flags=Gio.ApplicationFlags.HANDLES_COMMAND_LINE)
@@ -61,6 +61,7 @@ class NowCaption(Adw.Application):
         self.listening = Listening(self)
         self.saving = Saving(self)
         self.appearance = Appearance(self)
+        self.languages = Languages(self)
         self.connect('command-line', commands.on_command_line)
         self.connect('activate', self.on_activate)
         self.connect('shutdown', self.on_shutdown)
@@ -83,7 +84,8 @@ class NowCaption(Adw.Application):
         self.window.present()
         self.window.show_status('Loading speech model…')
         self.prune_history()
-        self.listening.start(self.history.history_path if self.settings.get('history') else None, self.word_list)
+        self.listening.start(self.history.history_path if self.settings.get('history') else None, self.word_list,
+                             self.languages.start_pack())
         self.portals()
         GLib.timeout_add_seconds(60, self.release_memory)
         shot = os.environ.get('NOWCAPTION_SCREENSHOT')  # "file.png" or "file.png:seconds"
@@ -108,6 +110,7 @@ class NowCaption(Adw.Application):
         self.panel_float.stop()
         if self.shortcuts:
             self.shortcuts.stop()
+        self.languages.stop()
         self.listening.stop()
 
     def do_dbus_register(self, connection, object_path):
@@ -189,6 +192,10 @@ class NowCaption(Adw.Application):
                                 'Parakeet TDT 0.6B v2 (CC-BY-4.0), then exported to ONNX and quantized to int8. '
                                 'https://huggingface.co/nvidia/stt_en_fastconformer_hybrid_large_streaming_multi')
         about.add_legal_section('Punctuation model', 'Edge-Punct-Casing by frankyoujian', Gtk.License.APACHE_2_0, None)
+        for pack in sorted(self.languages.installed.values(), key=lambda p: p.name):  # the languages downloaded
+            by, terms = engine.pack_credit(pack)
+            about.add_legal_section(f'{pack.name} speech model', GLib.markup_escape_text(by), Gtk.License.CUSTOM,
+                                    GLib.markup_escape_text(terms))
         about.add_legal_section('sherpa-onnx', '© k2-fsa', Gtk.License.APACHE_2_0, None)
         about.present(None)  # its own window, not squeezed into the caption box
 
@@ -263,6 +270,18 @@ class NowCaption(Adw.Application):
     def history_days(self) -> int:
         """How many days sessions are kept, 0 for until deleted."""
         return self.history.history_days()
+
+    def languages_spoken(self) -> list[tuple[str, str, str]]:
+        """The languages the captions can be in: (code, title, subtitle), English first (see Languages.spoken)."""
+        return self.languages.spoken()
+
+    def language_rows(self) -> list:
+        """Every language that can be downloaded or is installed, with its state (Languages.rows)."""
+        return self.languages.rows()
+
+    def languages_message(self) -> str:
+        """What the last download, removal or check did, or ''."""
+        return self.languages.message
 
     def prune_history(self) -> None:
         """Delete the sessions no longer kept."""

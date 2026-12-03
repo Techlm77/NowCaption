@@ -5,9 +5,10 @@ Uses engine, words and style only: never ui, nor app but to name NowCaption in a
 from . import actions, commands
 from .appearance import Appearance
 from .history import History
+from .languages import Languages
 from .listening import Listening
 from .quitting import Quitting, quit_on_signals
 from .saving import Saving
 
-__all__ = ['actions', 'commands', 'Appearance', 'History', 'Listening', 'Quitting', 'quit_on_signals',
+__all__ = ['actions', 'commands', 'Appearance', 'History', 'Languages', 'Listening', 'Quitting', 'quit_on_signals',
            'Saving']

@@ -148,6 +148,10 @@ def app_with_fakes():
     a.quitting = collaborator('Quitting', a, pending_saves=0, quit_requested=False, fading_out=False)
     a.listening.capture = NS(starts=[], stop=lambda: None,
                              start=lambda device, gen: a.listening.capture.starts.append((device, gen)))
+    a.languages = NS(events=[], stop=lambda: None)  # the language packs: what Listening hands on to them
+    a.languages.on_ready = lambda: a.languages.events.append(('ready',))
+    a.languages.on_switched = lambda pack: a.languages.events.append(('language', pack))
+    a.languages.on_switch_failed = lambda pack, message: a.languages.events.append(('language-error', pack, message))
     a.fullscreen_watch = NS(stop=lambda sync=False: None)  # the KWin script is not these tests' business
     a.panel_float = NS(stop=lambda: None, dock=lambda edge, output='': None)  # nor are Plasma's panels
     return a
