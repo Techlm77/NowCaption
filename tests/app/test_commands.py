@@ -202,6 +202,19 @@ class AppTests(unittest.TestCase):
         if self.app.options:
             self.app.options.close()
 
+    def test_the_menu_says_resume_captions_while_paused(self):
+        """1.2.5: Pause captions was a tick-box, and one tick-box made GTK keep room for a tick
+        beside every item in the menu. It is a plain item now, saying what it will do."""
+        def first_item():
+            section = self.window.menu.popover.get_menu_model().get_item_link(0, 'section')
+            return section.get_item_attribute_value(0, 'label', nc.GLib.VariantType.new('s')).get_string()
+        self.assertIsNone(self.app.lookup_action('pause').get_state_type())  # no tick
+        self.assertEqual(first_item(), 'Pause captions')
+        self.app.activate_action('pause', None)
+        self.assertEqual(first_item(), 'Resume captions')
+        self.app.activate_action('pause', None)
+        self.assertEqual(first_item(), 'Pause captions')
+
     def test_pause_stops_capture_and_resume_listens_again(self):
         gen = self.app.listening.source_gen
         self.app.activate_action('pause', None)

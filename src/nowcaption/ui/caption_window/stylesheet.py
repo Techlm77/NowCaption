@@ -1,6 +1,7 @@
 """The caption box's stylesheet: text size, colour, font and background, the status row, and the
-menu's colour dots, position screens and − / + buttons. It also styles the sample caption under
-More options (.caption-preview). Text only: the window loads it into its CSS provider."""
+menu's colour dots, position screens and − / + rows (as tall as its items). It also styles the
+sample caption under More options (.caption-preview). Text only: the window loads it into its CSS
+provider."""
 from __future__ import annotations
 
 from ...style import CHANGE_MS, COLOURS, PAD_X, PAD_Y, css_font
@@ -47,4 +48,5 @@ def caption_css(px: int, font: str, alpha: float, colour: str) -> str:
             window.nowcaption button.colour-dot:checked .tick {{ opacity: 1; }}
             window.nowcaption button.stepper {{ min-width: 30px; min-height: 28px; padding: 0;
                                                font-size: 1.15em; font-weight: bold; }}
+            window.nowcaption .menu-row {{ min-height: 32px; }}
             {swatches}"""

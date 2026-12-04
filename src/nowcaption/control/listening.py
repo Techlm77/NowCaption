@@ -81,7 +81,8 @@ class Listening:
         if paused == self.paused or self.app.closing or self.app.quitting.quit_requested:
             return
         self.paused = paused
-        self.app.lookup_action('pause').set_state(GLib.Variant('b', paused))
+        if self.app.window:  # Pause captions becomes Resume captions, and back
+            self.app.window.refresh_menu()
         if paused:
             self.cancel_recognition_retry(reset=True)
             if self.retry_id:

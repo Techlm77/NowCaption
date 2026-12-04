@@ -15,10 +15,21 @@ from nowcaption import style
 from support.windows import SKIP, FakeLayerShell, nc, shared_app, use_fake_layer_shell
 
 if nc:  # GTK and a display are there
-    from gi.repository import Gdk
+    from gi.repository import Gdk, Graphene
 
     from nowcaption import settings
     from nowcaption.ui import caption_text, caption_window
+
+
+def find_type(widget, name):
+    """widget's descendants whose GTK type is name (such as GtkModelButton, which GTK keeps to
+    itself), depth first."""
+    child = widget.get_first_child()
+    while child:
+        if type(child).__gtype__.name == name:
+            yield child
+        yield from find_type(child, name)
+        child = child.get_next_sibling()
 
 
 @unittest.skipIf(nc is None, SKIP)
@@ -133,6 +144,34 @@ class WindowTests(unittest.TestCase):
         _, beside = appearance.get_child().compute_bounds(appearance)
         # to the right of the menu, overlapping it by no more than the menus' rounded corners
         self.assertGreaterEqual(sub.get_position_x() + beside.get_x(), menu.get_x() + menu.get_width() - 12)
+        w.menu.popover.popdown()
+
+    def test_the_menu_keeps_no_room_for_ticks_and_its_values_are_not_greyed_out(self):
+        """1.2.5: Pause captions was a tick-box, and one tick-box made GTK keep room for a tick on
+        the left of every item in the menu, a 22 px gap. It is a plain item now, which says
+        Resume captions while paused. The values beside the − and + buttons were greyed out, so
+        they looked disabled; and the rows of buttons are as tall as the menu's items."""
+        w = self.window
+        w.present()
+        w.menu.popover.popup()
+        self.wait()
+        items = {b.get_property('text'): b for b in find_type(w.menu.popover, 'GtkModelButton') if b.get_mapped()}
+        self.assertEqual(list(items), ['Pause captions', 'Open transcript', 'Appearance', 'Position', 'History',
+                                       'More options…', 'About NowCaption', 'Quit'])
+        content = w.menu.popover.get_child()
+        for text, item in items.items():
+            label = next(find_type(item, 'GtkLabel'))
+            _, at = label.compute_point(content, Graphene.Point())
+            self.assertLess(at.x, 24, f'{text} starts {at.x} px in')
+        self.assertEqual(set(w.menu.values), {'text-size', 'background', 'text-colour'})  # Position: layer shell only
+        for name, value in w.menu.values.items():
+            self.assertNotIn('dim-label', value.get_css_classes(), name)
+        appearance = w.menu.values['text-size'].get_ancestor(nc.Gtk.PopoverMenu)
+        appearance.popup()
+        self.wait()
+        tall = items['Open transcript'].get_height()
+        for name in ('text-size', 'background'):
+            self.assertEqual(w.menu.values[name].get_parent().get_height(), tall, name)
         w.menu.popover.popdown()
 
     def test_the_steppers_say_minus_and_plus_and_their_values_keep_one_width(self):

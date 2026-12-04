@@ -64,9 +64,7 @@ def add_actions(app: NowCaption) -> dict[str, list[str]]:
     history_on = Gio.SimpleAction.new_stateful('history', None, GLib.Variant('b', settings.get('history')))
     history_on.connect('activate', history.on_history)
     app.add_action(history_on)
-    pause = Gio.SimpleAction.new_stateful('pause', None, GLib.Variant('b', False))
-    pause.connect('activate', lambda action, value: listening.set_paused(not listening.paused))
-    app.add_action(pause)
+    act('pause', lambda: listening.set_paused(not listening.paused))  # the menu says which it does
     act('toggle', app.toggle_captions)
     act('transcript', app.open_transcript, ['<Control>t'])
     act('options', app.open_options, ['<Control>comma'])
@@ -83,14 +81,19 @@ def add_actions(app: NowCaption) -> dict[str, list[str]]:
     return accels
 
 
-def build_menu(history_days: int, several_screens: bool = False, layer: bool = False) -> Gio.Menu:
+def build_menu(history_days: int, several_screens: bool = False, layer: bool = False,
+               paused: bool = False) -> Gio.Menu:
     """The caption box's menu: kept short, with what is used most (pausing, the transcript), then
     Appearance, Position and History, each a submenu that opens beside the menu, then More
     options (a window for the rest) and the app. CaptionMenu.update_menu
     (ui/caption_window/menu.py) fills the 'custom' items with rows of buttons that keep the menu
-    open. history_days is how long sessions are kept."""
+    open. history_days is how long sessions are kept.
+
+    Pause captions says Resume captions while paused, rather than showing a tick: one tick-box
+    made GTK keep room for a tick beside every item in the menu, a gap on their left."""
     menu = Gio.Menu()
-    menu.append_item(section(item('Pause captions', 'app.pause'), item('Open transcript', 'app.transcript')))
+    pause = item('Resume captions' if paused else 'Pause captions', 'app.pause')
+    menu.append_item(section(pause, item('Open transcript', 'app.transcript')))
     menu.append_item(section(Gio.MenuItem.new_submenu('Appearance', appearance_menu()),
                              Gio.MenuItem.new_submenu('Position', position_menu(several_screens, layer)),
                              Gio.MenuItem.new_submenu('History', history_menu(history_days))))

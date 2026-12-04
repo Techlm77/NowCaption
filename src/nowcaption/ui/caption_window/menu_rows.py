@@ -20,10 +20,10 @@ VALUE_CHARS = 6
 def stepper_row(title: str, buttons: tuple[tuple[str, str, str], ...]) -> tuple[Gtk.Box, Gtk.Label]:
     """A row such as Text size: its title, then −, the value and +. buttons: (tooltip, action,
     sign) for − and for +; the tooltip is also what a screen reader says for the button."""
-    row = Gtk.Box(spacing=2, margin_start=INDENT, margin_end=6)
+    row = Gtk.Box(spacing=2, margin_start=INDENT, margin_end=6, css_classes=['menu-row'])
     row.append(Gtk.Label(label=title, xalign=0, hexpand=True, margin_end=12))
     value = Gtk.Label(width_chars=VALUE_CHARS, max_width_chars=VALUE_CHARS, xalign=0.5,
-                      css_classes=['dim-label', 'numeric'])
+                      css_classes=['numeric'])  # in the text's colour: greyed out, it looked disabled
     for i, (tooltip, action, sign) in enumerate(buttons):
         button = Gtk.Button(label=sign, action_name=action, tooltip_text=tooltip, css_classes=['flat', 'stepper'],
                             valign=Gtk.Align.CENTER)
@@ -40,7 +40,7 @@ def titled(title: str, choices: Gtk.Box) -> tuple[Gtk.Box, Gtk.Label]:
                   margin_top=6, margin_bottom=4)
     line = Gtk.Box()
     line.append(Gtk.Label(label=title, xalign=0, hexpand=True, margin_end=12))
-    value = Gtk.Label(css_classes=['dim-label'], margin_end=6)
+    value = Gtk.Label(margin_end=6)
     line.append(value)
     box.append(line)
     box.append(choices)
