@@ -479,8 +479,9 @@ class EffectFixTests(unittest.TestCase):
         self.app.open_options()
         options = self.app.options
         self.addCleanup(lambda: self.app.options and self.app.options.close())
+        options.show_page('look')  # the sample's page
         self.settle()
-        caption = options.preview.caption
+        caption = options.pages['look'].preview.caption
         self.assertTrue(caption.get_mapped())
         settings, handler = caption.watching
         self.assertTrue(GObject.signal_handler_is_connected(settings, handler))

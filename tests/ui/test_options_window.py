@@ -2,8 +2,9 @@
 """More options: choices show in the sample and reach the captions only with Apply, Restart
 listens again at once, and a closed window is freed. On the test display.
 
-OptionsWindowTests come from the first window tests, OptionsWindowFixTests from 1.1.16, and
-OptionsWindowScreenTests from the distro test lab's 1366x768 laptop screen.
+OptionsWindowTests come from the first window tests, OptionsWindowFixTests from 1.1.16,
+OptionsWindowScreenTests from the distro test lab's 1366x768 laptop screen, and OptionsLanguagesTests
+and OptionsSidebarTests from 1.2.5.
 """
 import gc
 import shutil
@@ -18,11 +19,38 @@ from support import fake_packs
 from support.windows import SKIP, nc, screen_size, shared_app
 
 if nc:  # GTK and a display are there
-    from nowcaption.ui import options_window
+    from nowcaption.control.languages import Job
+    from nowcaption.ui import options
+    from nowcaption.ui.options import captions, languages, rows
+    from nowcaption.ui.preview import Preview
+
+PAGES = ['Captions', 'Languages', 'Look', 'Word fixes', 'Transcripts', 'Start and shortcuts']
 
 
-@unittest.skipIf(nc is None, SKIP)
-class OptionsWindowTests(unittest.TestCase):
+def find(widget, kind):
+    """widget's descendants of type kind, depth first."""
+    child = widget.get_first_child()
+    while child:
+        if isinstance(child, kind):
+            yield child
+        yield from find(child, kind)
+        child = child.get_next_sibling()
+
+
+def settle(seconds=0.3):
+    """Run the main loop for a while: a window is laid out on the frame clock's next tick."""
+    context, end = nc.GLib.MainContext.default(), time.monotonic() + seconds
+    while True:
+        while context.pending():
+            context.iteration(False)
+        if time.monotonic() >= end:
+            return
+        time.sleep(0.01)
+
+
+class OptionsCase(unittest.TestCase):
+    """Opens More options on the shared app, and puts the choices these tests make back."""
+
     def setUp(self):
         self.app = shared_app()
         self.app.open_options()
@@ -32,28 +60,37 @@ class OptionsWindowTests(unittest.TestCase):
             self.addCleanup(self.app.lookup_action(name).change_state, nc.GLib.Variant('s', default))
             self.addCleanup(self.app.settings.set, name.replace('-', '_'), default)
 
-    def find(self, widget, kind):
-        child = widget.get_first_child()
-        while child:
-            if isinstance(child, kind):
-                yield child
-            yield from self.find(child, kind)
-            child = child.get_next_sibling()
-
     def checks(self):
-        return {c.get_action_target_value().get_string(): c for c in self.find(self.window, nc.Gtk.CheckButton)}
+        """The radio buttons, by the value each chooses."""
+        return {c.get_action_target_value().get_string(): c for c in find(self.window, nc.Gtk.CheckButton)}
 
+    def dropdowns(self):
+        """The dropdown rows, by the choice each is for."""
+        return {row.action.get_name(): row for row in find(self.window, rows.ChoiceRow)}
+
+    def pick(self, name, value):
+        """Choose value in the dropdown for the choice name, as a click in its list does."""
+        row = self.dropdowns()[name]
+        row.set_selected(row.values.index(value))
+
+
+@unittest.skipIf(nc is None, SKIP)
+class OptionsWindowTests(OptionsCase):
     def test_choices_show_in_the_sample_and_reach_the_captions_only_with_apply(self):
-        checks = self.checks()
-        self.assertEqual(set(checks), set(style.WORD_EFFECTS) | {'desktop', 'mic'} |
-                         {str(days) for days in nc.engine.HISTORY_CHOICES} | {nc.engine.ENGLISH})
+        self.assertEqual(set(self.checks()), {'desktop', 'mic'})
+        dropdowns = self.dropdowns()
+        self.assertEqual(set(dropdowns), {'language', 'word-effect', 'history-days'})
+        self.assertEqual(dropdowns['word-effect'].values, list(style.WORD_EFFECTS))
+        self.assertEqual(dropdowns['history-days'].values, [str(days) for days in nc.engine.HISTORY_CHOICES])
+        self.assertEqual(dropdowns['language'].values, [nc.engine.ENGLISH])
         self.assertFalse(self.window.apply_button.get_sensitive())
-        checks['assemble'].activate()
-        speeds = {b.get_label(): b for b in self.find(self.window, nc.Gtk.ToggleButton)
+        self.pick('word-effect', 'assemble')
+        speeds = {b.get_label(): b for b in find(self.window, nc.Gtk.ToggleButton)
                   if b.get_action_name() == 'options.word-speed'}
         self.assertEqual(set(speeds), {'Fast', 'Normal', 'Slow'})
         speeds['Slow'].emit('clicked')  # activate() clicks only after the press animation
-        self.assertEqual((self.window.preview.caption.effect, self.window.preview.caption.speed), ('assemble', 1.75))
+        preview = self.window.pages['look'].preview
+        self.assertEqual((preview.caption.effect, preview.caption.speed), ('assemble', 1.75))
         self.assertEqual((self.app.settings.get('word_effect'), self.app.settings.get('word_speed')),
                          ('fade', 'normal'))
         self.assertTrue(self.window.apply_button.get_sensitive())
@@ -64,14 +101,14 @@ class OptionsWindowTests(unittest.TestCase):
         self.assertFalse(self.window.apply_button.get_sensitive())
 
     def test_closing_without_apply_drops_the_choices(self):
-        self.checks()['rain'].activate()
+        self.pick('word-effect', 'rain')
         self.checks()['mic'].activate()
         self.window.close()
         self.assertIsNone(self.app.options)
         self.assertEqual((self.app.settings.get('word_effect'), self.app.settings.get('source')), ('fade', 'desktop'))
         self.app.open_options()  # opens again with what the captions use
         self.window = self.app.options
-        self.assertTrue(self.checks()['fade'].get_active())
+        self.assertEqual(self.dropdowns()['word-effect'].value(), 'fade')
         self.assertTrue(self.checks()['desktop'].get_active())
 
     def test_listen_to_lives_here_and_waits_for_apply_too(self):
@@ -83,23 +120,23 @@ class OptionsWindowTests(unittest.TestCase):
         self.assertEqual(self.app.settings.get('source'), 'mic')
 
     def test_speed_is_greyed_out_for_words_that_appear_at_once(self):
-        [speed] = [row for row in self.find(self.window, nc.Adw.ActionRow) if row.get_title() == 'Speed']
+        [speed] = [row for row in find(self.window, nc.Adw.ActionRow) if row.get_title() == 'Speed']
         self.assertTrue(speed.get_sensitive())
-        self.checks()['none'].activate()
+        self.pick('word-effect', 'none')
         self.assertFalse(speed.get_sensitive())
-        self.checks()['rain'].activate()
+        self.pick('word-effect', 'rain')
         self.assertTrue(speed.get_sensitive())
 
     def test_the_sample_keeps_adding_words_and_starts_again(self):
-        preview = self.window.preview
+        preview = self.window.pages['look'].preview
         preview.play(False)
         preview.shown = 0
         preview.next_word()
         preview.next_word()
-        self.assertEqual(preview.caption.words, options_window.Preview.SAMPLE[:2])
-        preview.shown = len(options_window.Preview.SAMPLE)
+        self.assertEqual(preview.caption.words, Preview.SAMPLE[:2])
+        preview.shown = len(Preview.SAMPLE)
         preview.next_word()
-        self.assertEqual(preview.caption.words, options_window.Preview.SAMPLE[:1])
+        self.assertEqual(preview.caption.words, Preview.SAMPLE[:1])
 
     def test_closing_forgets_the_window(self):
         self.window.close()
@@ -107,37 +144,11 @@ class OptionsWindowTests(unittest.TestCase):
 
 
 @unittest.skipIf(nc is None, SKIP)
-class OptionsWindowFixTests(unittest.TestCase):
-    def setUp(self):
-        self.app = shared_app()
-        self.app.open_options()
-        self.window = self.app.options
-        self.addCleanup(lambda: self.app.options and self.app.options.close())
-        for name, default in (('word-effect', 'fade'), ('word-speed', 'normal'), ('source', 'desktop')):
-            self.addCleanup(self.app.lookup_action(name).change_state, nc.GLib.Variant('s', default))
-            self.addCleanup(self.app.settings.set, name.replace('-', '_'), default)
-
-    def find(self, widget, kind):
-        child = widget.get_first_child()
-        while child:
-            if isinstance(child, kind):
-                yield child
-            yield from self.find(child, kind)
-            child = child.get_next_sibling()
-
-    def checks(self):
-        return {c.get_action_target_value().get_string(): c for c in self.find(self.window, nc.Gtk.CheckButton)}
-
-    def settle(self):
-        context = nc.GLib.MainContext.default()
-        for _ in range(50):
-            while context.pending():
-                context.iteration(False)
-
-    def test_restart_sits_under_listen_to_and_listens_again_at_once_without_apply(self):
-        [row] = [row for row in self.find(self.window, nc.Adw.ActionRow) if row.get_title() == 'Start again']
-        self.assertEqual(row.get_ancestor(nc.Adw.PreferencesGroup).get_title(), 'Listen to')
-        [restart] = [b for b in self.find(row, nc.Gtk.Button) if b.get_label() == 'Restart']
+class OptionsWindowFixTests(OptionsCase):
+    def test_restart_sits_on_the_captions_page_and_listens_again_at_once_without_apply(self):
+        [row] = [row for row in find(self.window, nc.Adw.ActionRow) if row.get_title() == 'Start again']
+        self.assertIs(row.get_ancestor(nc.Adw.PreferencesPage), self.window.pages['captions'])
+        [restart] = [b for b in find(row, nc.Gtk.Button) if b.get_label() == 'Restart']
         self.checks()['mic'].activate()  # a choice that waits for Apply
         with patch.object(self.app.listening, 'ready', True), \
                 patch.object(self.app.listening, 'start_capture') as start:
@@ -148,27 +159,144 @@ class OptionsWindowFixTests(unittest.TestCase):
         self.assertTrue(self.checks()['mic'].get_active())
 
     def test_a_closed_window_is_freed(self):
-        self.settle()  # shown, so the sample is playing
-        self.assertTrue(self.window.preview.timer)
-        self.checks()['rain'].activate()  # the handlers GTK holds have all run
+        self.window.show_page('look')
+        settle()  # shown, so the sample is playing
+        preview = self.window.pages['look'].preview
+        self.assertTrue(preview.timer)
+        self.pick('word-effect', 'rain')  # the handlers GTK holds have all run
         self.window.apply_button.emit('clicked')
-        self.window.preview.row_height = None
-        self.window.preview.label.styled()  # the sample still fits itself when GTK restyles it
-        self.assertTrue(self.window.preview.row_height)
-        window, preview = weakref.ref(self.window), weakref.ref(self.window.preview)
+        preview.row_height = None
+        preview.label.styled()  # the sample still fits itself when GTK restyles it
+        self.assertTrue(preview.row_height)
+        refs = [weakref.ref(obj) for obj in (self.window, preview, self.window.pages['look'],
+                                             self.dropdowns()['word-effect'], self.window.pages['languages'])]
         self.window.close()
-        del self.window
-        self.settle()
+        del self.window, preview
+        settle()
         gc.collect()
-        self.assertIsNone(window())
-        self.assertIsNone(preview())
+        self.assertEqual([ref() for ref in refs], [None] * len(refs))
+
+
+@unittest.skipIf(nc is None, SKIP)
+class OptionsSidebarTests(OptionsCase):
+    """1.2.5: More options had become one long page. Its options are now in six pages, chosen in
+    a sidebar, with Apply in the page's header; on a narrow window the two take turns."""
+
+    def page_rows(self, name):
+        """The titles of the rows on a page, group by group."""
+        return [[row.get_title() for row in find(group, nc.Adw.PreferencesRow)]
+                for group in find(self.window.pages[name], nc.Adw.PreferencesGroup)]
+
+    def test_the_sidebar_lists_the_pages_and_the_window_opens_on_captions(self):
+        listbox = self.window.list
+        self.assertEqual([row.get_child().get_label() for row in find(listbox, nc.Gtk.ListBoxRow)], PAGES)
+        self.assertEqual([page.TITLE for page in self.window.pages.values()], PAGES)
+        self.assertIs(self.window.stack.get_visible_child(), self.window.pages['captions'])
+        self.assertEqual(self.window.content.get_title(), 'Captions')
+        [note] = [label for label in find(self.window.split.get_sidebar(), nc.Gtk.Label)
+                  if label.get_label().startswith('Changes show')]
+        self.assertEqual(note.get_label(), 'Changes show in the sample first. Press Apply to use them.')
+        listbox.select_row(listbox.get_row_at_index(2))  # as a click or the arrow keys do
+        self.assertIs(self.window.stack.get_visible_child(), self.window.pages['look'])
+        self.assertEqual(self.window.content.get_title(), 'Look')
+        self.window.show_page('languages')
+        self.assertIs(listbox.get_selected_row(), listbox.get_row_at_index(1))
+        self.assertEqual(self.window.content.get_title(), 'Languages')
+
+    def test_each_page_holds_its_options(self):
+        self.assertEqual(self.page_rows('captions'), [['Desktop audio', 'Microphone'], ['Language spoken'],
+                                                      ['Start again']])
+        groups = list(find(self.window.pages['captions'], nc.Adw.PreferencesGroup))
+        self.assertEqual([group.get_title() for group in groups], ['Listen to', 'Language', ''])
+        self.assertEqual(self.page_rows('look'), [[], ['Caption font'], ['Effect', 'Speed'], []])
+        look = list(find(self.window.pages['look'], nc.Adw.PreferencesGroup))
+        self.assertIs(self.window.pages['look'].preview.get_ancestor(nc.Adw.PreferencesGroup), look[0])
+        self.assertEqual([group.get_title() for group in look], ['', 'Text', 'New words', ''])
+        self.assertIn('animations turned off', look[3].get_description())
+        self.assertEqual(self.page_rows('word-fixes')[0], ['When NowCaption writes', 'Show instead'])
+        self.assertEqual(self.page_rows('transcripts'), [['Keep transcripts for'], []])
+        self.assertIn('A shorter time deletes the older ones',
+                      list(find(self.window.pages['transcripts'], nc.Adw.PreferencesGroup))[1].get_description())
+        self.assertEqual(self.page_rows('start')[0], ['Start when you log in', 'Keyboard shortcuts', 'Change the keys'])
+        self.assertIn('--toggle', list(find(self.window.pages['start'], nc.Adw.PreferencesGroup))[1].get_description())
+        keep = self.dropdowns()['history-days']
+        self.assertEqual([keep.get_model().get_string(i) for i in range(len(keep.values))],
+                         ['1 day', '7 days', '30 days', '90 days', 'Until you delete them'])
+
+    def test_the_effect_dropdown_describes_each_effect(self):
+        effect = self.dropdowns()['word-effect']
+        self.assertEqual(effect.subtitles, [subtitle for _, subtitle in style.WORD_EFFECTS.values()])
+        self.assertEqual(effect.get_subtitle(), 'Each word fades in')
+        self.pick('word-effect', 'mosaic')
+        self.assertEqual(effect.get_subtitle(), 'The word starts as big blocks and sharpens')
+        self.window.chosen.lookup_action('word-effect').activate(nc.GLib.Variant('s', 'none'))  # set elsewhere
+        self.assertEqual((effect.value(), effect.get_subtitle()), ('none', 'Each word appears at once'))
+
+    def test_escape_closes_the_window(self):
+        shortcuts = [controller.get_item(i) for controller in self.window.observe_controllers()
+                     if isinstance(controller, nc.Gtk.ShortcutController) for i in range(controller.get_n_items())]
+        [escape] = [s for s in shortcuts if s.get_trigger().to_string() == 'Escape']
+        self.assertEqual(escape.get_action().get_action_name(), 'window.close')
+        self.assertTrue(self.window.activate_action('window.close', None))
+        self.assertIsNone(self.app.options)
+
+    def test_a_narrow_window_shows_the_sidebar_and_the_page_in_turn(self):
+        self.window.present()
+        settle()
+        self.assertFalse(self.window.split.get_collapsed())  # side by side
+        self.window.set_default_size(options.OptionsWindow.MIN_WIDTH + 60, 600)
+        settle()
+        self.assertTrue(self.window.split.get_collapsed())
+        # every page fits the narrowest window (libadwaita warned "exceeds width" at 400 px)
+        self.assertLessEqual(self.window.split.measure(nc.Gtk.Orientation.HORIZONTAL, -1)[0],
+                             options.OptionsWindow.MIN_WIDTH)
+        self.assertTrue(self.window.split.get_show_content())  # it still opens on Captions
+        self.window.content.activate_action('navigation.pop', None)  # the page's back button
+        self.assertFalse(self.window.split.get_show_content())
+        row = self.window.list.get_row_at_index(3)
+        self.window.list.select_row(row)
+        self.window.list.emit('row-activated', row)
+        self.assertTrue(self.window.split.get_show_content())
+        self.assertEqual(self.window.content.get_title(), 'Word fixes')
+
+    def test_a_narrow_window_closed_as_a_page_opens_is_freed_only_after_libadwaita_is_done(self):
+        """libadwaita ends a page change on a narrow window in an idle callback that holds no
+        reference to the split view. Freed before it ran, the split view had 4 bytes of its old
+        memory set to 0, and Python crashed later in another window's widgets."""
+        self.window.present()
+        self.window.set_default_size(options.OptionsWindow.MIN_WIDTH, 600)
+        settle()
+        self.assertTrue(self.window.split.get_collapsed())
+        self.window.content.activate_action('navigation.pop', None)
+        settle()
+        row = self.window.list.get_row_at_index(2)
+        self.window.list.emit('row-activated', row)  # a page opens…
+        split = weakref.ref(self.window.split)
+        self.window.close()  # …and the window closes before the main loop runs again
+        del self.window, row
+        gc.collect()
+        self.assertIsNotNone(split())  # held until libadwaita's idle callback has run
+        settle()
+        gc.collect()
+        self.assertIsNone(split())  # then freed
+
+    def test_show_captions_in_goes_under_language_spoken(self):
+        """Live translation adds a row here; until then the page has none."""
+        self.assertIsNone(self.window.pages['captions'].captions_language_row())
+        self.window.close()
+        with patch.object(captions.CaptionsPage, 'captions_language_row',
+                          lambda page: nc.Adw.ActionRow(title='Show captions in')):
+            self.app.open_options()
+        self.window = self.app.options
+        self.assertEqual(self.page_rows('captions')[1], ['Language spoken', 'Show captions in'])
 
 
 @unittest.skipIf(nc is None, SKIP)
 class OptionsLanguagesTests(unittest.TestCase):
     """1.2.5: Language spoken lists English and the languages installed, chosen with Apply; the
-    list of languages shows each one's state and buttons. Nothing here goes online: a download's
-    thread is replaced."""
+    Languages page shows those on this computer, each with Remove, and every language that can be
+    downloaded, with its state and buttons. Nothing here goes online: a download's thread is
+    replaced."""
 
     def setUp(self):
         self.app = shared_app()
@@ -184,58 +312,69 @@ class OptionsLanguagesTests(unittest.TestCase):
         self.languages.refresh()
         self.app.open_options()
         self.window = self.app.options
+        self.page = self.window.pages['languages']
+        self.spoken = self.window.pages['captions'].spoken
         self.addCleanup(lambda: self.app.options and self.app.options.close())
 
-    find, checks = OptionsWindowTests.find, OptionsWindowTests.checks
-
-    def rows(self):
-        return {row.get_title(): row for row in self.find(self.window, nc.Adw.ActionRow)}
-
-    def spoken(self):
-        return [row.get_title() for row in self.window.spoken_rows]
+    def spoken_titles(self):
+        model = self.spoken.get_model()
+        return [model.get_string(i) for i in range(model.get_n_items())]
 
     def test_english_and_the_languages_installed_can_be_spoken_and_wait_for_apply(self):
-        self.assertEqual(self.spoken(), ['English', 'French (Français)'])
-        self.assertEqual(self.rows()['English'].get_subtitle(), 'Comes with NowCaption')
-        checks = self.checks()
-        self.assertTrue(checks['en'].get_active())
-        checks['fr'].activate()
+        self.assertEqual(self.spoken_titles(), ['English', 'French (Français)'])
+        self.assertEqual(self.spoken.subtitles, ['Comes with NowCaption', 'Version 3'])
+        self.assertEqual(self.spoken.value(), 'en')
+        self.spoken.set_selected(1)
         self.assertEqual(self.app.settings.get('language'), 'en')
+        self.assertTrue(self.window.apply_button.get_sensitive())
         self.window.apply_button.emit('clicked')
         self.assertEqual(self.app.settings.get('language'), 'fr')
         self.assertEqual(self.languages.in_use.id, 'nowcaption-fr-v3')
 
     def test_every_language_is_listed_by_name_with_its_state(self):
-        buttons = self.window.language_buttons
+        buttons = self.page.language_buttons
         self.assertEqual(len(buttons), 12)
         titles = [b.row.get_title() for b in sorted(buttons.values(), key=lambda b: b.row.get_index())]
         self.assertEqual(titles, sorted(titles))
         self.assertEqual(titles[:3], ['Czech (Čeština)', 'Danish (Dansk)', 'Dutch (Nederlands)'])
         fr, de = buttons['fr'], buttons['de']
         self.assertRegex(de.row.get_subtitle(), r'^[0-9]+ MB download$')
-        self.assertEqual((de.get.get_label(), de.get.get_visible(), de.remove.get_visible()), ('Download', True, False))
+        self.assertEqual((de.get.get_label(), de.get.get_visible()), ('Download', True))
         self.assertRegex(fr.row.get_subtitle(), r'^Installed v3 · update to v4 \([0-9]+ MB\)$')
-        self.assertEqual((fr.get.get_label(), fr.get.get_visible(), fr.remove.get_visible()), ('Update', True, True))
-        self.assertIn(options_window.LANGUAGES_NOTE, self.window.languages.get_description())
-        ask = self.rows()['Your language is not listed?']
-        [link] = self.find(ask, nc.Gtk.LinkButton)
-        self.assertEqual(link.get_uri(), 'https://nowcaption.co.uk/#languages')
+        self.assertEqual((fr.get.get_label(), fr.get.get_visible()), ('Update', True))
+        # on this computer: English, then French with its version, size and Remove
+        rows = list(find(self.page.installed, nc.Adw.ActionRow))
+        self.assertEqual((rows[0].get_title(), rows[0].get_subtitle()), ('English', 'Comes with NowCaption'))
+        self.assertEqual(rows[1].get_title(), 'French (Français)')
+        self.assertRegex(rows[1].get_subtitle(), r'^Version 3 · [0-9.]+ [kKMG]?B$')
+        remove = self.page.installed_rows['fr'].remove
+        self.assertEqual((remove.get_visible(), remove.get_tooltip_text()), (True, 'Remove French'))
+        self.assertEqual(list(find(rows[0], nc.Gtk.Button)), [])  # English comes with NowCaption
+        self.assertIs(self.page.check_button.get_ancestor(nc.Adw.PreferencesGroup), self.page.installed)
+        groups = list(find(self.page, nc.Adw.PreferencesGroup))
+        self.assertEqual([group.get_title() for group in groups], ['On this computer', 'Download a language', ''])
+        self.assertEqual(groups[2].get_description(), languages.LANGUAGES_NOTE)
+        ask = [row for row in find(self.page, nc.Adw.ActionRow)][-1]  # the page's last row
+        self.assertEqual(ask.get_title(), 'Your language is not listed?')
+        [link] = find(ask, nc.Gtk.LinkButton)
+        self.assertEqual((link.get_label(), link.get_uri()), ('Ask for it', 'https://nowcaption.co.uk/#languages'))
 
     def test_a_download_shows_its_progress_and_one_runs_at_a_time(self):
         jobs = []
         with patch.object(self.languages, 'download_thread', jobs.append):
-            self.window.language_buttons['de'].get.emit('clicked')
+            self.page.language_buttons['de'].get.emit('clicked')
         self.addCleanup(setattr, self.languages, 'job', None)
         [job] = jobs
         self.assertEqual(job.language, 'de')
         self.languages.on_progress(job, 'download', 0.45)
-        de, it = self.window.language_buttons['de'], self.window.language_buttons['it']
+        de, it = self.page.language_buttons['de'], self.page.language_buttons['it']
         self.assertEqual(de.row.get_subtitle(), 'Downloading 45%')
         self.assertEqual((de.cancel.get_visible(), de.get.get_visible()), (True, False))
         self.assertEqual(de.progress.get_fraction(), 0.45)
         self.assertFalse(it.get.get_sensitive())
         self.assertEqual(it.get.get_tooltip_text(), 'One download at a time')
-        self.assertFalse(self.window.check_button.get_sensitive())
+        self.assertFalse(self.page.check_button.get_sensitive())
+        self.assertFalse(self.page.installed_rows['fr'].remove.get_sensitive())
         self.languages.on_progress(job, 'install', 0.5)
         self.assertEqual(de.row.get_subtitle(), 'Checking and installing 50%')
         de.cancel.emit('clicked')
@@ -243,60 +382,58 @@ class OptionsLanguagesTests(unittest.TestCase):
         self.languages.on_downloaded(job, None, 'Download cancelled.')
         self.assertEqual(de.row.get_subtitle().split(' ')[1:], ['MB', 'download'])
         self.assertTrue(it.get.get_sensitive())
-        self.assertTrue(self.window.languages.get_description().startswith('Download cancelled.'))
+        self.assertTrue(self.page.installed_rows['fr'].remove.get_sensitive())
+        self.assertTrue(self.page.downloads.get_description().startswith('Download cancelled.'))
 
     def test_remove_asks_first_then_frees_the_space(self):
-        self.window.on_remove_answer(None, 'cancel', 'fr')
+        self.page.on_remove_answer(None, 'cancel', 'fr')
         self.assertTrue(self.pack.is_dir())
-        self.window.on_remove_answer(None, 'remove', 'fr')
+        self.page.on_remove_answer(None, 'remove', 'fr')
         self.assertFalse(self.pack.exists())
-        self.assertEqual(self.spoken(), ['English'])
-        fr = self.window.language_buttons['fr']
-        self.assertEqual((fr.get.get_label(), fr.remove.get_visible()), ('Download', False))
-        self.assertTrue(self.window.languages.get_description().startswith('French is removed.'))
+        self.assertEqual(self.spoken_titles(), ['English'])
+        self.assertNotIn('fr', self.page.installed_rows)
+        self.assertEqual([row.get_title() for row in find(self.page.installed, nc.Adw.ActionRow)], ['English'])
+        fr = self.page.language_buttons['fr']
+        self.assertEqual((fr.get.get_label(), fr.get.get_visible()), ('Download', True))
+        self.assertTrue(self.page.downloads.get_description().startswith('French is removed.'))
+
+    def test_a_language_downloaded_is_on_this_computer_and_chosen_to_apply(self):
+        pack = fake_packs.write_pack(engine.user_models_dir(), 'de', 4)
+        self.addCleanup(shutil.rmtree, pack, True)
+        self.languages.refresh()
+        self.languages.on_downloaded(Job('de', 'German'), self.languages.installed['de'], '')  # as a download ends
+        self.assertEqual(list(self.page.installed_rows), ['fr', 'de'])  # by name: French, German
+        self.assertEqual([row.get_title() for row in find(self.page.installed, nc.Adw.ActionRow)],
+                         ['English', 'French (Français)', 'German (Deutsch)'])
+        self.assertEqual(self.spoken_titles(), ['English', 'French (Français)', 'German (Deutsch)'])
+        self.assertEqual(self.spoken.value(), 'de')
+        self.assertEqual(self.app.settings.get('language'), 'en')  # until Apply
+        self.assertTrue(self.window.apply_button.get_sensitive())
 
 
 @unittest.skipIf(nc is None, SKIP)
 class OptionsWindowScreenTests(unittest.TestCase):
     """On Debian 13 GNOME at 1366x768 the distro test lab found More options taller than the
     screen: its bottom options ran off the screen, out of reach. It must open within the space
-    a laptop's desktop leaves it, with Apply in view and every option reachable by scrolling,
-    and as before on a bigger screen."""
+    a laptop's desktop leaves it, with Apply in view and every option on every page reachable by
+    scrolling, and as designed on a bigger screen."""
 
     TOP_BAR = 32  # GNOME's top bar, which the lab's desktop has above the windows
 
     def setUp(self):
         self.app = shared_app()
 
-    def find(self, widget, kind):
-        child = widget.get_first_child()
-        while child:
-            if isinstance(child, kind):
-                yield child
-            yield from self.find(child, kind)
-            child = child.get_next_sibling()
-
-    def settle(self, seconds=0.3):
-        """Run the main loop for a while: the window is laid out on the frame clock's next tick."""
-        context, end = nc.GLib.MainContext.default(), time.monotonic() + seconds
-        while True:
-            while context.pending():
-                context.iteration(False)
-            if time.monotonic() >= end:
-                return
-            time.sleep(0.01)
-
     def open_on(self, width, height):
         """More options shown on a width x height screen, and the height it asked for. GTK fits
         a window to the test display's own screen as it shows it, so what the window asks the
         desktop for is read before that."""
         with screen_size(width, height):
-            window = options_window.OptionsWindow(self.app)
+            window = options.OptionsWindow(self.app)
             self.addCleanup(window.close)
             window.realize()
             asked = window.get_default_size().height
             window.present()
-            self.settle()
+            settle()
         return window, asked
 
     def test_it_fits_a_laptop_screen_with_every_option_in_reach(self):
@@ -306,27 +443,33 @@ class OptionsWindowScreenTests(unittest.TestCase):
                 room = height - self.TOP_BAR
                 self.assertLessEqual(asked, room)
                 self.assertLessEqual(window.get_height(), room)
-                # Apply is in the header bar, outside what scrolls, so it is always in view
-                self.assertIsNone(window.apply_button.get_ancestor(nc.Gtk.ScrolledWindow))
-                self.assertTrue(window.apply_button.get_mapped())
-                [page] = self.find(window, nc.Adw.PreferencesPage)
-                scroller = next(self.find(page, nc.Gtk.ScrolledWindow))
-                ok, view = scroller.compute_bounds(window)
-                self.assertTrue(ok)
-                self.assertLessEqual(view.get_y() + view.get_height(), window.get_height())
-                last = [row for row in self.find(page, nc.Adw.PreferencesRow) if row.is_visible()][-1]
-                adjustment = scroller.get_vadjustment()
-                self.assertGreater(adjustment.get_upper(), adjustment.get_page_size())  # it does scroll here
-                adjustment.set_value(adjustment.get_upper() - adjustment.get_page_size())
-                self.settle()
-                ok, bounds = last.compute_bounds(scroller)
-                self.assertTrue(ok)
-                self.assertGreaterEqual(bounds.get_y(), 0)
-                self.assertLessEqual(bounds.get_y() + bounds.get_height(), scroller.get_height())
+                scrolls = []
+                for name, page in window.pages.items():
+                    window.show_page(name)
+                    settle()
+                    # Apply is in the header bar, outside what scrolls, so it is always in view
+                    self.assertIsNone(window.apply_button.get_ancestor(nc.Gtk.ScrolledWindow))
+                    self.assertTrue(window.apply_button.get_mapped())
+                    scroller = next(find(page, nc.Gtk.ScrolledWindow))
+                    ok, view = scroller.compute_bounds(window)
+                    self.assertTrue(ok)
+                    self.assertLessEqual(view.get_y() + view.get_height(), window.get_height())
+                    last = [row for row in find(page, nc.Adw.PreferencesRow) if row.is_visible()][-1]
+                    adjustment = scroller.get_vadjustment()
+                    if adjustment.get_upper() > adjustment.get_page_size():
+                        scrolls.append(name)
+                    adjustment.set_value(adjustment.get_upper() - adjustment.get_page_size())
+                    settle()
+                    ok, bounds = last.compute_bounds(scroller)
+                    self.assertTrue(ok, name)
+                    self.assertGreaterEqual(bounds.get_y(), 0, name)
+                    self.assertLessEqual(bounds.get_y() + bounds.get_height(), scroller.get_height(), name)
+                self.assertIn('languages', scrolls)  # the longest page does scroll here
 
-    def test_on_a_bigger_screen_it_opens_as_before(self):
-        _, asked = self.open_on(1920, 1080)
-        self.assertEqual(asked, 760)
+    def test_on_a_bigger_screen_it_opens_as_designed(self):
+        window, asked = self.open_on(1920, 1080)
+        self.assertEqual(asked, options.OptionsWindow.HEIGHT)
+        self.assertFalse(window.split.get_collapsed())  # the sidebar beside the page
 
 
 if __name__ == '__main__':

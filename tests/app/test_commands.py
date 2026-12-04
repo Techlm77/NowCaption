@@ -26,7 +26,8 @@ if nc:  # GTK and a display are there
     from nowcaption import settings
     from nowcaption.control import commands
     from nowcaption.desktop import portal
-    from nowcaption.ui import caption_window, options_window
+    from nowcaption.ui import caption_window
+    from nowcaption.ui.options import start as options_start
 
 ROOT = Path(__file__).resolve().parents[2]  # the repository
 
@@ -259,7 +260,7 @@ class AppTests(unittest.TestCase):
         self.app.open_options()
         options = self.app.options
         options.chosen.lookup_action('font').activate(nc.GLib.Variant('s', 'DejaVu Serif'))
-        self.assertIn('"DejaVu Serif"', options.sample_css.to_string())
+        self.assertIn('"DejaVu Serif"', options.pages['look'].sample_css.to_string())
         self.assertEqual(self.app.settings.get('font'), '')
         options.apply()
         self.assertEqual(self.app.settings.get('font'), 'DejaVu Serif')
@@ -267,29 +268,29 @@ class AppTests(unittest.TestCase):
         self.assertIn('"DejaVu Serif"', self.window.css.to_string())
 
     def test_more_options_names_the_command_this_install_has(self):
-        OW = options_window.OptionsWindow
+        page = options_start.StartPage
         with patch.object(portal, 'in_flatpak', lambda: True):
-            self.assertEqual(OW.launch_command(), 'flatpak run io.github.Techlm77.NowCaption')
+            self.assertEqual(page.launch_command(), 'flatpak run io.github.Techlm77.NowCaption')
         with patch.object(portal, 'in_flatpak', lambda: False), \
                 patch.dict(os.environ, APPIMAGE='/opt/NowCaption.AppImage'):
-            self.assertEqual(OW.launch_command(), '/opt/NowCaption.AppImage')
+            self.assertEqual(page.launch_command(), '/opt/NowCaption.AppImage')
         with patch.object(portal, 'in_flatpak', lambda: False), patch.dict(os.environ, clear=False) as env:
             env.pop('APPIMAGE', None)
-            self.assertEqual(OW.launch_command(), 'nowcaption')
+            self.assertEqual(page.launch_command(), 'nowcaption')
 
     def test_word_fixes_added_in_more_options_reach_the_worker_and_the_file(self):
         self.app.open_options()
-        options = self.app.options
-        options.heard_entry.set_text('in  video')
-        options.write_entry.set_text('Nvidia')
-        options.add_fix()
+        fixes = self.app.options.pages['word-fixes']
+        fixes.heard_entry.set_text('in  video')
+        fixes.write_entry.set_text('Nvidia')
+        fixes.add_fix()
         self.assertEqual(self.app.word_list, [('in video', 'Nvidia')])
         self.assertEqual(words.load_words(), [('in video', 'Nvidia')])
         self.assertEqual(self.calls[-1], ('words', [('in video', 'Nvidia')]))
-        self.assertEqual(len(options.fix_rows), 1)
-        options.remove_fix(('in video', 'Nvidia'))
+        self.assertEqual(len(fixes.fix_rows), 1)
+        fixes.remove_fix(('in video', 'Nvidia'))
         self.assertEqual(words.load_words(), [])
-        self.assertEqual(len(options.fix_rows), 0)
+        self.assertEqual(len(fixes.fix_rows), 0)
 
 
 if __name__ == '__main__':
