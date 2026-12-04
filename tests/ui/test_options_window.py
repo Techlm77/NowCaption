@@ -11,6 +11,7 @@ import shutil
 import time
 import unittest
 import weakref
+from pathlib import Path
 from unittest.mock import patch
 
 import support.sandbox  # noqa: F401 - private XDG folders and a quiet log for this process
@@ -19,6 +20,9 @@ from support import fake_packs
 from support.windows import SKIP, nc, screen_size, shared_app
 
 if nc:  # GTK and a display are there
+    from gi.repository import Gdk, Graphene
+
+    from nowcaption import settings
     from nowcaption.control.languages import Job
     from nowcaption.ui import options
     from nowcaption.ui.options import captions, languages, rows
@@ -202,6 +206,70 @@ class OptionsSidebarTests(OptionsCase):
         self.window.show_page('languages')
         self.assertIs(listbox.get_selected_row(), listbox.get_row_at_index(1))
         self.assertEqual(self.window.content.get_title(), 'Languages')
+
+    def test_the_page_title_sits_on_the_left_of_its_header_and_changes_at_once(self):
+        """1.2.5, from the user: the page title "looks stuck". It floated in the middle of the
+        page's header with nothing between it and the page, and a new title kept marks of the one
+        before ("Word fixes" with marks over its i). The title is on the left now, over a line,
+        and changes at once; a page change redraws the whole window, as GTK's GL and Vulkan
+        renderers left the top row of the old letters behind (over headings too)."""
+        w = self.window
+        w.present()
+        settle()
+        header = w.page_title.get_ancestor(nc.Adw.HeaderBar)
+        self.assertIs(header, w.headers[1])
+        self.assertIs(w.apply_button.get_ancestor(nc.Adw.HeaderBar), header)
+        view = header.get_ancestor(nc.Adw.ToolbarView)
+        self.assertEqual(view.get_top_bar_style(), nc.Adw.ToolbarStyle.RAISED_BORDER)  # the line under it
+        self.assertEqual(w.page_title.get_label(), 'Captions')
+        _, at = w.page_title.compute_point(header, Graphene.Point())
+        self.assertLess(at.x, 30, 'on the left of the header')
+        self.assertIn('heading', w.page_title.get_css_classes())
+        self.assertEqual(w.stack.get_transition_type(), nc.Gtk.StackTransitionType.NONE)
+        repainted = w.has_css_class('repaint')
+        w.list.select_row(w.rows['word-fixes'])  # as a click does
+        self.assertEqual(w.page_title.get_label(), 'Word fixes', 'at once, not on a later frame')
+        self.assertEqual(w.content.get_title(), 'Word fixes')  # for screen readers and the back button
+        self.assertNotEqual(w.has_css_class('repaint'), repainted, 'the page change redraws the window')
+        self.assertIs(w.stack.get_visible_child(), w.pages['word-fixes'])
+
+    def test_the_app_icon_shows_once(self):
+        """1.2.5, from the user's KDE Plasma desktop, whose window buttons are 'icon:minimize,
+        maximize,close': GTK put the app's icon at the start of the sidebar's header, and the
+        sidebar's title has the icon too. The window's buttons stay; only GTK's icon goes."""
+        gtk = nc.Gtk.Settings.get_default()
+        self.addCleanup(gtk.set_property, 'gtk-decoration-layout', gtk.get_property('gtk-decoration-layout'))
+        gtk.set_property('gtk-decoration-layout', 'icon:minimize,maximize,close')
+        theme = nc.Gtk.IconTheme.get_for_display(Gdk.Display.get_default())
+        if not theme.has_icon(settings.APP_ID):  # as installed
+            theme.add_search_path(str(Path(__file__).parents[2] / 'data' / 'icons'))
+        self.window.close()
+        self.app.open_options()
+        self.window = w = self.app.options
+        w.present()
+        settle()
+        self.assertEqual([h.get_decoration_layout() for h in w.headers], [':minimize,maximize,close'] * 2)
+        controls = [c for c in find(w, nc.Gtk.WindowControls) if c.get_mapped()]
+        self.assertTrue(any(c.get_side() == nc.Gtk.PackType.END and not c.get_empty() for c in controls))
+        self.assertFalse([image for c in controls for image in find(c, nc.Gtk.Image)
+                          if image.get_mapped() and image.has_css_class('icon')], 'no icon from GTK')
+        icons = [image for image in find(w.headers[0], nc.Gtk.Image)
+                 if image.get_icon_name() == settings.APP_ID and image.get_mapped()]
+        self.assertEqual(len(icons), 1, "the sidebar's own")
+        self.assertEqual(options.window.without_icon('close,icon:menu'), 'close:menu')
+        self.assertEqual(options.window.without_icon('menu:minimize,close'), 'menu:minimize,close')
+
+    def test_the_note_on_apply_sits_at_the_foot_of_the_sidebar(self):
+        """1.2.5: as in the design the user picked, not straight under the list of pages."""
+        w = self.window
+        w.present()
+        settle()
+        sidebar = w.split.get_sidebar()
+        [note] = [label for label in find(sidebar, nc.Gtk.Label) if label.get_label().startswith('Changes show')]
+        _, box = note.compute_bounds(sidebar)
+        _, rows = w.list.get_row_at_index(len(PAGES) - 1).compute_bounds(sidebar)
+        self.assertGreater(box.get_y(), rows.get_y() + rows.get_height() + 100, 'well below the list')
+        self.assertLess(sidebar.get_height() - (box.get_y() + box.get_height()), 30, 'at the foot')
 
     def test_each_page_holds_its_options(self):
         self.assertEqual(self.page_rows('captions'), [['Desktop audio', 'Microphone'], ['Language spoken'],

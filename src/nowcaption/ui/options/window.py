@@ -1,13 +1,15 @@
 """More options: the window for what the caption box's menu has no room for. A sidebar lists its
-pages, each in a module of its own, and the page chosen shows beside it, with Apply in its header.
-On a narrow window the sidebar and the page take turns."""
+pages, each in a module of its own, and the page chosen shows beside it, under a header with its
+title on the left and Apply on the right. Pages change at once, with nothing animated. On a narrow
+window the sidebar and the page take turns."""
 from __future__ import annotations
 
 import gi
 
 gi.require_version('Gtk', '4.0')
 gi.require_version('Adw', '1')
-from gi.repository import Adw, Gdk, Gio, GLib, Gtk
+gi.require_version('Pango', '1.0')
+from gi.repository import Adw, Gdk, Gio, GLib, Gtk, Pango
 
 from ...settings import APP_ID
 from ..screen_fit import fit_height
@@ -22,6 +24,22 @@ from .word_fixes import WordFixesPage
 
 PAGES = (CaptionsPage, LanguagesPage, LookPage, WordFixesPage, TranscriptsPage, StartPage)  # the sidebar's order
 NOTE = 'Changes show in the sample first. Press Apply to use them.'
+# The groups' headings are small and grey, as in the design, and a page chosen in the sidebar
+# shows at once, its row's highlight too. .repaint gives the window a background that looks the
+# same but is not, so a page change redraws all of it (see OptionsWindow.on_row_selected).
+CSS = """
+window.more-options preferencesgroup > box > box.header > box.labels > label.heading { opacity: 0.7; }
+window.more-options .navigation-sidebar > row { transition: none; }
+window.more-options.repaint { background-color: shade(@window_bg_color, 0.999); }
+"""
+STYLED = []  # the display the stylesheet was added to, once
+
+
+def without_icon(layout: str) -> str:
+    """The window's button layout (such as KDE Plasma's 'icon:minimize,maximize,close') without
+    the app's icon, which the sidebar's title shows already. The buttons stay where they were."""
+    return ':'.join(','.join(button for button in side.split(',') if button.strip() != 'icon')
+                    for side in layout.split(':'))
 
 
 def keep(split: Adw.NavigationSplitView) -> bool:
@@ -52,15 +70,23 @@ class OptionsWindow(Adw.Window):
                                        tooltip_text='Use these choices for the captions')
         self.apply_button.connect('clicked', weakly(self.apply))
         self.pages: dict[str, OptionsPage] = {}
-        self.stack = Gtk.Stack()
+        self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.NONE)
         for kind in PAGES:
             page = kind(app, self.chosen, weakly(self.show_apply))
             self.pages[page.NAME] = page
             self.stack.add_named(page, page.NAME)
-        header = Adw.HeaderBar()
-        header.pack_end(self.apply_button)
-        view = Adw.ToolbarView(content=self.stack)
-        view.add_top_bar(header)
+        self.add_css_class('more-options')
+        self.style_display()
+        layout = Gtk.Settings.get_default().get_property('gtk-decoration-layout') or ''
+        self.headers = [self.header(), self.header()]  # the sidebar's, then the page's
+        self.page_title = Gtk.Label(xalign=0, hexpand=True, ellipsize=Pango.EllipsizeMode.END,
+                               css_classes=['heading'], margin_start=6)
+        self.headers[1].pack_start(self.page_title)
+        self.headers[1].pack_end(self.apply_button)
+        for header in self.headers:
+            header.set_decoration_layout(without_icon(layout))
+        view = Adw.ToolbarView(content=self.stack, top_bar_style=Adw.ToolbarStyle.RAISED_BORDER)
+        view.add_top_bar(self.headers[1])
         self.content = Adw.NavigationPage(tag='page', child=view)  # titled after the page shown
         self.split = Adw.NavigationSplitView(sidebar=self.sidebar(), content=self.content,
                                              min_sidebar_width=200, max_sidebar_width=260)
@@ -76,8 +102,23 @@ class OptionsWindow(Adw.Window):
         self.show_page(CaptionsPage.NAME)
         self.show_apply()
 
+    @staticmethod
+    def header() -> Adw.HeaderBar:
+        """A header whose title is on its left, put there by the caller, not in its middle."""
+        return Adw.HeaderBar(title_widget=Adw.Bin())
+
+    @staticmethod
+    def style_display() -> None:
+        """Add the window's stylesheet (CSS) to the display, the first time a window opens."""
+        display = Gdk.Display.get_default()
+        if display not in STYLED:
+            css = Gtk.CssProvider()
+            css.load_from_string(CSS)
+            Gtk.StyleContext.add_provider_for_display(display, css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+            STYLED.append(display)
+
     def sidebar(self) -> Adw.NavigationPage:
-        """The sidebar: the app's icon and More options, the pages, and a note on Apply."""
+        """The sidebar: the app's icon and More options, the pages, and at its foot a note on Apply."""
         self.list = Gtk.ListBox(css_classes=['navigation-sidebar'])
         self.rows = {}
         for name, page in self.pages.items():
@@ -86,18 +127,18 @@ class OptionsWindow(Adw.Window):
         self.list.connect('row-selected', weakly(self.on_row_selected))
         self.list.connect('row-activated', weakly(self.on_row_activated))
         note = Gtk.Label(label=NOTE, wrap=True, xalign=0, css_classes=['dim-label', 'caption'],
-                         margin_start=18, margin_end=12, margin_top=6, margin_bottom=12)
+                         margin_start=18, margin_end=12, margin_top=12, margin_bottom=14)
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-        box.append(self.list)
+        box.append(Gtk.ScrolledWindow(child=self.list, hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True))
         box.append(note)
         icon = Gtk.Image(icon_name=APP_ID, pixel_size=20, accessible_role=Gtk.AccessibleRole.PRESENTATION)
         icon.set_visible(Gtk.IconTheme.get_for_display(Gdk.Display.get_default()).has_icon(APP_ID))
-        title = Gtk.Box(spacing=8)
+        title = Gtk.Box(spacing=8, margin_start=6)
         title.append(icon)
         title.append(Gtk.Label(label='More options', css_classes=['heading']))
-        header = Adw.HeaderBar(title_widget=title)
-        view = Adw.ToolbarView(content=Gtk.ScrolledWindow(child=box, hscrollbar_policy=Gtk.PolicyType.NEVER))
-        view.add_top_bar(header)
+        self.headers[0].pack_start(title)
+        view = Adw.ToolbarView(content=box, top_bar_style=Adw.ToolbarStyle.RAISED_BORDER)
+        view.add_top_bar(self.headers[0])
         return Adw.NavigationPage(title='More options', tag='sidebar', child=view)
 
     def show_page(self, name: str) -> None:
@@ -110,8 +151,13 @@ class OptionsWindow(Adw.Window):
         if row is None:
             return
         page = list(self.pages.values())[row.get_index()]
+        # GTK's GL and Vulkan renderers draw a letter's top row of pixels (and its bottom one) just
+        # outside the area they redraw when text changes, so the page before left dots over this
+        # one: over its title ('Word fïxes') and its headings. Redrawn whole, nothing of it stays.
+        (self.remove_css_class if self.has_css_class('repaint') else self.add_css_class)('repaint')
         self.stack.set_visible_child(page)
-        self.content.set_title(page.TITLE)
+        self.page_title.set_label(page.TITLE)  # on the left of the header, as in the design
+        self.content.set_title(page.TITLE)  # what a screen reader and a narrow window's back button say
 
     def on_row_activated(self, listbox, row):
         """A page clicked or opened with Enter: on a narrow window, go to it from the sidebar."""
