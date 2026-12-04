@@ -2,7 +2,8 @@
 History) open beside it, with rows of buttons that keep it open (menu_rows.py: text size,
 background, text colour and position), pointed toward the room on the screen, never taller than
 the screen, and opened by a right-click or a long press. It reads the window's place and size, and
-changes nothing but the menu."""
+changes nothing but the menu, except that a docked strip holds its room while the menu is open
+(Docking.hold)."""
 from __future__ import annotations
 
 from collections.abc import Iterator
@@ -36,8 +37,7 @@ class CaptionMenu:
         self.popover.set_parent(window.box)
         self.popover.set_has_arrow(False)
         self.popover.set_position(Gtk.PositionType.BOTTOM)
-        self.popover.connect('closed', lambda *a: window.layer and layer_shell.LayerShell.set_keyboard_mode(
-            window, layer_shell.LayerShell.KeyboardMode.NONE))
+        self.popover.connect('closed', self.on_closed)
 
     def update_menu(self, several_screens: bool) -> None:
         """Set the menu, with the text size, background, text colour and position rows as buttons
@@ -160,13 +160,23 @@ class CaptionMenu:
             child.set_max_content_height(max(1, int(room - SCREEN_MARGIN - frame)))
 
     def on_menu(self, gesture, n, x, y):
-        """A right-click, or a long press (Pointer.on_long_press): open the menu at x, y."""
+        """A right-click, or a long press (Pointer.on_long_press): open the menu at x, y. A docked
+        strip keeps its room from other windows while the menu is open (Docking.reserve)."""
         win = self.window
         if win.layer:  # let the menu take keyboard input while it is open
             shell = layer_shell.LayerShell
             shell.set_keyboard_mode(win, shell.KeyboardMode.ON_DEMAND)
+            win.docking.hold(True)
         self.point_menu(x, y)
         if win.layer:  # let the compositor apply the keyboard mode first, or KWin closes the menu at once
             GLib.timeout_add(60, lambda: self.popover.popup() and False)
         else:
             self.popover.popup()
+
+    def on_closed(self, popover):
+        """The menu closed: give the keyboard back, and let a docked strip's room follow its size again."""
+        win = self.window
+        if win.layer:
+            shell = layer_shell.LayerShell
+            shell.set_keyboard_mode(win, shell.KeyboardMode.NONE)
+            win.docking.hold(False)

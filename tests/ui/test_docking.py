@@ -6,6 +6,7 @@ or audio pipeline are started.
 DockTests come from the first window tests, DockFixTests from 1.1.16, MenuFitTests from the distro
 test lab (Hyprland and Sway).
 """
+import time
 import unittest
 from pathlib import Path
 from types import SimpleNamespace as NS
@@ -295,6 +296,39 @@ class DockTests(unittest.TestCase):
         self.assertEqual(w.drawer.shown, 0)
         self.finish_moves()
         self.assertIsNone(w.drawer.shown)
+
+    def test_a_docked_strip_keeps_its_room_while_the_menu_is_open(self):
+        """1.2.5: KWin keeps a menu inside the room other windows have. When the strip grew under
+        an open menu (a larger text size, chosen in the menu itself), that room shrank, and KWin
+        cut the menu off from the top: Quit went, then About. So while the menu is open the strip
+        keeps the room it had when it opened; when the menu closes, the room follows it again."""
+        w = self.window
+        self.position('top')
+        w.present()
+        context = nc.GLib.MainContext.default()
+        for _ in range(50):
+            context.iteration(False)
+        self.assertEqual(self.shell.zone, 'auto')
+        held = w.get_height()
+        w.menu.on_menu(None, 1, 300, 20)
+        self.assertEqual(self.shell.zone, held)
+        self.app.settings.set('dock_rows', w.rows + 1)  # as dragging its edge does
+        w.fit()
+        self.app.appearance.resize(+1)
+        for _ in range(50):  # GTK applies the new text size
+            context.iteration(False)
+        self.assertGreater(w.box_height(), held, 'the strip grew')
+        self.assertEqual(self.shell.zone, held, 'but the room it keeps did not')
+        end = time.monotonic() + 0.3
+        while time.monotonic() < end:  # the menu opens a moment later, once the keyboard is its
+            context.iteration(False)
+        self.assertTrue(w.menu.popover.get_visible())
+        w.menu.popover.popdown()
+        self.assertEqual(self.shell.zone, 'auto')
+        self.position('floating')
+        w.menu.on_menu(None, 1, 300, 20)
+        w.menu.on_closed(w.menu.popover)
+        self.assertEqual(self.shell.zone, -1, 'floating captions keep no room, menu or not')
 
     def test_a_new_text_size_keeps_a_top_strip_at_its_rows(self):
         w = self.window

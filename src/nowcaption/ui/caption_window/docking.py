@@ -24,12 +24,14 @@ if TYPE_CHECKING:  # for annotations only
 class Docking:
     """Anchors the window for the chosen position, and moves the captions there. It sets the
     window's edge (None: floating). covered is set while a fullscreen app on the captions' screen
-    floats them; moves holds the slides under way, and moving counts the moves begun."""
+    floats them; moves holds the slides under way, and moving counts the moves begun. held is the
+    room the strip keeps from other windows while the menu is open (see reserve)."""
 
     def __init__(self, window: CaptionWindow) -> None:
         self.window = window
         self.covered = False  # a fullscreen app on this screen: docked captions float over it
         self.moves, self.moving = [], 0
+        self.holding, self.held = False, None  # the menu is open; the room kept meanwhile, px
 
     def dock(self) -> None:
         """Anchor the overlay for the position chosen in the menu. Floating, it covers the screen
@@ -48,13 +50,39 @@ class Docking:
             shell.set_anchor(win, getattr(shell.Edge, name.upper()),
                              win.edge is None or name == win.edge or name in ALONG[win.edge])
         if win.edge:
-            shell.auto_exclusive_zone_enable(win)
+            self.reserve(again=True)
             win.add_css_class('docked')
         else:
             shell.set_exclusive_zone(win, -1)  # float over everything, panels too
             win.remove_css_class('docked')
         win.seat_footer()
         win.set_cursor(Gdk.Cursor.new_from_name(win.pointer.cursor(), None))
+
+    def reserve(self, again: bool = False) -> None:
+        """Docked, keep other windows out of the strip: as far as it reaches now, or while the menu
+        is open, as far as it reached when the menu opened (again: as far as it reaches now).
+
+        KWin keeps a menu inside the room left to other windows. When the strip grew under an
+        open menu (a larger text size), that room shrank, so KWin moved the top of the menu down
+        and cut off its end: Quit, then About too. A strip held at its size changes no room, so
+        the menu stays where it opened, whole, with the + button still under the pointer; other
+        windows move when the menu closes. A slide sets the room itself, as it goes."""
+        win, shell = self.window, layer_shell.LayerShell
+        if not win.edge or any(a.get_state() == Adw.AnimationState.PLAYING for a in self.moves):
+            return
+        if not self.holding:
+            self.held = None
+            shell.auto_exclusive_zone_enable(win)
+            return
+        if again or self.held is None:  # the strip's height, or a column's width
+            self.held = win.box_height() if win.edge in ('top', 'bottom') else win.box_width
+        shell.set_exclusive_zone(win, self.held)
+
+    def hold(self, on: bool) -> None:
+        """The menu opened (on) or closed: hold the room the strip keeps at its size now, until
+        the menu closes (see reserve)."""
+        self.holding = on
+        self.reserve(again=True)
 
     def position(self) -> str:
         """Where the captions go now: the menu's choice, or floating over a fullscreen app."""
@@ -128,7 +156,7 @@ class Docking:
         """The slide out of the edge is over: the strip reserves its whole size again."""
         win = self.window
         win.drawer.show_part(None, None)
-        layer_shell.LayerShell.auto_exclusive_zone_enable(win)
+        self.reserve(again=True)
         win.update_input()
 
     def arrive(self, slide_in: bool) -> None:
@@ -142,6 +170,8 @@ class Docking:
         else:
             win.drawer.show_part(None, None)
         win.restyle()
+        if not slide_in:  # the strip has its new size now
+            self.reserve(again=True)
         if win.menu.popover.get_visible():
             win.menu.point_menu(win.x + win.box_width // 2, win.y + win.box_height() // 2)
 
