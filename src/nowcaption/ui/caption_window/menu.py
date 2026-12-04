@@ -1,18 +1,21 @@
-"""The caption box's menu: the app's menu model in a popover, with rows of buttons that keep it
-open (text size, background, text colour and position), pointed toward the room on the screen,
-never taller than the screen, and opened by a right-click or a long press. It reads the window's
-place and size, and changes nothing but the menu."""
+"""The caption box's menu: the app's menu model in a popover whose submenus (Appearance, Position,
+History) open beside it, with rows of buttons that keep it open (menu_rows.py: text size,
+background, text colour and position), pointed toward the room on the screen, never taller than
+the screen, and opened by a right-click or a long press. It reads the window's place and size, and
+changes nothing but the menu."""
 from __future__ import annotations
 
+from collections.abc import Iterator
 from typing import TYPE_CHECKING
 
 import gi
 
 gi.require_version('Gtk', '4.0')
-from gi.repository import Gdk, GLib, Gtk
+from gi.repository import Gdk, Gio, GLib, Gtk
 
-from ...style import COLOURS, MENU_INDENT, POSITIONS, STEPPERS
+from ...style import COLOURS, POSITIONS, STEPPERS
 from . import layer_shell
+from .menu_rows import colour_row, position_row, stepper_row
 
 if TYPE_CHECKING:  # for annotations only
     from .window import CaptionWindow
@@ -26,7 +29,9 @@ class CaptionMenu:
 
     def __init__(self, window: CaptionWindow) -> None:
         self.window = window
-        self.popover = Gtk.PopoverMenu()
+        # NESTED: a submenu opens beside the menu, as a popover of its own, instead of sliding
+        # into the menu's place, so the menu stays in view while Appearance's buttons are pressed
+        self.popover = Gtk.PopoverMenu.new_from_model_full(Gio.Menu(), Gtk.PopoverMenuFlags.NESTED)
         self.update_menu(window.layer and window.monitor_count() > 1)
         self.popover.set_parent(window.box)
         self.popover.set_has_arrow(False)
@@ -35,76 +40,41 @@ class CaptionMenu:
             window, layer_shell.LayerShell.KeyboardMode.NONE))
 
     def update_menu(self, several_screens: bool) -> None:
-        """Set the menu, with the text size, background and text colour rows as buttons that
-        keep it open. The size and background rows show their value between their buttons; the
-        colour row shows the chosen colour's name, with a line of colour dots under it."""
+        """Set the menu, with the text size, background, text colour and position rows as buttons
+        that keep it open, in the submenus that hold them."""
         self.popover.set_menu_model(self.window.app.build_menu(several_screens, self.window.layer))
-        self.values = {}
-        for name, (title, *buttons) in STEPPERS.items():
-            row = Gtk.Box(spacing=2, margin_start=MENU_INDENT, margin_end=6)
-            row.append(Gtk.Label(label=title, xalign=0, hexpand=True))
-            for tooltip, action, icon in buttons:
-                button = Gtk.Button(icon_name=icon, action_name=action, tooltip_text=tooltip)
-                button.add_css_class('flat')
-                button.update_property([Gtk.AccessibleProperty.LABEL], [tooltip])
-                row.append(button)
-                if not self.values.get(name):
-                    self.values[name] = Gtk.Label(width_chars=5, css_classes=['dim-label', 'numeric'])
-                    row.append(self.values[name])
-            self.popover.add_child(row, name)
-        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, margin_start=MENU_INDENT,
-                      margin_end=6, margin_top=6, margin_bottom=4)
-        row = Gtk.Box()
-        row.append(Gtk.Label(label='Text colour', xalign=0, hexpand=True))
-        self.values['text-colour'] = Gtk.Label(css_classes=['dim-label'], margin_end=6)
-        row.append(self.values['text-colour'])
-        box.append(row)
-        dots = Gtk.Box(spacing=1)
-        for name, (label, _) in COLOURS.items():  # ringed, like a radio button, when chosen
-            swatch = Gtk.Box(css_classes=['colour-swatch', f'colour-{name}'],
-                             halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER)
-            button = Gtk.ToggleButton(child=swatch, action_name='app.colour',
-                                      action_target=GLib.Variant('s', name), tooltip_text=label,
-                                      css_classes=['flat', 'colour-dot'])
-            button.update_property([Gtk.AccessibleProperty.LABEL], [label])
-            dots.append(button)
-        box.append(dots)
-        self.popover.add_child(box, 'text-colour')
+        rows = {name: stepper_row(title, buttons) for name, (title, *buttons) in STEPPERS.items()}
+        rows['text-colour'] = colour_row()
         if self.window.layer:  # elsewhere the window manager places the window
-            self.popover.add_child(self.position_row(), 'position')
+            rows['position'] = position_row()
+        self.values = {}
+        for name, (row, value) in rows.items():
+            self.add_row(row, name)
+            self.values[name] = value
         self.show_values()
+
+    def add_row(self, row: Gtk.Widget, name: str) -> None:
+        """Put row where the menu has the custom item name: GTK looks for it in one menu at a
+        time, and each submenu is a menu of its own."""
+        for menu in self.menus():
+            if menu.add_child(row, name):
+                return
+
+    def menus(self, widget: Gtk.Widget | None = None) -> Iterator[Gtk.PopoverMenu]:
+        """The menu, then its submenus, found among the menu's widgets."""
+        if widget is None:
+            yield self.popover
+            widget = self.popover
+        child = widget.get_first_child()
+        while child:
+            if isinstance(child, Gtk.PopoverMenu):
+                yield child
+            yield from self.menus(child)
+            child = child.get_next_sibling()
 
     def refresh_menu(self) -> None:
         """Build the menu again, for an item whose label changed."""
         self.update_menu(self.window.layer and self.window.monitor_count() > 1)
-
-    def position_row(self) -> Gtk.Box:
-        """The Position row: the chosen position's name, and a little screen for each position
-        showing where the captions go; like the colour dots, they keep the menu open."""
-        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, margin_start=MENU_INDENT,
-                      margin_end=6, margin_top=6, margin_bottom=4)
-        row = Gtk.Box()
-        row.append(Gtk.Label(label='Position', xalign=0, hexpand=True))
-        self.values['position'] = Gtk.Label(css_classes=['dim-label'], margin_end=6)
-        row.append(self.values['position'])
-        box.append(row)
-        icons = Gtk.Box(spacing=2)
-        for name, label in POSITIONS.items():
-            screen = Gtk.Box(css_classes=['screen'], halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER)
-            strip = Gtk.Box(css_classes=['strip', 'across' if name in ('top', 'bottom') else
-                                         'down' if name in ('left', 'right') else 'floating'],
-                            hexpand=True, vexpand=name in ('left', 'right'),
-                            halign={'left': Gtk.Align.START, 'right': Gtk.Align.END,
-                                    'floating': Gtk.Align.CENTER}.get(name, Gtk.Align.FILL),
-                            valign={'top': Gtk.Align.START, 'left': Gtk.Align.FILL,
-                                    'right': Gtk.Align.FILL}.get(name, Gtk.Align.END))
-            screen.append(strip)
-            button = Gtk.ToggleButton(child=screen, action_name='app.position', tooltip_text=label,
-                                      action_target=GLib.Variant('s', name), css_classes=['flat', 'position'])
-            button.update_property([Gtk.AccessibleProperty.LABEL], [label])
-            icons.append(button)
-        box.append(icons)
-        return box
 
     def show_values(self) -> None:
         """Show the text size, background, text colour and position chosen now in their rows."""

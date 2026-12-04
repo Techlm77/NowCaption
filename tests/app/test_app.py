@@ -122,13 +122,33 @@ class AppTests(unittest.TestCase):
 @unittest.skipIf(nc is None, SKIP)
 class MenuTests(unittest.TestCase):
     def labels(self, model):
+        """Every label in the menu, its sections' and submenus' too."""
         for i in range(model.get_n_items()):
             label = model.get_item_attribute_value(i, 'label', GLib.VariantType.new('s'))
             if label:
                 yield label.get_string()
+            for link in ('section', 'submenu'):
+                linked = model.get_item_link(i, link)
+                if linked:
+                    yield from self.labels(linked)
+
+    def sections(self, model):
+        """The labels of the menu's own items, section by section (a line between them)."""
+        found = []
+        for i in range(model.get_n_items()):
             section = model.get_item_link(i, 'section')
-            if section:
-                yield from self.labels(section)
+            found.append([section.get_item_attribute_value(j, 'label', GLib.VariantType.new('s')).get_string()
+                          for j in range(section.get_n_items())])
+        return found
+
+    def submenu(self, model, label):
+        """The submenu that the item labelled label opens."""
+        for i in range(model.get_n_items()):
+            section = model.get_item_link(i, 'section')
+            for j in range(section.get_n_items() if section else 0):
+                if section.get_item_attribute_value(j, 'label', GLib.VariantType.new('s')).get_string() == label:
+                    return section.get_item_link(j, 'submenu')
+        return None
 
     def test_the_background_filter_is_gone_from_the_menu_and_actions(self):
         a = AppTests.make(self)
@@ -136,22 +156,43 @@ class MenuTests(unittest.TestCase):
         self.assertNotIn('Background filter', labels)
         self.assertIsNone(a.lookup_action('music-filter'))
 
-    def test_the_menu_has_labelled_sections_and_opens_the_transcript(self):
+    def test_the_menu_is_short_with_appearance_position_and_history_beside_it(self):
+        """1.2.5: the menu had grown long; now what is used most comes first, and Appearance,
+        Position and History are submenus."""
         a = AppTests.make(self)
-        labels = list(self.labels(a.build_menu(True)))
-        for label in ('Appearance', 'Transcript', 'Open transcript', 'Keep 7 days of history',
-                      'Clear this session', 'Reset position and size', 'Move to next screen', 'More options…', 'Quit'):
-            self.assertIn(label, labels)
+        menu = a.build_menu(True, True)
+        self.assertEqual(self.sections(menu), [['Pause captions', 'Open transcript'],
+                                               ['Appearance', 'Position', 'History'],
+                                               ['More options…', 'About NowCaption', 'Quit']])
+        self.assertEqual(list(self.customs(self.submenu(menu, 'Appearance'))),
+                         ['text-size', 'background', 'text-colour'])
+        position = self.submenu(menu, 'Position')
+        self.assertEqual(list(self.customs(position)), ['position'])
+        self.assertEqual(list(self.labels(position)), ['Reset position and size', 'Move to next screen'])
+        self.assertEqual(list(self.labels(self.submenu(menu, 'History'))),
+                         ['Keep 7 days of history', 'Clear this session'])
+        labels = list(self.labels(menu))
         self.assertNotIn('Copy transcript', labels)
-        # appearance, the box's place, the transcript, then More options for the rest
-        order = [labels.index(label)
-                 for label in ('Appearance', 'Reset position and size', 'Transcript', 'More options…')]
-        self.assertEqual(order, sorted(order))
         # what to listen to moved to More options
         self.assertNotIn('Listen to', labels)
         self.assertNotIn('Desktop audio', labels)
         self.assertIsNotNone(a.lookup_action('source'))
         self.assertNotIn('Move to next screen', list(self.labels(a.build_menu(False))))
+
+    def test_open_transcript_and_quit_run_their_actions(self):
+        a = AppTests.make(self)
+        menu, actions = a.build_menu(True), {}
+        for i in range(menu.get_n_items()):
+            section = menu.get_item_link(i, 'section')
+            for j in range(section.get_n_items()):
+                action = section.get_item_attribute_value(j, 'action', GLib.VariantType.new('s'))
+                if action:
+                    label = section.get_item_attribute_value(j, 'label', GLib.VariantType.new('s'))
+                    actions[label.get_string()] = action.get_string()
+        self.assertEqual(actions, {'Pause captions': 'app.pause', 'Open transcript': 'app.transcript',
+                                   'More options…': 'app.options', 'About NowCaption': 'app.about',
+                                   'Quit': 'app.quit'})
+        self.assertEqual(a.accels['app.quit'], ['<Control>q'])  # shown beside Quit where it works
 
     def test_how_new_words_arrive_is_kept_and_shown_on_the_captions(self):
         a = AppTests.make(self)
@@ -166,18 +207,23 @@ class MenuTests(unittest.TestCase):
         self.assertEqual(a.window.caption.effects[-1], ('assemble', 1.75))
 
     def customs(self, model):
+        """The names of the menu's custom items, its sections' and submenus' too."""
         for i in range(model.get_n_items()):
             name = model.get_item_attribute_value(i, 'custom', nc.GLib.VariantType.new('s'))
             if name:
                 yield name.get_string()
-            section = model.get_item_link(i, 'section')
-            if section:
-                yield from self.customs(section)
+            for link in ('section', 'submenu'):
+                linked = model.get_item_link(i, link)
+                if linked:
+                    yield from self.customs(linked)
 
     def test_the_position_row_shows_where_nowcaption_places_its_box_and_floats_by_default(self):
         a = AppTests.make(self)
         self.assertIn('position', list(self.customs(a.build_menu(False, True))))
         self.assertNotIn('position', list(self.customs(a.build_menu(False, False))))
+        # where the window manager places the box, Position only resets it
+        self.assertEqual(list(self.labels(self.submenu(a.build_menu(False, False), 'Position'))),
+                         ['Reset position and size'])
         self.assertNotIn('Grow upwards', list(self.labels(a.build_menu(False, True))))
         action = a.lookup_action('position')
         self.assertEqual(action.get_state().get_string(), 'floating')

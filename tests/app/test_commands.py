@@ -241,14 +241,17 @@ class AppTests(unittest.TestCase):
         self.assertEqual(self.app.history_days(), 7)  # not before Apply
         options.apply()
         self.assertEqual(self.app.history_days(), 30)
-        menu = self.app.build_menu()
         text = []
-        for i in range(menu.get_n_items()):
-            section = menu.get_item_link(i, 'section')
-            for j in range(section.get_n_items()):
-                label = section.get_item_attribute_value(j, 'label', None)
+
+        def read(menu):  # its sections and the submenus in them
+            for i in range(menu.get_n_items()):
+                label = menu.get_item_attribute_value(i, 'label', None)
                 if label:
                     text.append(label.get_string())
+                for link in ('section', 'submenu'):
+                    if menu.get_item_link(i, link):
+                        read(menu.get_item_link(i, link))
+        read(self.app.build_menu())
         self.assertIn('Keep 30 days of history', text)
         self.assertIn('Pause captions', text)
 

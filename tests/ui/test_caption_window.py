@@ -15,6 +15,8 @@ from nowcaption import style
 from support.windows import SKIP, FakeLayerShell, nc, shared_app, use_fake_layer_shell
 
 if nc:  # GTK and a display are there
+    from gi.repository import Gdk
+
     from nowcaption import settings
     from nowcaption.ui import caption_text, caption_window
 
@@ -60,7 +62,10 @@ class WindowTests(unittest.TestCase):
         w.present()
         w.menu.popover.popup()
         self.settle()
-        found = {b.get_action_name(): b for b in self.buttons(w.menu.popover)}
+        appearance = w.menu.values['text-size'].get_ancestor(nc.Gtk.PopoverMenu)
+        appearance.popup()
+        self.settle()
+        found = {b.get_action_name(): b for b in self.buttons(appearance)}
         for action in ('app.smaller', 'app.larger', 'app.lighter', 'app.darker'):
             self.assertIn(action, found)
         before = self.app.settings.get('size')
@@ -69,9 +74,11 @@ class WindowTests(unittest.TestCase):
             self.settle()
         self.assertGreater(self.app.settings.get('size'), before)
         self.assertTrue(w.menu.popover.get_visible(), 'the menu closed after pressing a + button')
+        self.assertTrue(appearance.get_visible(), 'Appearance closed after pressing a + button')
         found['app.darker'].emit('clicked')
         self.settle()
         self.assertTrue(w.menu.popover.get_visible())
+        self.assertTrue(appearance.get_visible())
         w.menu.popover.popdown()
 
     def test_menu_rows_survive_a_menu_rebuild(self):
@@ -103,6 +110,107 @@ class WindowTests(unittest.TestCase):
         self.settle()
         self.assertTrue(swatches['yellow'].get_active())
         self.assertEqual(self.app.settings.get('colour'), 'yellow')
+        w.menu.popover.popdown()
+
+    def test_appearance_position_and_history_open_beside_the_menu(self):
+        """1.2.5: the submenus open as menus of their own beside the menu (NESTED), not in its place,
+        so the captions and the menu stay in view while Appearance's buttons are pressed."""
+        w = self.window
+        w.present()
+        w.menu.popover.popup()
+        self.settle()
+        appearance = w.menu.values['text-size'].get_ancestor(nc.Gtk.PopoverMenu)
+        self.assertIsNot(appearance, w.menu.popover)
+        self.assertIs(w.menu.values['text-colour'].get_ancestor(nc.Gtk.PopoverMenu), appearance)
+        self.assertEqual(len(list(w.menu.menus())), 4)  # the menu, then Appearance, Position and History
+        appearance.popup()
+        self.wait()
+        self.assertTrue(w.menu.popover.get_visible())
+        self.assertTrue(appearance.get_visible())
+        top, sub = w.menu.popover.get_surface(), appearance.get_surface()
+        self.assertEqual(sub.get_parent(), top)
+        _, menu = w.menu.popover.get_child().compute_bounds(w.menu.popover)
+        _, beside = appearance.get_child().compute_bounds(appearance)
+        # to the right of the menu, overlapping it by no more than the menus' rounded corners
+        self.assertGreaterEqual(sub.get_position_x() + beside.get_x(), menu.get_x() + menu.get_width() - 12)
+        w.menu.popover.popdown()
+
+    def test_the_steppers_say_minus_and_plus_and_their_values_keep_one_width(self):
+        """Some icon themes drew list-remove-symbolic as a cross, so − read as a times sign. The signs
+        are text now, and a value's width never changes, so + stays under the pointer while it is
+        pressed."""
+        buttons = {b.get_action_name(): b for b in self.buttons(self.window.menu.popover)}
+        for action, sign, name in (('app.smaller', '−', 'Smaller text'), ('app.larger', '+', 'Larger text'),
+                                   ('app.lighter', '−', 'More see-through'), ('app.darker', '+', 'More solid')):
+            self.assertEqual(buttons[action].get_label(), sign)
+            self.assertIsNone(buttons[action].get_icon_name())
+            self.assertEqual(buttons[action].get_tooltip_text(), name)
+        for name, values in (('text-size', [f'{px} px' for px in style.SIZES]),
+                             ('background', [f'{percent}%' for percent in range(20, 101)])):
+            label = self.window.menu.values[name]
+            widths = set()
+            for value in values:
+                label.set_label(value)
+                widths.add(label.measure(nc.Gtk.Orientation.HORIZONTAL, -1)[1])
+            self.assertEqual(len(widths), 1, f'{name}: {sorted(widths)}')
+
+    def wait(self, seconds=0.3):
+        """Run the main loop for a while: a popover is placed and laid out once the display answers."""
+        context, end = nc.GLib.MainContext.default(), time.monotonic() + seconds
+        while time.monotonic() < end:
+            while context.pending():
+                context.iteration(False)
+            time.sleep(0.01)
+
+    @staticmethod
+    def drawn(widget, area):
+        """The pixels widget draws in area (x, y, width, height, in widget coordinates), as RGB
+        tuples."""
+        snapshot = nc.Gtk.Snapshot()
+        nc.Gtk.WidgetPaintable.new(widget).snapshot(snapshot, widget.get_width(), widget.get_height())
+        texture = widget.get_native().get_renderer().render_texture(snapshot.to_node(), None)
+        downloader = Gdk.TextureDownloader.new(texture)
+        downloader.set_format(Gdk.MemoryFormat.R8G8B8A8)
+        data, stride = downloader.download_bytes()
+        data = data.get_data()
+        x0, y0, w, h = area
+        return [tuple(data[y * stride + x * 4:y * stride + x * 4 + 3])
+                for y in range(y0, y0 + h) for x in range(x0, x0 + w)]
+
+    def test_the_chosen_colour_has_a_ring_and_a_tick(self):
+        """The chosen colour is marked with a ring and a tick, not by its colour alone: the white
+        dot, drawn chosen and not, gains dark tick pixels inside it and a ring around it."""
+        w = self.window
+        self.addCleanup(self.app.activate_action, 'colour', nc.GLib.Variant('s', 'white'))
+        w.present()
+        w.menu.popover.popup()
+        appearance = w.menu.values['text-colour'].get_ancestor(nc.Gtk.PopoverMenu)
+        appearance.popup()
+        self.wait()
+        [white] = [b for b in self.buttons(appearance) if b.get_action_name() == 'app.colour'
+                   and b.get_action_target_value().get_string() == 'white']
+        tick = white.get_child().get_first_child()
+        self.assertIsInstance(tick, nc.Gtk.Image)
+        self.assertEqual(tick.get_icon_name(), 'object-select-symbolic')
+        row = white.get_parent().get_parent()  # with the title above the dots, so the ring is drawn whole
+        _, dot = white.get_child().compute_bounds(row)
+        x, y, size = int(dot.get_x()), int(dot.get_y()), int(dot.get_width())
+        middle = size // 2  # the tick crosses the middle of the dot; the ring is 2 to 4 px out from its edge
+        inside, above = (x + middle - 4, y + middle - 4, 8, 8), (x + middle - 1, y - 4, 3, 2)
+
+        def look():
+            self.wait()
+            return (sum(1 for rgb in self.drawn(row, inside) if max(rgb) < 100),  # dark: the tick
+                    self.drawn(row, above))
+
+        self.app.activate_action('colour', nc.GLib.Variant('s', 'yellow'))
+        dark, plain = look()
+        self.assertEqual(dark, 0)
+        self.app.activate_action('colour', nc.GLib.Variant('s', 'white'))
+        self.assertTrue(white.get_active())
+        dark, ringed = look()
+        self.assertGreater(dark, 4)
+        self.assertNotEqual(ringed, plain)
         w.menu.popover.popdown()
 
     def test_a_new_window_uses_the_saved_text_colour(self):
@@ -466,14 +574,16 @@ class ScreenMenuTests(unittest.TestCase):
     def plugged(self, *items):
         self.window.on_monitors_changed(NS(get_n_items=lambda: len(items), get_item=items.__getitem__), 0, 0, 1)
 
-    def actions(self):
-        menu, found = self.window.menu.popover.get_menu_model(), set()
+    def actions(self, menu=None):
+        """Every action in the menu, its sections' and submenus' too."""
+        menu, found = menu or self.window.menu.popover.get_menu_model(), set()
         for i in range(menu.get_n_items()):
-            section = menu.get_item_link(i, 'section')
-            for j in range(section.get_n_items() if section else 0):
-                action = section.get_item_attribute_value(j, 'action', None)
-                if action:
-                    found.add(action.get_string())
+            action = menu.get_item_attribute_value(i, 'action', None)
+            if action:
+                found.add(action.get_string())
+            for link in ('section', 'submenu'):
+                if menu.get_item_link(i, link):
+                    found |= self.actions(menu.get_item_link(i, link))
         return found
 
     def test_a_second_screen_plugged_in_or_unplugged_updates_the_menu(self):

@@ -12,14 +12,12 @@ MIN_WIDTH = 240
 CURSORS = {'n': 'n-resize', 's': 's-resize', 'e': 'e-resize', 'w': 'w-resize',
            'ne': 'ne-resize', 'nw': 'nw-resize', 'se': 'se-resize', 'sw': 'sw-resize'}
 # Rows of − / + buttons in the menu. They are real buttons rather than menu items, because
-# GTK closes a menu when one of its items is chosen, and these are pressed several times.
+# GTK closes a menu when one of its items is chosen, and these are pressed several times. The
+# signs are text, not icons: some icon themes draw list-remove-symbolic as a cross.
 STEPPERS = {
-    'text-size': ('Text size', ('Smaller text', 'app.smaller', 'list-remove-symbolic'),
-                  ('Larger text', 'app.larger', 'list-add-symbolic')),
-    'background': ('Background', ('More see-through', 'app.lighter', 'list-remove-symbolic'),
-                   ('More solid', 'app.darker', 'list-add-symbolic')),
+    'text-size': ('Text size', ('Smaller text', 'app.smaller', '−'), ('Larger text', 'app.larger', '+')),
+    'background': ('Background', ('More see-through', 'app.lighter', '−'), ('More solid', 'app.darker', '+')),
 }
-MENU_INDENT = 34  # button rows start where the menu's item labels do, after the tick column
 # Caption text colours, as TV captions offer them. Their swatches in the menu are buttons too,
 # so colours can be compared on the captions before the menu closes.
 COLOURS = {'white': ('White', '#ffffff'), 'yellow': ('Yellow', '#ffff00'),

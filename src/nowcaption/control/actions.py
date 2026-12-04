@@ -84,34 +84,70 @@ def add_actions(app: NowCaption) -> dict[str, list[str]]:
 
 
 def build_menu(history_days: int, several_screens: bool = False, layer: bool = False) -> Gio.Menu:
-    """The caption box's menu, in sections: how captions look, the box's place, the
-    transcript, then More options (a window for the rest) and the app. CaptionMenu.update_menu
+    """The caption box's menu: kept short, with what is used most (pausing, the transcript), then
+    Appearance, Position and History, each a submenu that opens beside the menu, then More
+    options (a window for the rest) and the app. CaptionMenu.update_menu
     (ui/caption_window/menu.py) fills the 'custom' items with rows of buttons that keep the menu
     open. history_days is how long sessions are kept."""
-    def section(label, *items):
-        m = Gio.Menu()
-        for item in items:
-            m.append_item(item)
-        return Gio.MenuItem.new_section(label, m)
-
-    def custom(name):
-        item = Gio.MenuItem.new(None, None)
-        item.set_attribute_value('custom', GLib.Variant('s', name))
-        return item
-
-    item = Gio.MenuItem.new
     menu = Gio.Menu()
-    menu.append_item(section('Appearance', *(custom(name) for name in (*STEPPERS, 'text-colour'))))
+    menu.append_item(section(item('Pause captions', 'app.pause'), item('Open transcript', 'app.transcript')))
+    menu.append_item(section(Gio.MenuItem.new_submenu('Appearance', appearance_menu()),
+                             Gio.MenuItem.new_submenu('Position', position_menu(several_screens, layer)),
+                             Gio.MenuItem.new_submenu('History', history_menu(history_days))))
+    menu.append_item(section(item('More options…', 'app.options'), item('About NowCaption', 'app.about'),
+                             item('Quit', 'app.quit')))
+    return menu
+
+
+def appearance_menu() -> Gio.Menu:
+    """Appearance: text size and background, each a − / + row, then the text colours."""
+    menu = Gio.Menu()
+    menu.append_item(section(*(custom(name) for name in STEPPERS)))
+    menu.append_item(section(custom('text-colour')))
+    return menu
+
+
+def position_menu(several_screens: bool, layer: bool) -> Gio.Menu:
+    """Position: where the box goes, where layer shell lets NowCaption place it (elsewhere the
+    window manager does), then putting it back and, with several screens, moving it on."""
     place = [item('Reset position and size', 'app.reset')]
-    if layer:  # elsewhere the window manager places the window
-        place.insert(0, custom('position'))
     if several_screens:
         place.append(item('Move to next screen', 'app.next-screen'))
-    menu.append_item(section(None, *place))
-    span = engine.history_span(history_days)
-    menu.append_item(section('Transcript', item('Open transcript', 'app.transcript'),
-                             item(f'Keep {span} of history' if span else 'Keep history', 'app.history'),
-                             item('Clear this session', 'app.clear')))
-    menu.append_item(section(None, item('Pause captions', 'app.pause'), item('More options…', 'app.options'),
-                             item('About NowCaption', 'app.about'), item('Quit', 'app.quit')))
+    menu = Gio.Menu()
+    if layer:
+        menu.append_item(section(custom('position')))
+    menu.append_item(section(*place))
     return menu
+
+
+def history_menu(history_days: int) -> Gio.Menu:
+    """History: whether sessions are kept (for history_days, as More options sets it), and
+    clearing this one."""
+    span = engine.history_span(history_days)
+    return section_menu(item(f'Keep {span} of history' if span else 'Keep history', 'app.history'),
+                        item('Clear this session', 'app.clear'))
+
+
+def item(label: str, action: str) -> Gio.MenuItem:
+    """A menu item that runs an app action."""
+    return Gio.MenuItem.new(label, action)
+
+
+def custom(name: str) -> Gio.MenuItem:
+    """A place in the menu for a row of buttons (see CaptionMenu.update_menu)."""
+    entry = Gio.MenuItem.new(None, None)
+    entry.set_attribute_value('custom', GLib.Variant('s', name))
+    return entry
+
+
+def section_menu(*items: Gio.MenuItem) -> Gio.Menu:
+    """A menu of these items."""
+    menu = Gio.Menu()
+    for entry in items:
+        menu.append_item(entry)
+    return menu
+
+
+def section(*items: Gio.MenuItem) -> Gio.MenuItem:
+    """These items as a section, set apart from the ones around it by a line."""
+    return Gio.MenuItem.new_section(None, section_menu(*items))
