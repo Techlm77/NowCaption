@@ -1,6 +1,6 @@
 {
  "catalogue": 1,
- "updated": "2026-12-03",
+ "updated": "2026-12-04",
  "packs": [
   {
    "id": "nowcaption-cs-v4",
@@ -75,6 +75,21 @@
    "wer_youtube": 10.58,
    "cpu_cores": 0.165,
    "ram_mb": 313,
+   "licence": "CC-BY-4.0"
+  },
+  {
+   "id": "nowcaption-el-v1",
+   "language": "el",
+   "name": "Greek",
+   "native": "Ελληνικά",
+   "version": 1,
+   "file": "nowcaption-el-v1.tar.gz",
+   "bytes": 118341365,
+   "sha256": "21514e40cdf976b77b6fbd16ea83dddb87ac5b9eda9e8e57b50dbea0d77f82c4",
+   "unpacked_bytes": 129154517,
+   "wer_youtube": 11.33,
+   "cpu_cores": 0.171,
+   "ram_mb": 314,
    "licence": "CC-BY-4.0"
   },
   {

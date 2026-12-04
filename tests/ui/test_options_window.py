@@ -401,7 +401,7 @@ class OptionsLanguagesTests(unittest.TestCase):
 
     def test_every_language_is_listed_by_name_with_its_state(self):
         buttons = self.page.language_buttons
-        self.assertEqual(len(buttons), 12)
+        self.assertEqual(len(buttons), 13)
         titles = [b.row.get_title() for b in sorted(buttons.values(), key=lambda b: b.row.get_index())]
         self.assertEqual(titles, sorted(titles))
         self.assertEqual(titles[:3], ['Czech (Čeština)', 'Danish (Dansk)', 'Dutch (Nederlands)'])

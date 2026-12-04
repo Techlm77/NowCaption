@@ -38,11 +38,11 @@ Gear Lever or AppImageUpdate can keep it up to date.
 
 ## Languages
 
-NowCaption understands English out of the box. Twelve more languages can be downloaded under
+NowCaption understands English out of the box. Thirteen more languages can be downloaded under
 **More options… → Languages**, about 120 MB each:
 
-Czech, Danish, Dutch, French, German, Italian, Polish, Portuguese, Russian, Spanish, Swedish
-and Ukrainian.
+Czech, Danish, Dutch, French, German, Greek, Italian, Polish, Portuguese, Russian, Spanish,
+Swedish and Ukrainian.
 
 Choose the language being spoken under **Language spoken** and press **Apply**: captions switch
 straight away, with no restart, and are written in that language with its own punctuation and
@@ -105,13 +105,16 @@ Rolling distros were tested as they were on 16 November 2026.
 Captions start straight away from whatever your computer is playing. Drag them to
 move, drag an edge to resize. **Right-click** for the menu:
 
+- **Pause captions:** stop listening until you press **Resume captions**
+- **Open transcript:** everything captioned so far
 - **Appearance:** text size, background and text colour
 - **Position:** floating, or docked along an edge of the screen; reset the position and size
-- **Transcript:** open the transcript, keep history, or clear this session
-- **Pause captions:** stop listening until you turn it off again
-- **More options…:** what to listen to, desktop audio or your microphone; the language
-  spoken, and languages to download; the caption font and how new words appear; how long
-  transcripts are kept; word fixes; starting when you log in; keyboard shortcuts
+- **History:** keep history, or clear this session
+- **More options…:** a window with a page for each kind of setting: **Captions** (desktop
+  audio or your microphone, and the language spoken), **Languages** (download, update or
+  remove languages), **Look** (the caption font and how new words appear), **Word fixes**,
+  **Transcripts** (how long they are kept) and **Start and shortcuts** (starting when you
+  log in, keyboard shortcuts). Changes show in the sample first; **Apply** uses them
 
 On a touchscreen, touch and hold the captions for the menu, and right-click NowCaption in
 your app launcher for **Open transcript**, **More options**, **Show or hide captions**,
@@ -127,12 +130,12 @@ so it never fills up your disk. Under **More options…**, **Keep transcripts fo
 make that 1, 30 or 90 days, or keep them until you delete them. It stays on your computer,
 readable only by you, in
 `~/.var/app/io.github.Techlm77.NowCaption/data/nowcaption/history` (Flatpak) or
-`~/.local/share/nowcaption/history` (AppImage). Untick **Keep 7 days of history** in
-the menu to stop keeping it. **Clear this session** also removes the current session
+`~/.local/share/nowcaption/history` (AppImage). Untick **Keep 7 days of history** under
+**History** in the menu to stop keeping it. **Clear this session** also removes the current session
 from the history.
 
 **Pause.** **Pause captions** in the menu stops listening altogether: nothing is
-captured, captioned or kept until you turn it off. The words already heard stay in the
+captured, captioned or kept until you press **Resume captions**. The words already heard stay in the
 transcript.
 
 **Word fixes.** The speech model sometimes mishears names it was never taught, such as

@@ -16,9 +16,9 @@
     </p>
     <p>
       Speech is recognised on your own computer. Audio never leaves it, no account is needed,
-      and it works offline. NowCaption understands English, and twelve more languages can be
-      downloaded in More options: Czech, Danish, Dutch, French, German, Italian, Polish,
-      Portuguese, Russian, Spanish, Swedish and Ukrainian. It only goes online when you ask it to
+      and it works offline. NowCaption understands English, and thirteen more languages can be
+      downloaded in More options: Czech, Danish, Dutch, French, German, Greek, Italian,
+      Polish, Portuguese, Russian, Spanish, Swedish and Ukrainian. It only goes online when you ask it to
       download or update a language.
     </p>
     <ul>
@@ -61,11 +61,11 @@
     <color type="primary" scheme_preference="dark">#7a5214</color>
   </branding>
   <releases>
-    <release version="1.2.5" date="2026-12-03">
+    <release version="1.2.5" date="2026-12-04">
       <description>
         <p>
-          Twelve more languages: Czech, Danish, Dutch, French, German, Italian, Polish,
-          Portuguese, Russian, Spanish, Swedish and Ukrainian.
+          Thirteen more languages: Czech, Danish, Dutch, French, German, Greek, Italian,
+          Polish, Portuguese, Russian, Spanish, Swedish and Ukrainian.
         </p>
         <ul>
           <li>Download a language under More options, then choose it under Language spoken.
@@ -79,6 +79,8 @@
           <li>NowCaption only goes online when you press Download, Update or Check for
             updates. Audio never leaves your computer</li>
           <li>English works as before</li>
+          <li>A tidier menu: Appearance, Position and History open beside it. More options
+            has a page for each kind of setting</li>
         </ul>
       </description>
     </release>
