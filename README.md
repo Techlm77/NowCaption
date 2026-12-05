@@ -51,7 +51,27 @@ with English. **Check for updates** looks for newer versions of your languages, 
 bin button) frees a language's space. NowCaption goes online only when you press **Download**,
 **Update** or **Check for updates**.
 
-Is your language missing? [Ask for it](https://nowcaption.co.uk/#languages).
+### Coming next
+
+Every language has to pass the same four checks as English before it's released: fewer than 14
+wrong words in every 100 on everyday speech, less than a fifth of one CPU core, under 380 MB of
+memory and a download under 150 MB. Each one is trained only from freely licensed recordings
+(CC0, CC BY or Apache-2.0).
+
+- **Being trained or queued:** Finnish, Hungarian and Romanian.
+- **Planned, roughly in this order:** Slovak, Croatian, Bulgarian, Turkish, Indonesian, Vietnamese,
+  Catalan and Hindi.
+- **To try after that:** Estonian, Latvian, Lithuanian, Slovenian, Norwegian (Bokmål), Arabic and
+  Persian.
+- **Need a different accuracy check**, because they're written without spaces between words:
+  Japanese, Korean, Thai and Chinese (Mandarin).
+- **Waiting for more freely licensed recordings:** Welsh, Irish, Maltese and Hebrew. Recordings
+  donated to [Mozilla Common Voice](https://commonvoice.mozilla.org/) help most.
+
+The order can change, and asking for a language moves it up. The live status and the full plan are
+at [nowcaption.co.uk/languages](https://nowcaption.co.uk/languages/).
+
+Is your language missing? [Ask for it on GitHub](https://github.com/Techlm77/NowCaption/issues/new?template=language-request.yml).
 
 ## Tested on
 
