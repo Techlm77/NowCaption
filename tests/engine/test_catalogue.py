@@ -11,7 +11,7 @@ from nowcaption import engine
 from nowcaption.engine import catalogue
 from support import fake_packs
 
-LANGUAGES = {'es', 'pt', 'fr', 'de', 'it', 'ru', 'uk', 'pl', 'nl', 'sv', 'da', 'cs', 'el', 'fi', 'hu'}
+LANGUAGES = {'es', 'pt', 'fr', 'de', 'it', 'ru', 'uk', 'pl', 'nl', 'sv', 'da', 'cs', 'el', 'fi', 'hu', 'ro'}
 
 
 def entry(**change):
@@ -22,7 +22,7 @@ class CatalogueTests(unittest.TestCase):
     def tearDown(self):
         catalogue.cache_file().unlink(missing_ok=True)
 
-    def test_the_built_in_copy_lists_the_fifteen_languages(self):
+    def test_the_built_in_copy_lists_the_sixteen_languages(self):
         c = catalogue.built_in()
         self.assertEqual(set(c.offers), LANGUAGES)
         self.assertTrue(c.updated)

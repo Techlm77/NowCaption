@@ -168,6 +168,21 @@
    "licence": "CC-BY-4.0"
   },
   {
+   "id": "nowcaption-ro-v2",
+   "language": "ro",
+   "name": "Romanian",
+   "native": "Română",
+   "version": 2,
+   "file": "nowcaption-ro-v2.tar.gz",
+   "bytes": 118332097,
+   "sha256": "8189f141ff8181b8a0b98fe09acb585794c5a180f4f4bb02b1312db5b2641a12",
+   "unpacked_bytes": 129151909,
+   "wer_youtube": 13.26,
+   "cpu_cores": 0.177,
+   "ram_mb": 315,
+   "licence": "CC-BY-4.0"
+  },
+  {
    "id": "nowcaption-ru-v3",
    "language": "ru",
    "name": "Russian",
