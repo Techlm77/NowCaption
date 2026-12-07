@@ -38,11 +38,11 @@ Gear Lever or AppImageUpdate can keep it up to date.
 
 ## Languages
 
-NowCaption understands English out of the box. Thirteen more languages can be downloaded under
+NowCaption understands English out of the box. Fifteen more languages can be downloaded under
 **More options… → Languages**, about 120 MB each:
 
-Czech, Danish, Dutch, French, German, Greek, Italian, Polish, Portuguese, Russian, Spanish,
-Swedish and Ukrainian.
+Czech, Danish, Dutch, Finnish, French, German, Greek, Hungarian, Italian, Polish, Portuguese,
+Russian, Spanish, Swedish and Ukrainian.
 
 Choose the language being spoken under **Language spoken** and press **Apply**: captions switch
 straight away, with no restart, and are written in that language with its own punctuation and
@@ -58,7 +58,7 @@ wrong words in every 100 on everyday speech, less than a fifth of one CPU core, 
 memory and a download under 150 MB. Each one is trained only from freely licensed recordings
 (CC0, CC BY or Apache-2.0).
 
-- **Being trained or queued:** Finnish, Hungarian and Romanian.
+- **Being trained:** Romanian.
 - **Planned, roughly in this order:** Slovak, Croatian, Bulgarian, Turkish, Indonesian, Vietnamese,
   Catalan and Hindi.
 - **To try after that:** Estonian, Latvian, Lithuanian, Slovenian, Norwegian (Bokmål), Arabic and
