@@ -67,11 +67,14 @@ class Catalogue:
 
 
 def title(name: str, native: str) -> str:
-    """A language as More options names it: its English name, then its own in brackets (after a
-    dash when the English name has brackets already: "Chinese (Mandarin) – 普通话")."""
+    """A language as More options names it: its English name, then its own in brackets. An English
+    name with brackets of its own gives way to the language's own name there: "Chinese (Mandarin)"
+    is "Chinese (普通话)", which still fits the Language spoken box."""
     if not native or native == name:
         return name
-    return f'{name} – {native}' if name.endswith(')') else f'{name} ({native})'
+    if name.endswith(')') and ' (' in name:
+        name = name[:name.index(' (')]
+    return f'{name} ({native})'
 
 
 def _number(value: object) -> float | None:

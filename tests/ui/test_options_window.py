@@ -404,7 +404,7 @@ class OptionsLanguagesTests(unittest.TestCase):
         self.assertEqual(len(buttons), 17)
         titles = [b.row.get_title() for b in sorted(buttons.values(), key=lambda b: b.row.get_index())]
         self.assertEqual(titles, sorted(titles))
-        self.assertEqual(titles[:3], ['Chinese (Mandarin) – 普通话', 'Czech (Čeština)', 'Danish (Dansk)'])
+        self.assertEqual(titles[:3], ['Chinese (普通话)', 'Czech (Čeština)', 'Danish (Dansk)'])
         fr, de = buttons['fr'], buttons['de']
         self.assertRegex(de.row.get_subtitle(), r'^[0-9]+ MB download$')
         self.assertEqual((de.get.get_label(), de.get.get_visible()), ('Download', True))

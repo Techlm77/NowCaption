@@ -47,7 +47,7 @@ class CatalogueTests(unittest.TestCase):
         # that can show it read this list; 1.2.5 reads format 1's languages.json, without it.
         self.assertEqual(catalogue.FILE_NAME, 'languages-2.json')
         zh = catalogue.built_in().offers['zh']
-        self.assertEqual(zh.title, 'Chinese (Mandarin) – 普通话')
+        self.assertEqual(zh.title, 'Chinese (普通话)')
         self.assertIsNone(zh.wer_youtube)
         self.assertLess(zh.cer_youtube, 12)
         older = catalogue.parse(json.dumps({'catalogue': 1, 'packs': [entry()]}).encode())
