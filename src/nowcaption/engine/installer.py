@@ -44,7 +44,7 @@ from .packs import CHECKSUMS, MANIFEST, ManifestError, Pack
 LOG = logging.getLogger(__name__)
 
 BASE_URL = 'https://github.com/Techlm77/NowCaption/releases/download/language-packs/'
-CATALOGUE_FILE = 'languages.json'
+CATALOGUE_FILE = catalogue.FILE_NAME  # languages-2.json: see catalogue.VERSION
 TIMEOUT_S = 30  # seconds without an answer before a download is given up
 CHUNK = 256 * 1024
 SPARE = 20_000_000  # bytes still free once a pack is installed

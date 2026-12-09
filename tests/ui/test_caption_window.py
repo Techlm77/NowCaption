@@ -17,8 +17,9 @@ from support.windows import SKIP, FakeLayerShell, nc, shared_app, use_fake_layer
 if nc:  # GTK and a display are there
     from gi.repository import Gdk, Graphene
 
-    from nowcaption import settings
+    from nowcaption import settings, words
     from nowcaption.ui import caption_text, caption_window
+    from nowcaption.ui.caption_window import window as window_module
 
 
 def find_type(widget, name):
@@ -540,6 +541,60 @@ class RestyleTests(unittest.TestCase):
         wrapper = self.window.caption.wrapper
         self.window.reset_size()
         self.assertIsNot(self.window.caption.wrapper, wrapper)
+
+
+@unittest.skipIf(nc is None, SKIP)
+class ChineseTests(unittest.TestCase):
+    """Chinese has no spaces (1.2.6): its rows break between characters, never past the box's
+    width, and read without the spaces the Captioner puts between characters."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.app = shared_app()
+
+    def setUp(self):
+        self.window = caption_window.CaptionWindow(self.app)
+        self.app.window = self.window
+        self.addCleanup(setattr, self.app, 'window', None)
+        self.addCleanup(self.window.destroy)
+        self.addCleanup(self.window.disconnect_monitors)
+
+    def test_rows_break_between_characters_and_fit_the_box(self):
+        text = '所以一个人的健康状况啊、收入啊、思维，就受到你最常花时间相处的人的影响。你满意现在自己的水准吗？' * 3
+        found = words.units(text)
+        self.window.show_text(' '.join(found))
+        caption = self.window.caption
+        self.assertGreater(len(caption.lines), 1)
+        self.assertEqual(''.join(caption.lines), text)  # no spaces, and no character lost
+        fit = self.window.layout.copy()
+        fit.set_width(-1)
+        for row in caption.lines:
+            fit.set_text(row, -1)
+            self.assertLessEqual(fit.get_size()[0], self.window.layout.get_width(), row)
+        for row in caption.lines[1:]:
+            self.assertNotIn(row[0], words.CJK_CLOSE, 'a row starts with a mark')
+
+    def test_a_missing_chinese_font_is_pointed_out_once(self):
+        with patch.object(self.window, 'missing_glyphs', return_value=True) as missing:
+            self.window.show_text('Hello there')
+            missing.assert_not_called()  # only Chinese captions look for the font
+            self.window.show_text('你 好')
+            self.assertEqual(self.window.status, window_module.CJK_FONT_HINT)
+            self.window.show_text('你 好 吗')
+            self.assertEqual(missing.call_count, 1)
+        self.assertFalse(self.window.missing_glyphs('你好'), 'this system has a Chinese font')
+
+    def test_a_new_character_fades_in_on_its_own(self):
+        found = words.units('大家好，欢迎来到这里')
+        caption = self.window.caption
+        self.window.show_text(' '.join(found))
+        text = '\n'.join(caption.lines)
+        now = nc.GLib.get_monotonic_time()
+        caption.appeared = {len(found) - 1: now}
+        attrs, _drawing = caption.arrivals(text, now)
+        spans = [(a.start_index, a.end_index) for a in attrs.get_attributes()]
+        last = len(text.encode())
+        self.assertEqual(spans, [(last - len('里'.encode()), last)])
 
 
 @unittest.skipIf(nc is None, SKIP)

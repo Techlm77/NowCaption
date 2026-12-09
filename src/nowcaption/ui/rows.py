@@ -10,6 +10,8 @@ import gi
 gi.require_version('Pango', '1.0')
 from gi.repository import Pango
 
+from ..words import joined, word_starts
+
 
 def bare(word: str) -> str:
     """A word without the punctuation and capital the punctuation model may still change."""
@@ -58,7 +60,7 @@ class Rows:
         if not spans:
             spans = self.greedy(words, 0, len(words))
         self.words, self.spans = list(words), spans
-        return [' '.join(words[start:end]) for start, end in spans]
+        return [joined(words[start:end]) for start, end in spans]
 
     @staticmethod
     def dropped(old: list[str], new: list[str]) -> int | None:
@@ -76,10 +78,8 @@ class Rows:
         """Rows for words[a:b] as Pango wraps them: each row's [start, end) in words."""
         if a >= b:
             return []
-        text, starts, pos = ' '.join(words[a:b]), [], 0
-        for w in words[a:b]:
-            starts.append(pos)
-            pos += len(w.encode()) + 1
+        text = joined(words[a:b])
+        starts = word_starts(words[a:b])  # in bytes, as Pango counts
         self.wrap.set_text(text, -1)
         firsts = [bisect.bisect_left(starts, line.start_index) for line in self.wrap.get_lines_readonly()]
         bounds = sorted(set(firsts + [b - a]))
@@ -87,5 +87,5 @@ class Rows:
 
     def fits(self, row: list[str]) -> bool:
         """Whether the row's words fit the whole width on one line."""
-        self.fit.set_text(' '.join(row), -1)
+        self.fit.set_text(joined(row), -1)
         return self.fit.get_size()[0] <= self.width

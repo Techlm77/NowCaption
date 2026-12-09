@@ -339,5 +339,44 @@ class CasedModelTests(unittest.TestCase):
         self.assertEqual(self.lines(cap), ['Hello', '. there.'])  # the mark stays where it came
 
 
+
+class ChineseTests(unittest.TestCase):
+    """A Chinese pack writes no spaces (1.2.6): each character is a word to the Captioner, and the
+    transcript reads without spaces."""
+
+    def make(self, script):
+        self.updates = []
+        return engine.Captioner(FakeRecognizer(script), FakePunct(), on_update=self.updates.append,
+                                keep_raw=True, cased=True)
+
+    def lines(self, cap):
+        return [line.split('] ', 1)[1] for line in cap.transcript().splitlines()]
+
+    def test_the_transcript_reads_without_spaces(self):
+        cap = self.make(['你好', '，', '我们', '用Linux'])
+        talk(cap, 4)
+        self.assertEqual(self.lines(cap), ['你好，我们用 Linux'])
+        self.assertEqual(self.updates[-1].split(), ['你', '好，', '我', '们', '用', 'Linux'])
+        self.assertEqual(cap.raw_text(), '你好，我们用 Linux')
+
+    def test_a_late_full_stop_goes_back_to_the_end_of_its_line(self):
+        cap = self.make(['你好', '。我们', '走吧'])
+        talk(cap, 1)
+        talk(cap, 2)
+        self.assertEqual(self.lines(cap), ['你好。', '我们走吧'])
+
+    def test_a_long_line_ends_after_a_comma_rather_than_inside_a_word(self):
+        phrase = '我们今天讨论这个问题'  # 10 characters, 20 with the spaces between them
+        script = [phrase, '，'] * 4 + [phrase] * 4
+        cap = self.make(script)
+        for _ in script:
+            cap.feed(SPEECH)
+        cap.flush()
+        lines = self.lines(cap)
+        self.assertGreater(len(lines), 1)
+        self.assertTrue(lines[0].endswith('，'), lines)
+        self.assertEqual(''.join(lines), ''.join(script))
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=2)

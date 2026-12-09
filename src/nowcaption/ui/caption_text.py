@@ -7,7 +7,6 @@ from __future__ import annotations
 import difflib
 import logging
 import math
-import re
 from collections.abc import Callable
 
 import cairo
@@ -21,6 +20,7 @@ gi.require_version('Graphene', '1.0')
 from gi.repository import Adw, GLib, Graphene, Gsk, Gtk, Pango
 
 from ..style import BREATH_MS, BREATH_STEP_MS, GLIDE_MS, PIXEL_MS, PIXEL_WORDS, ROWS, STATUS_MS, WORD_MS
+from ..words import unit_spans, units
 from .pieces import Pieces
 from .rows import Rows, bare
 
@@ -185,7 +185,7 @@ class CaptionText(Gtk.Widget):
             return 0
 
         def line(row):
-            return ' '.join(bare(w) for w in row.split())
+            return ' '.join(bare(w) for w in units(row))
         top = line(self.lines[max(0, len(self.lines) - self.rows)])
         rest = max(0, len(lines) - self.rows)  # the top row once the passage is at rest
         for moved in range(min(rest, self.rows) + 1):
@@ -260,7 +260,7 @@ class CaptionText(Gtk.Widget):
     def arrivals(self, text: str, now: int) -> tuple[Pango.AttrList, list[tuple[Pieces, float]]]:
         """Pango attributes for the words arriving in the shown text: faded in, or hidden while
         their pieces are drawn over the label; and those pieces, as (Pieces, progress 0 to 1)."""
-        spans = [m.span() for m in re.finditer(r'\S+', text)]
+        spans = unit_spans(text)  # one per word, Chinese characters included
         first = len(self.words) - len(spans)  # the passage index of the first word shown
         burst = {}  # words that appeared together, such as a whole passage after a status message
         for t in self.appeared.values():

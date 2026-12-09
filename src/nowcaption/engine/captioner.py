@@ -20,7 +20,7 @@ from collections.abc import Callable, Iterable
 
 import numpy as np
 
-from ..words import WordFixes
+from ..words import CJK_CLOSE, WordFixes, has_cjk, spaced, unspaced
 from .transcript import TranscriptStore, stamp
 
 LOG = logging.getLogger(__name__)
@@ -38,7 +38,9 @@ MAX_LINE = 160          # characters before a running line is split anyway
 # begin: after a pause, the full stop or question mark came first in the next line in 30 of 39
 # German and 15 of 39 Spanish test sentences (FLEURS, 1.2.5's packs). It goes back to the end of
 # the line it belongs to.
-LATE_MARKS = re.compile(r'\s*([.?!,;:…»)]+)(?=\s|$)')
+LATE_MARKS = re.compile(r'\s*([.?!,;:…»)' + CJK_CLOSE + r']+)(?=\s|$)')
+# The end of a phrase in Chinese, where a line too long goes on in the next (see line_cut).
+PHRASE_END = re.compile(r'[.,?!;:…' + CJK_CLOSE + r'] ')
 # Opening question and exclamation marks that the model wrote straight after the word or mark
 # before them (Spanish ",¿cierto?"): a space goes in front of them. It only adds a space in front of
 # a mark already there, so text read earlier stays the start of the text read later.
@@ -52,6 +54,19 @@ def tidy(text: str) -> str:
         return text
     text = re.sub(r"\bi\b", "I", text.lower())
     return text[0].upper() + text[1:]
+
+
+def line_cut(text: str) -> int:
+    """Where a running line longer than MAX_LINE ends (0: not yet, it is one word still growing):
+    after its last word that fits. Chinese has a space after every character (see words.py), so
+    it ends after the last comma or full stop in the second half instead, if there is one: the
+    words go on unbroken in the next line, but a line is a row of its own in the transcript."""
+    cut = text.rfind(' ', 0, MAX_LINE) + 1 or text.find(' ') + 1
+    if cut and has_cjk(text):
+        ends = [m.end() for m in PHRASE_END.finditer(text, MAX_LINE // 2, MAX_LINE + 1)]
+        if ends:
+            cut = ends[-1]
+    return cut
 
 
 class Captioner:
@@ -217,7 +232,7 @@ class Captioner:
             text = self.settle(line)
             # Copy/Save must retain the same punctuation that freezes on screen.
             # The newest LIVE_LINES remain editable in recent until this point.
-            self.store.append(line[0], text)
+            self.store.append(line[0], unspaced(text))
             self.shown.append(text)
             self.settled += 1
             self.live_input = None
@@ -246,7 +261,9 @@ class Captioner:
         if ran or self.result is None:  # only a decode changes it: one 40 ms block in four here
             self.result = rec.get_result(s)
             if self.cased:
-                self.result = OPENERS.sub(r' \1', self.result)
+                # spaced: Chinese gets a space after each character, so its words are split like
+                # any other language's (see words.py); people read it without them (unspaced)
+                self.result = spaced(OPENERS.sub(r' \1', self.result))
         text = self.result
         new, committed = text[self.done:], False
         late = LATE_MARKS.match(new) if self.cased else None
@@ -259,7 +276,7 @@ class Captioner:
         if new.strip() and (force or self.quiet >= PAUSE_S or len(new) > MAX_LINE):
             cut = len(new)
             if not force and len(new) > MAX_LINE:
-                cut = new.rfind(' ', 0, MAX_LINE) + 1 or new.find(' ') + 1
+                cut = line_cut(new)
             if cut:
                 raw = new[:cut].strip()
                 if raw:
@@ -363,7 +380,7 @@ class Captioner:
             # Preserve the entire visible passage even if a punctuation backend
             # changes whitespace: the final line receives all remaining words.
             end = len(self.live) if i == len(pending) - 1 else offset + len(raw.split())
-            out.append(stamp(ts) + ' '.join(self.live[offset:end]))
+            out.append(stamp(ts) + unspaced(' '.join(self.live[offset:end])))
             offset = end
         return '\n'.join(out)
 
@@ -375,4 +392,4 @@ class Captioner:
         """
         if self.raw is None:
             raise RuntimeError('raw_text() needs Captioner(keep_raw=True)')
-        return ' '.join(self.raw + [self.partial.strip()]).strip()
+        return unspaced(' '.join(self.raw + [self.partial.strip()]).strip())

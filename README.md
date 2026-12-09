@@ -38,11 +38,15 @@ Gear Lever or AppImageUpdate can keep it up to date.
 
 ## Languages
 
-NowCaption understands English out of the box. Sixteen more languages can be downloaded under
+NowCaption understands English out of the box. Seventeen more languages can be downloaded under
 **More options… → Languages**, about 120 MB each:
 
-Czech, Danish, Dutch, Finnish, French, German, Greek, Hungarian, Italian, Polish, Portuguese,
-Romanian, Russian, Spanish, Swedish and Ukrainian.
+Chinese (Mandarin), Czech, Danish, Dutch, Finnish, French, German, Greek, Hungarian, Italian,
+Polish, Portuguese, Romanian, Russian, Spanish, Swedish and Ukrainian.
+
+Chinese (Mandarin) needs NowCaption 1.2.6 or later. It writes Simplified Chinese characters, and
+your system needs a font with Chinese characters, such as Noto Sans CJK (most systems have one;
+NowCaption tells you if yours doesn't).
 
 Choose the language being spoken under **Language spoken** and press **Apply**: captions switch
 straight away, with no restart, and are written in that language with its own punctuation and
@@ -58,14 +62,13 @@ wrong words in every 100 on everyday speech, less than a fifth of one CPU core, 
 memory and a download under 150 MB. Each one is trained only from freely licensed recordings
 (CC0, CC BY or Apache-2.0).
 
-- **Next:** Chinese (Mandarin), because it was asked for. It is written without spaces between words,
-  so its check counts characters: fewer than 12 wrong characters in every 100.
-- **Planned, roughly in this order:** Slovak, Croatian, Bulgarian, Turkish, Indonesian, Vietnamese,
-  Catalan and Hindi.
+- **Next:** Slovak.
+- **Planned, roughly in this order:** Croatian, Bulgarian, Turkish, Indonesian, Vietnamese, Catalan
+  and Hindi.
 - **To try after that:** Estonian, Latvian, Lithuanian, Slovenian, Norwegian (Bokmål), Arabic and
   Persian.
-- **Need a different accuracy check**, because they're written without spaces between words:
-  Japanese, Korean and Thai.
+- **Need a different accuracy check**, like Chinese, which counts wrong characters instead of
+  wrong words: Japanese, Korean and Thai.
 - **Waiting for more freely licensed recordings:** Welsh, Irish, Maltese and Hebrew. Recordings
   donated to [Mozilla Common Voice](https://commonvoice.mozilla.org/) help most.
 

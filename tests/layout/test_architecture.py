@@ -30,7 +30,7 @@ MAY_USE = {
     'launch': ('app',),
     'app': ('control', 'ui', 'desktop', 'engine', 'settings', 'words'),
     'control': ('engine', 'words', 'style'),
-    'ui': ('engine', 'desktop', 'settings', 'style'),
+    'ui': ('engine', 'desktop', 'settings', 'style', 'words'),
     'desktop': (),
     'engine': ('words',),
     'settings': ('style', 'engine'),

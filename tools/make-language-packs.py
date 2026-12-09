@@ -7,8 +7,11 @@ For every PACKS_DIR/nowcaption-<lang>-v<N>/ (the newest version per language onl
 public copies of the packs, whose README.txt and manifest.json hold only public text) this checks
 the pack against its own manifest.json (sizes and SHA-256s), writes a reproducible
 OUT_DIR/nowcaption-<lang>-v<N>.tar.gz (one top folder named like the pack, regular files only,
-owner 0, mode 0644, fixed times) and then OUT_DIR/languages.json, the catalogue the app reads from
-https://github.com/Techlm77/NowCaption/releases/download/language-packs/.
+owner 0, mode 0644, fixed times) and then the catalogues the app reads from
+https://github.com/Techlm77/NowCaption/releases/download/language-packs/:
+OUT_DIR/languages-2.json (format 2, every language: NowCaption 1.2.6 and later) and
+OUT_DIR/languages.json (format 1, for 1.2.5: without the languages written without spaces, such as
+Chinese, which 1.2.5 would show as one long word).
 
 A pack whose manifest says its requirements are not all met is refused.
 """
@@ -27,8 +30,10 @@ NATIVE = {
     "cs": "Čeština", "da": "Dansk", "de": "Deutsch", "el": "Ελληνικά", "es": "Español",
     "fi": "Suomi", "fr": "Français", "he": "עברית", "hu": "Magyar", "it": "Italiano",
     "nl": "Nederlands", "pl": "Polski", "pt": "Português", "ro": "Română", "ru": "Русский",
-    "sv": "Svenska", "uk": "Українська",
+    "sv": "Svenska", "uk": "Українська", "zh": "普通话",
 }
+# The catalogue format a language needs: 2 for those written without spaces (NowCaption 1.2.6).
+FORMAT = {"ja": 2, "zh": 2}
 PACK_RE = re.compile(r"^nowcaption-([a-z]{2,3})-v([0-9]+)$")
 MTIME = 1764547200  # 2025-12-01 00:00 UTC: fixed, so the same pack always gives the same file
 
@@ -55,6 +60,15 @@ def check_pack(folder):
         if p.stat().st_size != f["bytes"] or sha256(p) != f["sha256"]:
             raise SystemExit(f"{folder.name}: {f['name']} does not match the manifest")
     return m, names + ["manifest.json"] + (["SHA256SUMS"] if (folder / "SHA256SUMS").is_file() else [])
+
+
+def error_rate(m):
+    """The pack's error rate on the held-out YouTube test: words, or characters for a language
+    written without spaces."""
+    test = m["test"]
+    if "cer_youtube" in test:
+        return {"cer_youtube": test["cer_youtube"]}
+    return {"wer_youtube": test["wer_youtube"]}
 
 
 def write_tar(folder, names, out):
@@ -94,14 +108,16 @@ def main():
             "id": d.name, "language": lang, "name": m["language_name"], "native": NATIVE.get(lang, m["language_name"]),
             "version": ver, "file": tar.name, "bytes": tar.stat().st_size, "sha256": sha256(tar),
             "unpacked_bytes": sum((d / n).stat().st_size for n in names),
-            "wer_youtube": m["test"]["wer_youtube"], "cpu_cores": m["footprint"]["cpu_cores"],
+            **error_rate(m), "cpu_cores": m["footprint"]["cpu_cores"],
             "ram_mb": m["footprint"]["ram_mb"], "licence": m["licence"],
         })
         print(f"{d.name}: {tar.stat().st_size / 1e6:.1f} MB", flush=True)
     packs.sort(key=lambda p: p["name"])
-    cat = {"catalogue": 1, "updated": a.updated, "packs": packs}
-    (a.out / "languages.json").write_text(json.dumps(cat, ensure_ascii=False, indent=1) + "\n")
-    print(f"languages.json: {len(packs)} packs")
+    for form, name in ((2, "languages-2.json"), (1, "languages.json")):
+        listed = [p for p in packs if FORMAT.get(p["language"], 1) <= form]
+        cat = {"catalogue": form, "updated": a.updated, "packs": listed}
+        (a.out / name).write_text(json.dumps(cat, ensure_ascii=False, indent=1) + "\n")
+        print(f"{name}: {len(listed)} packs")
 
 
 if __name__ == "__main__":

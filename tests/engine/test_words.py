@@ -84,5 +84,52 @@ class CaptionerWordTests(unittest.TestCase):
         self.assertTrue(cap.transcript().endswith('I bought an in video card.'))
 
 
+
+class ChineseWordTests(unittest.TestCase):
+    """Chinese has no spaces between words: inside NowCaption each character is a word, and people
+    read it without the spaces (1.2.6)."""
+
+    TEXT = '所以，一个人的健康状况啊、收入啊。你满意吗？'
+
+    def test_each_character_is_a_word_and_marks_stay_with_it(self):
+        self.assertEqual(words.units('说「你好」。我们'), ['说', '「你', '好」。', '我', '们'])
+        self.assertEqual(words.units(self.TEXT)[:3], ['所', '以，', '一'])
+
+    def test_people_read_chinese_without_the_spaces(self):
+        for text in (self.TEXT, '说「你好」。我们', 'OK，那就这样吧'):
+            self.assertEqual(words.joined(words.units(text)), text)
+            self.assertEqual(words.unspaced(words.spaced(text)), text)
+
+    def test_a_latin_word_or_number_keeps_a_space_either_side(self):
+        self.assertEqual(words.joined(words.units('我用Linux系统看YouTube视频')), '我用 Linux 系统看 YouTube 视频')
+        self.assertEqual(words.unspaced(words.spaced('在2026年，GPU很贵。')), '在 2026 年，GPU 很贵。')
+
+    def test_text_without_chinese_is_unchanged(self):
+        for text in ("Hello world, e.g. f(x) l’homme „Hallo“ don't", '¿Qué tal? Ça va. Привет, мир!'):
+            self.assertEqual(words.spaced(text), text)
+            self.assertEqual(words.units(text), text.split())
+            self.assertEqual(words.joined(text.split()), text)
+            self.assertEqual(words.unspaced(text), text)
+
+    def test_text_read_earlier_keeps_its_spaces_as_it_grows(self):
+        # The Captioner keeps offsets into the model's text as it grows (see Captioner._decode).
+        text = '所以，一个人的YouTube视频2026年。「好」'
+        for i in range(len(text) + 1):
+            self.assertTrue(words.spaced(text).startswith(words.spaced(text[:i])), text[:i])
+
+    def test_word_positions_match_the_text_people_read(self):
+        found = words.units('我用Linux系统，看「YouTube」视频。')
+        text = words.joined(found)
+        self.assertEqual([text[a:b] for a, b in words.unit_spans(text)], found)
+        raw = text.encode()
+        self.assertEqual([raw[s:s + len(w.encode())].decode() for s, w in zip(words.word_starts(found), found)], found)
+        self.assertEqual(words.unit_spans('one  two\n三四'), [(0, 3), (5, 8), (9, 10), (10, 11)])
+
+    def test_a_chinese_fix_is_found_inside_running_text(self):
+        fixes = words.WordFixes([('平果', '苹果'), ('', 'NowCaption')])
+        self.assertEqual(words.unspaced(fixes.heard(words.spaced('我喜欢平果，你呢'))), '我喜欢苹果，你呢')
+        self.assertEqual(fixes.spelled(words.units('nowcaption，好')), ['NowCaption，', '好'])
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=2)

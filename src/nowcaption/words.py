@@ -11,11 +11,97 @@ import logging
 import os
 import re
 from collections.abc import Iterable
+from itertools import pairwise
 from pathlib import Path
 
 LOG = logging.getLogger(__name__)
 
-EDGE_MARKS = '.,?!;:"\'()[]¿¡…“”‘’«»-'  # what punctuation may put around a word
+# Chinese (and Japanese) put no spaces between words. NowCaption handles text as words split at
+# spaces (lines, the word list, wrapping, word effects), so inside it each Chinese character is a
+# word of its own: spaced() puts a space wherever one such word ends and the next begins, and
+# joined() takes those spaces out again for what people read. Full-width marks stay with the
+# character next to them ("好。", "「你"), so a row never starts with a comma.
+CJK = '぀-ヿ㐀-䶿一-鿿豈-﫿\U00020000-\U0003134f'  # kana and Han
+CJK_OPEN = '（［｛〈《「『【〔〖〘〚〝'
+CJK_CLOSE = '、。，．！？：；）］｝〉》」』】〕〗〙〛〞〟'
+_ASCII_OPEN, _ASCII_CLOSE = r'(\[{', r'.,!?;:)\]}%'
+# Where a word ends inside text with no space: before a character or opening mark (not straight
+# after an opening mark), and after a character or closing mark (not before a closing mark). It
+# depends only on the two characters either side, so text that grows keeps its earlier spaces.
+_BOUNDARY = re.compile(rf'(?<=[^\s{CJK_OPEN}{_ASCII_OPEN}])(?=[{CJK}{CJK_OPEN}])'
+                       rf'|(?<=[{CJK}{CJK_CLOSE}])(?=[^\s{CJK_CLOSE}{_ASCII_CLOSE}])')
+_CJK_CHAR = re.compile(f'[{CJK}]')
+_LATIN = re.compile(r'[^\W_]', re.ASCII)  # letters and digits
+EDGE_MARKS = '.,?!;:"\'()[]¿¡…“”‘’«»-' + CJK_OPEN + CJK_CLOSE  # what punctuation may put around a word
+
+
+def spaced(text: str) -> str:
+    """text with a space between each Chinese character (or kana) and the word next to it, so
+    that text.split() gives one word per character. Text without them comes back unchanged."""
+    return _BOUNDARY.sub(' ', text)
+
+
+def has_cjk(text: str) -> bool:
+    """Whether text has a Chinese character (or kana) in it."""
+    return _CJK_CHAR.search(text) is not None
+
+
+def units(text: str) -> list[str]:
+    """text's words: split at spaces, and each Chinese character a word of its own."""
+    return spaced(text).split()
+
+
+def _gap(a: str, b: str) -> str:
+    """What goes between word a and word b as people read them: nothing where Chinese runs on,
+    a space between a Chinese character and a Latin letter or digit ("看 YouTube 视频"), and
+    between other words."""
+    x, y = a[-1], b[:1]
+    if not _BOUNDARY.match(x + y, 1):
+        return ' '
+    if (_CJK_CHAR.match(x) and _LATIN.match(y)) or (_LATIN.match(x) and _CJK_CHAR.match(y)):
+        return ' '
+    return ''
+
+
+def joined(words: list[str]) -> str:
+    """The words as people read them: like ' '.join(words), but with no space inside Chinese.
+    units(joined(words)) gives the same words back."""
+    if not words:
+        return ''
+    out = [words[0]]
+    for a, b in pairwise(words):
+        out += [_gap(a, b), b]
+    return ''.join(out)
+
+
+def word_starts(words: list[str]) -> list[int]:
+    """Where each word starts in joined(words), in UTF-8 bytes (as Pango counts)."""
+    starts, pos = [], 0
+    for i, w in enumerate(words):
+        if i:
+            pos += len(_gap(words[i - 1], w))
+        starts.append(pos)
+        pos += len(w.encode())
+    return starts
+
+
+def unspaced(text: str) -> str:
+    """Text from spaced() as people read it, with its line breaks kept."""
+    if not has_cjk(text):
+        return text
+    return '\n'.join(joined(line.split()) for line in text.split('\n'))
+
+
+def unit_spans(text: str) -> list[tuple[int, int]]:
+    """Where each of units(text)'s words is in text: [(start, end)], as character offsets."""
+    out = []
+    for m in re.finditer(r'\S+', text):
+        start = m.start()
+        for b in _BOUNDARY.finditer(text, m.start() + 1, m.end()):
+            out.append((start, b.start()))
+            start = b.start()
+        out.append((start, m.end()))
+    return out
 
 
 class WordFixes:
@@ -38,10 +124,10 @@ class WordFixes:
             if not write:
                 continue
             self.fixes.append((heard, write))
-            words = tuple(write.split())
+            words = tuple(units(write))
             spell[tuple(w.lower() for w in words)] = words
             if heard and heard != write.lower():
-                swaps.append((heard, write.lower()))
+                swaps.append((' '.join(units(heard)), ' '.join(units(write.lower()))))
         swaps.sort(key=lambda s: -len(s[0]))  # "and video card" before "and video"
         self.swaps = [(self.phrase(heard), self.phrase(write), write) for heard, write in swaps]
         self.spell = sorted(spell.items(), key=lambda s: -len(s[0]))  # longest phrase first
@@ -56,7 +142,7 @@ class WordFixes:
     @staticmethod
     def phrase(text: str) -> re.Pattern[str]:
         """A pattern for these words as whole words, with any spaces between them."""
-        return re.compile(r"(?<![\w'])" + r'\s+'.join(map(re.escape, text.split())) + r"(?![\w'])")
+        return re.compile(r"(?<![\w'])" + r'\s+'.join(map(re.escape, units(text))) + r"(?![\w'])")
 
     def heard(self, raw: str) -> str:
         """The model's raw words with each misheard phrase replaced (still lower case). A phrase

@@ -1,4 +1,4 @@
-"""The list of languages that can be downloaded (languages.json, "the catalogue"): each language's
+"""The list of languages that can be downloaded (languages-2.json, "the catalogue"): each language's
 newest pack, its file, size, SHA-256 and test results. A copy comes with NowCaption, so More options
 lists the languages without going online; installer.py fetches the live one only when the user
 presses Download, Update or Check for updates, and the last one fetched is kept in the cache folder.
@@ -18,7 +18,11 @@ from .transcript import cache_dir
 
 LOG = logging.getLogger(__name__)
 
-VERSION = 1  # the catalogue format this NowCaption reads
+# The catalogue format this NowCaption reads, and the newest it understands. Format 2 (1.2.6) adds
+# languages written without spaces (Chinese), which older versions would show as one long word:
+# they read format 1's languages.json, which leaves those languages out, and never see this one.
+VERSION = 2
+FILE_NAME = f'languages-{VERSION}.json'
 MAX_BYTES = 256 * 1024
 MAX_PACK = 1_000_000_000  # bytes, download or unpacked: packs are about 130 MB
 FILE = re.compile(r'^nowcaption-[a-z]{2,3}-v[0-9]+\.tar(\.gz)?$')
@@ -44,7 +48,8 @@ class Offer:
     sha256: str              # of the download
     unpacked_bytes: int
     licence: str = ''
-    wer_youtube: float | None = None
+    wer_youtube: float | None = None  # word error rate on the held-out YouTube test, %
+    cer_youtube: float | None = None  # or character error rate, for a language without spaces
     cpu_cores: float | None = None
     ram_mb: int | None = None
 
@@ -62,8 +67,11 @@ class Catalogue:
 
 
 def title(name: str, native: str) -> str:
-    """A language as More options names it: its English name, then its own in brackets."""
-    return name if not native or native == name else f'{name} ({native})'
+    """A language as More options names it: its English name, then its own in brackets (after a
+    dash when the English name has brackets already: "Chinese (Mandarin) – 普通话")."""
+    if not native or native == name:
+        return name
+    return f'{name} – {native}' if name.endswith(')') else f'{name} ({native})'
 
 
 def _number(value: object) -> float | None:
@@ -96,7 +104,8 @@ def _offer(p: object) -> Offer:
     ram = _number(p.get('ram_mb'))
     return Offer(pack_id, language, name, native or name, version, file, sizes[0], p['sha256'], sizes[1],
                  licence=p['licence'][:80] if isinstance(p.get('licence'), str) else '',
-                 wer_youtube=_number(p.get('wer_youtube')), cpu_cores=_number(p.get('cpu_cores')),
+                 wer_youtube=_number(p.get('wer_youtube')), cer_youtube=_number(p.get('cer_youtube')),
+                 cpu_cores=_number(p.get('cpu_cores')),
                  ram_mb=None if ram is None else round(ram))
 
 
@@ -111,7 +120,10 @@ def parse(data: bytes) -> Catalogue:
         raise CatalogueError('it is not a list of languages') from e
     if not isinstance(c, dict) or not isinstance(c.get('packs'), list):
         raise CatalogueError('it is not a list of languages')
-    if c.get('catalogue') != VERSION:
+    form = c.get('catalogue')
+    if not isinstance(form, int) or isinstance(form, bool) or form < 1:
+        raise CatalogueError('it is not a list of languages')
+    if form > VERSION:
         raise CatalogueError('it needs a newer NowCaption')
     offers: dict[str, Offer] = {}
     for p in c['packs']:
@@ -136,8 +148,9 @@ def built_in() -> Catalogue:
 
 
 def cache_file() -> Path:
-    """The last catalogue fetched: $XDG_CACHE_HOME/nowcaption/languages.json."""
-    return cache_dir() / 'languages.json'
+    """The last catalogue fetched: $XDG_CACHE_HOME/nowcaption/languages-2.json (older versions
+    keep theirs in languages.json)."""
+    return cache_dir() / FILE_NAME
 
 
 def save(data: bytes) -> None:

@@ -17,7 +17,7 @@ from unittest.mock import patch
 
 import support.sandbox  # noqa: F401 - private XDG folders and a quiet log for this process
 from nowcaption import engine
-from nowcaption.engine import installer, packs
+from nowcaption.engine import catalogue, installer, packs
 from support import fake_packs
 from support.gtk import SKIP, nc
 
@@ -105,7 +105,7 @@ class LanguagesTests(unittest.TestCase):
         entry = fake_packs.offer(data, language, version)
         (self.site / entry['file']).write_bytes(data)
         self.entries[language] = entry
-        (self.site / 'languages.json').write_bytes(fake_packs.catalogue(*self.entries.values()))
+        (self.site / catalogue.FILE_NAME).write_bytes(fake_packs.catalogue(*self.entries.values()))
 
     def make(self):
         self.languages = languages.Languages(self.app)

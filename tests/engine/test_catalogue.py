@@ -11,7 +11,7 @@ from nowcaption import engine
 from nowcaption.engine import catalogue
 from support import fake_packs
 
-LANGUAGES = {'es', 'pt', 'fr', 'de', 'it', 'ru', 'uk', 'pl', 'nl', 'sv', 'da', 'cs', 'el', 'fi', 'hu', 'ro'}
+LANGUAGES = {'es', 'pt', 'fr', 'de', 'it', 'ru', 'uk', 'pl', 'nl', 'sv', 'da', 'cs', 'el', 'fi', 'hu', 'ro', 'zh'}
 
 
 def entry(**change):
@@ -22,7 +22,7 @@ class CatalogueTests(unittest.TestCase):
     def tearDown(self):
         catalogue.cache_file().unlink(missing_ok=True)
 
-    def test_the_built_in_copy_lists_the_sixteen_languages(self):
+    def test_the_built_in_copy_lists_the_seventeen_languages(self):
         c = catalogue.built_in()
         self.assertEqual(set(c.offers), LANGUAGES)
         self.assertTrue(c.updated)
@@ -41,6 +41,17 @@ class CatalogueTests(unittest.TestCase):
         self.assertEqual((de.wer_youtube, de.cpu_cores, de.ram_mb, de.licence), (12.5, 0.08, 300, 'CC-BY-4.0'))
         self.assertEqual(c.updated, '2026-12-03')
         self.assertEqual(catalogue.title('Dansk', 'Dansk'), 'Dansk')
+
+    def test_chinese_comes_with_its_character_error_rate(self):
+        # Format 2 (1.2.6): a language without spaces is scored by characters, and only versions
+        # that can show it read this list; 1.2.5 reads format 1's languages.json, without it.
+        self.assertEqual(catalogue.FILE_NAME, 'languages-2.json')
+        zh = catalogue.built_in().offers['zh']
+        self.assertEqual(zh.title, 'Chinese (Mandarin) – 普通话')
+        self.assertIsNone(zh.wer_youtube)
+        self.assertLess(zh.cer_youtube, 12)
+        older = catalogue.parse(json.dumps({'catalogue': 1, 'packs': [entry()]}).encode())
+        self.assertEqual(set(older.offers), {'fr'})
 
     def test_entries_that_name_anything_but_their_own_pack_file_are_left_out(self):
         bad = {
@@ -72,7 +83,8 @@ class CatalogueTests(unittest.TestCase):
 
     def test_a_list_that_is_not_one_or_too_large_or_too_new_is_refused(self):
         for data in (b'not json', b'[]', b'{"catalogue": 1}', b'\xff\xfe',
-                     json.dumps({'catalogue': 2, 'packs': []}).encode(),
+                     json.dumps({'catalogue': catalogue.VERSION + 1, 'packs': []}).encode(),
+                     json.dumps({'catalogue': 0, 'packs': []}).encode(),
                      fake_packs.catalogue(entry()) + b' ' * catalogue.MAX_BYTES):
             with self.subTest(data[:20]), self.assertRaises(catalogue.CatalogueError):
                 catalogue.parse(data)

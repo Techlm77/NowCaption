@@ -95,17 +95,17 @@ class InstallerTests(unittest.TestCase):
 
     def test_the_list_of_languages_is_fetched_and_kept(self):
         offer = fake_packs.offer(b'pack', language='de')
-        (self.site / 'languages.json').write_bytes(fake_packs.catalogue(offer, updated='2099-01-01'))
+        (self.site / catalogue.FILE_NAME).write_bytes(fake_packs.catalogue(offer, updated='2099-01-01'))
         c = engine.fetch_catalogue(self.server.base, timeout=5)
         self.assertEqual(list(c.offers), ['de'])
         self.assertEqual(engine.current_catalogue(), c)
         catalogue.cache_file().unlink()
 
     def test_a_list_too_large_or_missing_is_refused_in_plain_words(self):
-        (self.site / 'languages.json').write_bytes(b' ' * (catalogue.MAX_BYTES + 1))
+        (self.site / catalogue.FILE_NAME).write_bytes(b' ' * (catalogue.MAX_BYTES + 1))
         with self.assertRaisesRegex(engine.InstallError, 'Could not read the list of languages: it is too large'):
             engine.fetch_catalogue(self.server.base, timeout=5)
-        (self.site / 'languages.json').unlink()
+        (self.site / catalogue.FILE_NAME).unlink()
         with self.assertRaisesRegex(engine.InstallError, 'Could not get the list of languages: it was not found'):
             engine.fetch_catalogue(self.server.base, timeout=5)
         self.assertFalse(catalogue.cache_file().exists())

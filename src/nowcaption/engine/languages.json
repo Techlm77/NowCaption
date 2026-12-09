@@ -1,7 +1,22 @@
 {
- "catalogue": 1,
- "updated": "2026-12-07",
+ "catalogue": 2,
+ "updated": "2026-12-09",
  "packs": [
+  {
+   "id": "nowcaption-zh-v1",
+   "language": "zh",
+   "name": "Chinese (Mandarin)",
+   "native": "普通话",
+   "version": 1,
+   "file": "nowcaption-zh-v1.tar.gz",
+   "bytes": 123363097,
+   "sha256": "68f27205de928d4800decea198ec5151f75696deb9ee15f3a70e10026d126ce4",
+   "unpacked_bytes": 135281374,
+   "cer_youtube": 11.01,
+   "cpu_cores": 0.177,
+   "ram_mb": 330,
+   "licence": "CC-BY-4.0"
+  },
   {
    "id": "nowcaption-cs-v4",
    "language": "cs",

@@ -24,7 +24,8 @@ Dependencies go one way, with no modules importing each other in a circle:
   collaborators and the windows and wires them together;
 - `control` uses `engine`, `words` and `style`. Each collaborator holds the app and reaches the
   windows, the settings and the other collaborators through it;
-- `ui` uses `engine`, `desktop`, `settings` and `style`, never `control` or `app`. A window holds the
+- `ui` uses `engine`, `desktop`, `settings`, `style` and `words` (how Chinese is split into words
+  and joined for reading), never `control` or `app`. A window holds the
   app and uses only: the methods app.py groups under "what the windows ask of the app"
   (`history_days()`, `save_transcript()`, `worker`…), short forwarders to a collaborator, and
   `set_words()`; its start-at-login and shortcut methods (`starts_at_login()`, `set_autostart()`,

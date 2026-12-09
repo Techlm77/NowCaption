@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "nowcaption"
-version = "1.2.5"
+version = "1.2.6"
 description = "On-device live captions for Linux desktop audio or the microphone"
 readme = "README.md"
 license = "MIT"
@@ -46,7 +46,9 @@ ignore = [
     "RUF022",  # __all__ is grouped by submodule, in the order of the imports above it
     "SIM105",  # try/except/pass is as clear as contextlib.suppress and needs no import
 ]
-allowed-confusables = ["‘", "’", "−"]  # typographic quotes and the minus sign are shown on purpose
+# typographic quotes, the minus sign and the dash are shown on purpose, and so is Chinese's full-width
+# punctuation
+allowed-confusables = ["‘", "’", "−", "–", "，", "．", "？", "！", "：", "；", "（", "）", "［", "］", "｛", "｝", "〔", "〕"]
 
 [tool.ruff.lint.per-file-ignores]
 # GTK modules call gi.require_version() before importing from gi.repository, as PyGObject needs.

@@ -15,6 +15,7 @@ gi.require_version('Pango', '1.0')
 from gi.repository import Adw, Gdk, GLib, Gtk, Pango
 
 from ...style import BOTTOM_GAP, COLOURS, FADE_IN_MS, MIN_WIDTH, PAD_X, PAD_Y, ROWS, STATUS_MS
+from ...words import has_cjk
 from ..caption_text import CaptionText, StyledLabel
 from . import layer_shell
 from .docking import Docking
@@ -22,6 +23,10 @@ from .menu import CaptionMenu
 from .pointer import Pointer
 from .stage import Drawer, Stage
 from .stylesheet import caption_css
+
+# Many systems have no font with Chinese characters until one is installed (most call the package
+# noto-fonts-cjk, fonts-noto-cjk or google-noto-sans-cjk-fonts).
+CJK_FONT_HINT = 'To see Chinese, install a Chinese font such as Noto Sans CJK'
 
 
 class CaptionWindow(Gtk.ApplicationWindow):
@@ -51,6 +56,7 @@ class CaptionWindow(Gtk.ApplicationWindow):
         self.text, self.status, self.status_timer = '', '', None
         self.status_sticky = False
         self.failures, self.status_scope = {}, None
+        self.font_checked = False  # whether Chinese captions found a font (see show_text)
         self.monitor = self.pick_monitor(self.settings.get('monitor'))
         self.box_width = self.width_for(self.monitor)
         self.edge = self.span = self.fitted = None  # see Docking.dock(), on_layout() and fit()
@@ -406,7 +412,21 @@ class CaptionWindow(Gtk.ApplicationWindow):
         if text and self.status and not self.status_timer and not self.status_sticky:
             self.status = ''
         self.render()
+        if has_cjk(text):
+            self.check_font(text)
         return False
+
+    def check_font(self, text: str) -> None:
+        """Say once a session if Chinese captions have no font to show them."""
+        if not self.font_checked:
+            self.font_checked = True
+            if self.missing_glyphs(text):
+                self.show_status(CJK_FONT_HINT, seconds=15)
+
+    def missing_glyphs(self, text: str) -> bool:
+        """Whether no font here has some of text's characters (Pango shows them as boxes)."""
+        probe = self.label.create_pango_layout(text[-200:])
+        return probe.get_unknown_glyphs_count() > 0
 
     def show_status(self, message: str, seconds: int | None = None, sticky: bool = False) -> None:
         """Show status below existing captions, or in the empty caption box: for seconds, or until
