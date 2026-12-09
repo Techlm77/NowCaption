@@ -43,6 +43,18 @@ class PackTests(unittest.TestCase):
         self.assertEqual((found['fr'].name, found['fr'].version, found['fr'].cased), ('French', 4, True))
         self.assertEqual(found['fr'].size, sum(map(len, fake_packs.contents('fr', 4).values())))
 
+    def test_a_chinese_pack_is_shown_as_written_though_it_has_no_capitals(self):
+        # 1.2.6's distro lab: the Chinese pack says it writes "full-width punctuation", and taking
+        # only "capitals" to mean a pack writes its own punctuation left Chinese unspaced, so its
+        # rows ran past the box and its full stops began the next line.
+        writes = ('Simplified Chinese characters with full-width punctuation (，。？！、：；), numbers mostly as '
+                  'Chinese numerals, Latin words as they are spoken')
+        fake_packs.write_pack(self.user, 'zh', 1, writes=writes)
+        fake_packs.write_pack(self.user, 'xx', 1, writes='lower-case words only')
+        found = engine.installed_packs()
+        self.assertTrue(found['zh'].cased)
+        self.assertFalse(found['xx'].cased)
+
     def test_the_newest_version_of_a_language_is_used(self):
         fake_packs.write_pack(self.user, 'fr', 4)
         fake_packs.write_pack(self.built_in, 'fr', 12)

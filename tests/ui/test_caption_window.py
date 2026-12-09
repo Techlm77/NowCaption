@@ -574,6 +574,17 @@ class ChineseTests(unittest.TestCase):
         for row in caption.lines[1:]:
             self.assertNotIn(row[0], words.CJK_CLOSE, 'a row starts with a mark')
 
+    def test_two_rows_of_chinese_fit_the_box_from_top_to_bottom(self):
+        latin = self.window.row_height
+        text = '所以一个人的健康状况啊、收入啊、思维，就受到你最常花时间相处的人的影响。' * 4
+        self.window.show_text(' '.join(words.units(text)))
+        w = self.window
+        probe = w.label.create_pango_layout('国')
+        self.assertGreaterEqual(w.row_height, probe.get_pixel_size()[1])
+        self.assertGreaterEqual(w.row_height, latin)
+        probe.set_text('\n'.join(w.caption.lines[-w.rows:]), -1)
+        self.assertLessEqual(probe.get_pixel_size()[1], w.rows * w.row_height)
+
     def test_a_missing_chinese_font_is_pointed_out_once(self):
         clock = [0]
         found = [False]

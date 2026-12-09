@@ -58,6 +58,7 @@ class CaptionWindow(Gtk.ApplicationWindow):
         self.status_sticky = False
         self.failures, self.status_scope = {}, None
         self.font_checked, self.font_hinted = -FONT_CHECK_US, False  # see check_font
+        self.cjk_rows = False  # rows sized for Chinese characters too (see check_chinese)
         self.monitor = self.pick_monitor(self.settings.get('monitor'))
         self.box_width = self.width_for(self.monitor)
         self.edge = self.span = self.fitted = None  # see Docking.dock(), on_layout() and fit()
@@ -339,7 +340,8 @@ class CaptionWindow(Gtk.ApplicationWindow):
 
     def font_heights(self) -> tuple[int, int]:
         """The height of a caption row and of the status row, in the fonts the labels have now."""
-        return (self.label.create_pango_layout('Ag').get_pixel_size()[1],
+        sample = 'Ag国' if self.cjk_rows else 'Ag'  # see check_chinese
+        return (self.label.create_pango_layout(sample).get_pixel_size()[1],
                 self.status_label.create_pango_layout('Ag').get_pixel_size()[1] + PAD_Y)
 
     def on_fonts(self):
@@ -414,8 +416,17 @@ class CaptionWindow(Gtk.ApplicationWindow):
             self.status = ''
         self.render()
         if has_cjk(text):
-            self.check_font(text)
+            self.check_chinese(text)
         return False
+
+    def check_chinese(self, text: str) -> None:
+        """Chinese captions: rows as tall as Chinese characters need (most fonts that have them
+        stand taller than Latin letters, and two rows sized for 'Ag' cut the second row off),
+        and once a session, a hint if no font has them."""
+        if not self.cjk_rows:
+            self.cjk_rows = True
+            self.fit()
+        self.check_font(text)
 
     def check_font(self, text: str) -> None:
         """Say once a session if Chinese captions have no font to show them. NowCaption brings

@@ -51,8 +51,10 @@ class Pack:
 
     @property
     def cased(self) -> bool:
-        """The model writes its own capitals and punctuation, so its words are shown as written."""
-        return 'capital' in self.writes.lower()
+        """The model writes its own capitals or punctuation, so its words are shown as written.
+        Chinese has no capitals: its pack says it writes "full-width punctuation" (1.2.6)."""
+        writes = self.writes.lower()
+        return 'capital' in writes or 'punctuation' in writes
 
     @property
     def size(self) -> int:
