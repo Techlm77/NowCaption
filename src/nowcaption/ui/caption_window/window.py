@@ -27,6 +27,7 @@ from .stylesheet import caption_css
 # Many systems have no font with Chinese characters until one is installed (most call the package
 # noto-fonts-cjk, fonts-noto-cjk or google-noto-sans-cjk-fonts).
 CJK_FONT_HINT = 'To see Chinese, install a Chinese font such as Noto Sans CJK'
+FONT_CHECK_US = 5_000_000  # how often Chinese captions are checked for characters without a font
 
 
 class CaptionWindow(Gtk.ApplicationWindow):
@@ -56,7 +57,7 @@ class CaptionWindow(Gtk.ApplicationWindow):
         self.text, self.status, self.status_timer = '', '', None
         self.status_sticky = False
         self.failures, self.status_scope = {}, None
-        self.font_checked = False  # whether Chinese captions found a font (see show_text)
+        self.font_checked, self.font_hinted = -FONT_CHECK_US, False  # see check_font
         self.monitor = self.pick_monitor(self.settings.get('monitor'))
         self.box_width = self.width_for(self.monitor)
         self.edge = self.span = self.fitted = None  # see Docking.dock(), on_layout() and fit()
@@ -417,11 +418,17 @@ class CaptionWindow(Gtk.ApplicationWindow):
         return False
 
     def check_font(self, text: str) -> None:
-        """Say once a session if Chinese captions have no font to show them."""
-        if not self.font_checked:
-            self.font_checked = True
-            if self.missing_glyphs(text):
-                self.show_status(CJK_FONT_HINT, seconds=15)
+        """Say once a session if Chinese captions have no font to show them. NowCaption brings
+        one (desktop/fonts.py), so this is for when adding it failed. Every few seconds the newest
+        text is looked at again, until a character without a font turns up: the first words may
+        all be ones that some other font happens to have."""
+        now = GLib.get_monotonic_time()
+        if self.font_hinted or now - self.font_checked < FONT_CHECK_US:
+            return
+        self.font_checked = now
+        if self.missing_glyphs(text):
+            self.font_hinted = True
+            self.show_status(CJK_FONT_HINT, seconds=15)
 
     def missing_glyphs(self, text: str) -> bool:
         """Whether no font here has some of text's characters (Pango shows them as boxes)."""

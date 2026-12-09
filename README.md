@@ -45,8 +45,7 @@ Chinese (Mandarin), Czech, Danish, Dutch, Finnish, French, German, Greek, Hungar
 Polish, Portuguese, Romanian, Russian, Spanish, Swedish and Ukrainian.
 
 Chinese (Mandarin) needs NowCaption 1.2.6 or later. It writes Simplified Chinese characters, and
-your system needs a font with Chinese characters, such as Noto Sans CJK (most systems have one;
-NowCaption tells you if yours doesn't).
+NowCaption brings its own Chinese font, so they show even on systems that have none.
 
 Choose the language being spoken under **Language spoken** and press **Apply**: captions switch
 straight away, with no restart, and are written in that language with its own punctuation and

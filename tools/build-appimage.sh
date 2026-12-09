@@ -137,6 +137,8 @@ install -Dm644 data/icons/io.github.Techlm77.NowCaption.svg -t "$APPDIR/usr/shar
 install -Dm644 data/io.github.Techlm77.NowCaption.desktop -t "$APPDIR/usr/share/applications"
 install -Dm644 data/io.github.Techlm77.NowCaption.metainfo.xml -t "$APPDIR/usr/share/metainfo"
 install -Dm644 LICENSE MODEL-LICENSES.md -t "$APPDIR/usr/share/licenses/io.github.Techlm77.NowCaption"
+# NowCaption's Chinese font, next to the models (desktop/fonts.py finds it from NOWCAPTION_MODELS)
+install -Dm644 data/fonts/NowCaptionSansSC.ttf data/fonts/OFL.txt -t "$APPDIR/usr/share/nowcaption/fonts"
 
 echo "== Libraries"
 excluded() { case $EXCLUDE in *" $1 "*) return 0 ;; esac; return 1; }

@@ -1,0 +1,68 @@
+"""NowCaption's own fonts: a Chinese one, for systems that have no font with Chinese characters.
+
+Many systems install none (Arch, for one), and Chinese captions then show as boxes. NowCaption
+brings NowCaptionSansSC.ttf (Noto Sans SC cut down to the characters Chinese captions need; see
+tools/make-chinese-font.py and OFL.txt beside it) and adds it to fontconfig's application fonts
+for this process only, before GTK lays out any text: it is used only for characters the system's
+own fonts lack, and nothing is installed on the system.
+
+Uses nothing else in NowCaption. fontconfig is the system's (the Flatpak runtime's, or the host's
+for the AppImage, which leaves fontconfig out on purpose), loaded with ctypes as Pango loads it.
+"""
+from __future__ import annotations
+
+import ctypes
+import ctypes.util
+import logging
+import os
+from pathlib import Path
+
+LOG = logging.getLogger(__name__)
+
+FONTS = ('NowCaptionSansSC.ttf',)
+
+
+def font_dirs() -> tuple[Path, ...]:
+    """Where NowCaption's fonts are: next to the models of the AppImage ($NOWCAPTION_MODELS), in the
+    Flatpak's or the system's install, or data/fonts in a checkout."""
+    dirs = []
+    models = os.environ.get('NOWCAPTION_MODELS')
+    if models:
+        dirs.append(Path(models).parent / 'fonts')
+    dirs += [Path('/app/share/nowcaption/fonts'), Path('/usr/local/share/nowcaption/fonts'),
+             Path('/usr/share/nowcaption/fonts'), Path(__file__).resolve().parents[3] / 'data' / 'fonts']
+    return tuple(dirs)
+
+
+def own_fonts() -> list[Path]:
+    """NowCaption's font files, each from the first folder that has it."""
+    found = []
+    for name in FONTS:
+        path = next((d / name for d in font_dirs() if (d / name).is_file()), None)
+        if path:
+            found.append(path)
+        else:
+            LOG.warning('NowCaption\'s font %s is missing', name)
+    return found
+
+
+def add_own_fonts() -> list[Path]:
+    """Add NowCaption's fonts to fontconfig for this process; the ones added. Call it before GTK
+    lays out text: Pango keeps the fonts it found for a style once it has used it."""
+    fonts = own_fonts()
+    if not fonts:
+        return []
+    try:
+        lib = ctypes.CDLL(ctypes.util.find_library('fontconfig') or 'libfontconfig.so.1')
+        add = lib.FcConfigAppFontAddFile
+        add.argtypes, add.restype = [ctypes.c_void_p, ctypes.c_char_p], ctypes.c_int
+    except (OSError, AttributeError) as e:
+        LOG.warning('Could not add NowCaption\'s fonts: no fontconfig (%s)', e)
+        return []
+    added = []
+    for path in fonts:
+        if add(None, os.fsencode(path)):  # None: the current configuration, which Pango uses
+            added.append(path)
+        else:
+            LOG.warning('fontconfig could not add %s', path)
+    return added

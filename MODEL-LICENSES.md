@@ -40,6 +40,15 @@ labels it was trained on, each with its licence (from the pack's `manifest.json`
 | [NumPy](https://numpy.org) | NumPy developers | BSD-3-Clause |
 | [gtk4-layer-shell](https://github.com/wmww/gtk4-layer-shell) | Sophie Winter | MIT |
 
+## Font
+
+| Font | By | License |
+|---|---|---|
+| NowCaption Sans SC (`data/fonts/NowCaptionSansSC.ttf`): [Noto Sans SC](https://github.com/google/fonts/tree/main/ofl/notosanssc) cut down to the characters Chinese captions need, by [`tools/make-chinese-font.py`](tools/make-chinese-font.py) | Adobe, for Google's Noto project | SIL Open Font License 1.1 ([OFL.txt](data/fonts/OFL.txt)) |
+
+NowCaption uses it only for characters the system's own fonts lack, so Chinese captions show on
+systems with no Chinese font. As a modified version it has a name of its own, as the license asks.
+
 The AppImage also contains Python 3.12, GTK 4, libadwaita, GStreamer, PyGObject, the Adwaita
 icons and the libraries they need, taken from Ubuntu 24.04. Each keeps its own license, such as
 Python's PSF license and the LGPL for GLib, GTK, libadwaita and GStreamer; their source is

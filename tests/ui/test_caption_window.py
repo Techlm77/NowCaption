@@ -575,14 +575,25 @@ class ChineseTests(unittest.TestCase):
             self.assertNotIn(row[0], words.CJK_CLOSE, 'a row starts with a mark')
 
     def test_a_missing_chinese_font_is_pointed_out_once(self):
-        with patch.object(self.window, 'missing_glyphs', return_value=True) as missing:
+        clock = [0]
+        found = [False]
+        with patch.object(self.window, 'missing_glyphs', side_effect=lambda text: not found[0]) as missing, \
+                patch.object(window_module.GLib, 'get_monotonic_time', side_effect=lambda: clock[0]):
             self.window.show_text('Hello there')
             missing.assert_not_called()  # only Chinese captions look for the font
-            self.window.show_text('你 好')
+            found[0] = True  # the first characters happen to have a font
+            self.window.show_text('的 人')
+            self.assertNotEqual(self.window.status, window_module.CJK_FONT_HINT)
+            found[0] = False
+            self.window.show_text('的 人 所 以')
+            self.assertEqual(missing.call_count, 1)  # not looked at again straight away
+            clock[0] += window_module.FONT_CHECK_US
+            self.window.show_text('的 人 所 以 我')
             self.assertEqual(self.window.status, window_module.CJK_FONT_HINT)
-            self.window.show_text('你 好 吗')
-            self.assertEqual(missing.call_count, 1)
-        self.assertFalse(self.window.missing_glyphs('你好'), 'this system has a Chinese font')
+            clock[0] += window_module.FONT_CHECK_US
+            self.window.show_text('的 人 所 以 我 们')
+            self.assertEqual(missing.call_count, 2)  # said once: never looked at again
+        self.assertFalse(self.window.missing_glyphs('你好'), 'NowCaption brings a Chinese font')
 
     def test_a_new_character_fades_in_on_its_own(self):
         found = words.units('大家好，欢迎来到这里')

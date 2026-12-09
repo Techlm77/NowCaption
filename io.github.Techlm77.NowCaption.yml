@@ -104,6 +104,7 @@ modules:
       - install -Dm644 data/icons/io.github.Techlm77.NowCaption.svg -t /app/share/icons/hicolor/scalable/apps
       - install -Dm644 LICENSE -t /app/share/licenses/io.github.Techlm77.NowCaption
       - install -Dm644 MODEL-LICENSES.md -t /app/share/licenses/io.github.Techlm77.NowCaption
+      - install -Dm644 data/fonts/NowCaptionSansSC.ttf data/fonts/OFL.txt -t /app/share/nowcaption/fonts
     sources:
       # This checkout: the release workflow builds each tagged version from it.
       - type: dir

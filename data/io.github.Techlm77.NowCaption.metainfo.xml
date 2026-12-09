@@ -73,7 +73,8 @@
             stop, and read without spaces; long sentences go on to a new line at a comma or full
             stop</li>
           <li>Word fixes work inside Chinese text too</li>
-          <li>If no font on your system has Chinese characters, NowCaption says so</li>
+          <li>NowCaption brings its own Chinese font, so Chinese shows even on systems that
+            have none</li>
           <li>Everything else works as in 1.2.5</li>
         </ul>
       </description>

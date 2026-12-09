@@ -26,6 +26,7 @@ from .desktop import (
     FullscreenWatch,
     GlobalShortcuts,
     PanelFloat,
+    add_own_fonts,
     in_flatpak,
     portal_for,
 )
@@ -42,6 +43,7 @@ class NowCaption(Adw.Application):
     them. All methods run on the GTK thread."""
 
     def __init__(self) -> None:
+        add_own_fonts()  # before GTK lays out any text: Chinese shows even where the system has no font for it
         super().__init__(application_id=APP_ID, flags=Gio.ApplicationFlags.HANDLES_COMMAND_LINE)
         commands.add_launch_options(self)
         self.settings = Settings()
