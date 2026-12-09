@@ -18,6 +18,9 @@ import support.sandbox  # noqa: F401 - private XDG folders and a quiet log for t
 from support.windows import SKIP, nc, screen_size, shared_app
 
 if nc:  # GTK and a display are there
+    from gi.repository import Pango
+
+    from nowcaption.desktop import CHINESE_FAMILY
     from nowcaption.ui import transcript_window
 
 
@@ -82,6 +85,32 @@ class TranscriptWindowTests(unittest.TestCase):
         w.entry.set_text('nothing like this')
         w.find()
         self.assertEqual(w.count.get_label(), 'No matches')
+
+    def test_chinese_lines_are_drawn_in_the_captions_font(self):
+        # Arch (1.2.6 lab): with no Chinese font installed, ，？： came from a Mongolian font, narrow
+        self.newer.write_text('[13:00:00] Welcome back.\n[13:00:04] 我们看 YouTube 视频，好吗？是：\n')
+        self.window.reload()
+        buffer, tag = self.window.buffer, self.window.chinese_tag
+        for word, chinese in (('Welcome', False), ('我们', True), ('YouTube', True)):
+            found = buffer.get_start_iter().forward_search(word, 0, None)
+            where = found[1] if len(found) == 3 else found[0]
+            self.assertEqual(where.has_tag(tag), chinese, word)
+        self.assertEqual(tag.get_property('family').split(',')[0], CHINESE_FAMILY)
+        text = '我们看 YouTube 视频，好吗？是：'
+        layout = self.window.view.create_pango_layout(text)
+        layout.set_font_description(Pango.FontDescription.from_string(tag.get_property('family') + ' 12'))
+        it, runs = layout.get_iter(), []
+        while True:
+            run = it.get_run_readonly()
+            if run:
+                item = run.item
+                runs.append((item.analysis.font.describe().get_family(),
+                             text.encode()[item.offset:item.offset + item.length].decode()))
+            if not it.next_run():
+                break
+        for family, part in runs:
+            latin = part.strip().isascii()
+            self.assertEqual(family != CHINESE_FAMILY, latin, (family, part))
 
     def test_turning_history_off_says_so(self):
         self.app.settings.set('history', False)

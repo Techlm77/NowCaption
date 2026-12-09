@@ -5,7 +5,8 @@ systems have differ (Korean or Traditional Chinese forms, a full stop in the mid
 taller rows). NowCaption brings NowCaptionSansSC.ttf (Noto Sans SC cut down to the characters
 Chinese captions need; see tools/make-chinese-font.py and OFL.txt beside it) and adds it to
 fontconfig's application fonts for this process only, before GTK lays out any text. The caption
-window puts it first for Chinese captions (CHINESE_FAMILY); nothing is installed on the system.
+box and the transcript put it first for Chinese text (CHINESE_FAMILY, ui/fonts.py); nothing is
+installed on the system.
 
 Uses nothing else in NowCaption. fontconfig is the system's (the Flatpak runtime's, or the host's
 for the AppImage, which leaves fontconfig out on purpose), loaded with ctypes as Pango loads it.

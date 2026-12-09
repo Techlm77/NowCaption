@@ -14,10 +14,10 @@ gi.require_version('Adw', '1')
 gi.require_version('Pango', '1.0')
 from gi.repository import Adw, Gdk, GLib, Gtk, Pango
 
-from ...desktop import CHINESE_FAMILY
 from ...style import BOTTOM_GAP, COLOURS, FADE_IN_MS, MIN_WIDTH, PAD_X, PAD_Y, ROWS, STATUS_MS
 from ...words import has_cjk
 from ..caption_text import CaptionText, StyledLabel
+from ..fonts import chinese_first, desktop_family
 from . import layer_shell
 from .docking import Docking
 from .menu import CaptionMenu
@@ -335,7 +335,7 @@ class CaptionWindow(Gtk.ApplicationWindow):
         first = self.chinese_font(font) if self.cjk_rows else ''
         before, self.look = getattr(self, 'look', None), (px, font, first, alpha, colour)
         recoloured = before is not None and before[:3] == self.look[:3] and before != self.look
-        self.css.load_from_string(caption_css(px, (font.strip() or self.desktop_family()) if first else font,
+        self.css.load_from_string(caption_css(px, (font.strip() or desktop_family()) if first else font,
                                               alpha, colour, first))
         self.menu.show_values()
         if not recoloured:
@@ -343,22 +343,8 @@ class CaptionWindow(Gtk.ApplicationWindow):
 
     def chinese_font(self, font: str) -> str:
         """The font to put before font (empty: the desktop's) for Chinese captions: NowCaption's
-        own (desktop/fonts.py), unless font has Chinese characters itself. The font fontconfig
-        picks for them differs from system to system: Korean or Traditional Chinese forms, a full
-        stop in the middle of the line, rows taller than the ones sized for it (Pop!_OS)."""
-        if font.strip():
-            want = Pango.FontDescription()
-            want.set_family(font)
-            loaded = self.label.get_pango_context().load_font(want)
-            if loaded and loaded.has_char('国'):
-                return ''
-        return CHINESE_FAMILY
-
-    @staticmethod
-    def desktop_family() -> str:
-        """The desktop's own font family, which the captions use unless another is chosen."""
-        name = Gtk.Settings.get_default().get_property('gtk-font-name') or 'Sans'
-        return Pango.FontDescription.from_string(name).get_family() or 'Sans'
+        own (ui/fonts.py), unless font has Chinese characters itself."""
+        return chinese_first(self.label.get_pango_context(), font)
 
     def row_sample(self) -> str:
         """Text as tall as a caption row: Chinese characters stand taller than Latin letters in

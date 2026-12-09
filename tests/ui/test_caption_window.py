@@ -18,6 +18,7 @@ if nc:  # GTK and a display are there
     from gi.repository import Gdk, Graphene, Pango
 
     from nowcaption import settings, words
+    from nowcaption.desktop import CHINESE_FAMILY
     from nowcaption.ui import caption_text, caption_window
     from nowcaption.ui.caption_window import window as window_module
 
@@ -613,9 +614,9 @@ class ChineseTests(unittest.TestCase):
         runs = self.runs(w.label.get_layout())
         for family, text in runs:
             if words.has_cjk(text):
-                self.assertEqual(family, window_module.CHINESE_FAMILY, text)
+                self.assertEqual(family, CHINESE_FAMILY, text)
             elif 'YouTube' in text:
-                self.assertNotEqual(family, window_module.CHINESE_FAMILY, 'Latin words keep the desktop font')
+                self.assertNotEqual(family, CHINESE_FAMILY, 'Latin words keep the desktop font')
         self.assertEqual(w.row_height, w.label.create_pango_layout('Ag国').get_pixel_size()[1])
         layout, tops = w.label.get_layout(), []
         it = layout.get_iter()
@@ -629,8 +630,8 @@ class ChineseTests(unittest.TestCase):
         self.assertAlmostEqual(tops[1] - tops[0], caption.pitch, delta=0.01)  # the rows glide by a row
 
     def test_a_chosen_font_with_chinese_characters_is_kept(self):
-        self.assertEqual(self.window.chinese_font(''), window_module.CHINESE_FAMILY)
-        self.assertEqual(self.window.chinese_font(window_module.CHINESE_FAMILY), '')
+        self.assertEqual(self.window.chinese_font(''), CHINESE_FAMILY)
+        self.assertEqual(self.window.chinese_font(CHINESE_FAMILY), '')
 
     def test_a_missing_chinese_font_is_pointed_out_once(self):
         clock = [0]

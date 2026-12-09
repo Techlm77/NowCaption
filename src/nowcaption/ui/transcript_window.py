@@ -16,6 +16,8 @@ from gi.repository import Adw, Gdk, GLib, GObject, Gtk, Pango
 
 from .. import engine
 from ..engine import history_title, session_heading
+from ..words import has_cjk
+from .fonts import chinese_families
 from .screen_fit import fit_height
 
 LOG = logging.getLogger(__name__)
@@ -57,6 +59,7 @@ class TranscriptWindow(Adw.Window):
                                                   pixels_above_lines=18, pixels_below_lines=6)
         self.match_tag = self.buffer.create_tag('match', background_rgba=rgba('rgba(246, 211, 45, 0.45)'))
         self.current_tag = self.buffer.create_tag('current-match', background_rgba=rgba('rgba(255, 140, 0, 0.75)'))
+        self.chinese_tag = self.buffer.create_tag('chinese', family=chinese_families())  # as the captions show it
         self.end = self.buffer.create_mark('end', self.buffer.get_end_iter(), False)
         # The caret shows, so the keyboard (Shift+arrows) can select, and screen readers can follow it
         self.view = Gtk.TextView(buffer=self.buffer, editable=False,
@@ -176,7 +179,10 @@ class TranscriptWindow(Adw.Window):
             if stamp:
                 self.buffer.insert_with_tags(self.buffer.get_end_iter(), stamp.group(1), self.time_tag)
                 line = ' ' + line[stamp.end():]
-            self.buffer.insert(self.buffer.get_end_iter(), line + '\n')
+            if has_cjk(line):
+                self.buffer.insert_with_tags(self.buffer.get_end_iter(), line + '\n', self.chinese_tag)
+            else:
+                self.buffer.insert(self.buffer.get_end_iter(), line + '\n')
 
     def changed(self) -> None:
         """A caption changed: fetch this session again soon (at most twice a second)."""
