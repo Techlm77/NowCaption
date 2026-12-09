@@ -14,6 +14,7 @@ gi.require_version('Adw', '1')
 gi.require_version('Pango', '1.0')
 from gi.repository import Adw, Gdk, GLib, Gtk, Pango
 
+from ...desktop import CHINESE_FAMILY
 from ...style import BOTTOM_GAP, COLOURS, FADE_IN_MS, MIN_WIDTH, PAD_X, PAD_Y, ROWS, STATUS_MS
 from ...words import has_cjk
 from ..caption_text import CaptionText, StyledLabel
@@ -331,17 +332,42 @@ class CaptionWindow(Gtk.ApplicationWindow):
         px, alpha = self.settings.get('size'), self.settings.get('opacity')
         colour = COLOURS[self.settings.get('colour')][1]
         font = self.settings.get('font')
-        before, self.look = getattr(self, 'look', None), (px, font, alpha, colour)
-        recoloured = before is not None and before[:2] == self.look[:2] and before != self.look
-        self.css.load_from_string(caption_css(px, font, alpha, colour))
+        first = self.chinese_font(font) if self.cjk_rows else ''
+        before, self.look = getattr(self, 'look', None), (px, font, first, alpha, colour)
+        recoloured = before is not None and before[:3] == self.look[:3] and before != self.look
+        self.css.load_from_string(caption_css(px, (font.strip() or self.desktop_family()) if first else font,
+                                              alpha, colour, first))
         self.menu.show_values()
         if not recoloured:
             self.fit()
 
+    def chinese_font(self, font: str) -> str:
+        """The font to put before font (empty: the desktop's) for Chinese captions: NowCaption's
+        own (desktop/fonts.py), unless font has Chinese characters itself. The font fontconfig
+        picks for them differs from system to system: Korean or Traditional Chinese forms, a full
+        stop in the middle of the line, rows taller than the ones sized for it (Pop!_OS)."""
+        if font.strip():
+            want = Pango.FontDescription()
+            want.set_family(font)
+            loaded = self.label.get_pango_context().load_font(want)
+            if loaded and loaded.has_char('国'):
+                return ''
+        return CHINESE_FAMILY
+
+    @staticmethod
+    def desktop_family() -> str:
+        """The desktop's own font family, which the captions use unless another is chosen."""
+        name = Gtk.Settings.get_default().get_property('gtk-font-name') or 'Sans'
+        return Pango.FontDescription.from_string(name).get_family() or 'Sans'
+
+    def row_sample(self) -> str:
+        """Text as tall as a caption row: Chinese characters stand taller than Latin letters in
+        most fonts that have them (see check_chinese)."""
+        return 'Ag国' if self.cjk_rows else 'Ag'
+
     def font_heights(self) -> tuple[int, int]:
         """The height of a caption row and of the status row, in the fonts the labels have now."""
-        sample = 'Ag国' if self.cjk_rows else 'Ag'  # see check_chinese
-        return (self.label.create_pango_layout(sample).get_pixel_size()[1],
+        return (self.label.create_pango_layout(self.row_sample()).get_pixel_size()[1],
                 self.status_label.create_pango_layout('Ag').get_pixel_size()[1] + PAD_Y)
 
     def on_fonts(self):
@@ -401,7 +427,8 @@ class CaptionWindow(Gtk.ApplicationWindow):
         # but never ask for it, or the strip would reach under the panels.
         across = self.edge in ('top', 'bottom')
         self.caption.set_size_request(-1 if across else self.box_width - 2 * PAD_X, -1)
-        self.caption.configure(self.layout, self.rows, self.row_height, flexible=self.edge in ('left', 'right'))
+        self.caption.configure(self.layout, self.rows, self.row_height, flexible=self.edge in ('left', 'right'),
+                               sample=self.row_sample())
         self.status_label.set_size_request(-1 if self.edge else self.box_width, -1)
         self.stage.fill = bool(self.edge)
         if self.edge:  # let the strip shrink with the box too, not only grow
@@ -420,12 +447,13 @@ class CaptionWindow(Gtk.ApplicationWindow):
         return False
 
     def check_chinese(self, text: str) -> None:
-        """Chinese captions: rows as tall as Chinese characters need (most fonts that have them
-        stand taller than Latin letters, and two rows sized for 'Ag' cut the second row off),
-        and once a session, a hint if no font has them."""
+        """Chinese captions: NowCaption's own font for them (chinese_font), rows as tall as
+        Chinese characters need (most fonts that have them stand taller than Latin letters, and
+        two rows sized for 'Ag' cut the second row off), and once a session, a hint if no font
+        has them."""
         if not self.cjk_rows:
             self.cjk_rows = True
-            self.fit()
+            self.restyle()
         self.check_font(text)
 
     def check_font(self, text: str) -> None:
@@ -443,7 +471,7 @@ class CaptionWindow(Gtk.ApplicationWindow):
 
     def missing_glyphs(self, text: str) -> bool:
         """Whether no font here has some of text's characters (Pango shows them as boxes)."""
-        probe = self.label.create_pango_layout(text[-200:])
+        probe = self.label.create_pango_layout(''.join(text[-200:].split()))  # a space is no character
         return probe.get_unknown_glyphs_count() > 0
 
     def show_status(self, message: str, seconds: int | None = None, sticky: bool = False) -> None:

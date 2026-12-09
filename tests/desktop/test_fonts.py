@@ -15,7 +15,7 @@ import support.sandbox  # noqa: F401 - private XDG folders and a quiet log for t
 from support.gtk import SKIP, nc
 
 ROOT = Path(__file__).resolve().parents[2]
-TEXT = '所以，一个人的健康状况啊、收入啊。你满意吗？'
+TEXT = '所以，一个人的健康状况啊、收入啊。你 满意吗？'  # a space between characters too (1.2.6 lab)
 
 # Counts the characters Pango finds no font for, after adding NowCaption's fonts or not (argv[1]).
 PROBE = f'''

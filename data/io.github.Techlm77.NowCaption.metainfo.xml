@@ -74,7 +74,7 @@
             stop</li>
           <li>Word fixes work inside Chinese text too</li>
           <li>NowCaption brings its own Chinese font, so Chinese shows even on systems that
-            have none</li>
+            have none, and looks the same on every system</li>
           <li>Everything else works as in 1.2.5</li>
         </ul>
       </description>

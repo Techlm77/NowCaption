@@ -45,7 +45,8 @@ Chinese (Mandarin), Czech, Danish, Dutch, Finnish, French, German, Greek, Hungar
 Polish, Portuguese, Romanian, Russian, Spanish, Swedish and Ukrainian.
 
 Chinese (Mandarin) needs NowCaption 1.2.6 or later. It writes Simplified Chinese characters, and
-NowCaption brings its own Chinese font, so they show even on systems that have none.
+NowCaption brings its own Chinese font, so they show even on systems that have none and look the
+same on every system.
 
 Choose the language being spoken under **Language spoken** and press **Apply**: captions switch
 straight away, with no restart, and are written in that language with its own punctuation and
@@ -168,9 +169,10 @@ empty to only set how a word is spelled, such as NVIDIA or KDE. A fix applies to
 everything heard from then on, so pick words you would not otherwise say: a fix for
 "in video" also changes "in video calls".
 
-**Font.** Captions use your desktop's font. Under **More options…**, **Caption font**
-picks any installed font, for example one made for easy reading; the sample caption
-shows it before you press **Apply**.
+**Font.** Captions use your desktop's font (Chinese characters: NowCaption's own, unless
+the font you pick has them). Under **More options…**, **Caption font** picks any installed
+font, for example one made for easy reading; the sample caption shows it before you press
+**Apply**.
 
 **Start at login and shortcuts.** Under **More options…**, **Start when you log in**
 starts NowCaption with your desktop. **Keyboard shortcuts** asks your desktop for two

@@ -15,7 +15,7 @@ from nowcaption import style
 from support.windows import SKIP, FakeLayerShell, nc, shared_app, use_fake_layer_shell
 
 if nc:  # GTK and a display are there
-    from gi.repository import Gdk, Graphene
+    from gi.repository import Gdk, Graphene, Pango
 
     from nowcaption import settings, words
     from nowcaption.ui import caption_text, caption_window
@@ -584,6 +584,53 @@ class ChineseTests(unittest.TestCase):
         self.assertGreaterEqual(w.row_height, latin)
         probe.set_text('\n'.join(w.caption.lines[-w.rows:]), -1)
         self.assertLessEqual(probe.get_pixel_size()[1], w.rows * w.row_height)
+
+    @staticmethod
+    def runs(layout):
+        """The font family of each run of layout's text, with the run's text."""
+        text, found, it = layout.get_text().encode(), [], layout.get_iter()
+        while True:
+            run = it.get_run_readonly()
+            if run:
+                item = run.item
+                found.append((item.analysis.font.describe().get_family(),
+                              text[item.offset:item.offset + item.length].decode()))
+            if not it.next_run():
+                return found
+
+    def test_chinese_is_drawn_in_nowcaptions_own_font_in_rows_that_hold_it(self):
+        # Pop!_OS (1.2.6 lab): the system's pick for Chinese characters drew 。 in the middle of
+        # the line, in rows taller than the box measured, so the second row was cut off.
+        w, caption = self.window, self.window.caption
+        w.present()
+        w.show_text(' '.join(words.units('所以一个人的健康状况啊、收入啊、思维，我们看 YouTube 视频。' * 4)))
+        end = time.monotonic() + 5
+        while time.monotonic() < end and (
+                ('NowCaption Sans SC', '所以') not in [(f, t[:2]) for f, t in self.runs(w.label.get_layout())]
+                or w.row_height != w.label.create_pango_layout('Ag国').get_pixel_size()[1]):
+            nc.GLib.MainContext.default().iteration(False)
+            time.sleep(0.005)
+        runs = self.runs(w.label.get_layout())
+        for family, text in runs:
+            if words.has_cjk(text):
+                self.assertEqual(family, window_module.CHINESE_FAMILY, text)
+            elif 'YouTube' in text:
+                self.assertNotEqual(family, window_module.CHINESE_FAMILY, 'Latin words keep the desktop font')
+        self.assertEqual(w.row_height, w.label.create_pango_layout('Ag国').get_pixel_size()[1])
+        layout, tops = w.label.get_layout(), []
+        it = layout.get_iter()
+        while True:
+            tops.append(it.get_line_extents()[1].y / Pango.SCALE)
+            line = it.get_line_extents()[1].height / Pango.SCALE
+            self.assertLessEqual(line, w.row_height)
+            if not it.next_line():
+                break
+        self.assertEqual(len(tops), w.rows)
+        self.assertAlmostEqual(tops[1] - tops[0], caption.pitch, delta=0.01)  # the rows glide by a row
+
+    def test_a_chosen_font_with_chinese_characters_is_kept(self):
+        self.assertEqual(self.window.chinese_font(''), window_module.CHINESE_FAMILY)
+        self.assertEqual(self.window.chinese_font(window_module.CHINESE_FAMILY), '')
 
     def test_a_missing_chinese_font_is_pointed_out_once(self):
         clock = [0]

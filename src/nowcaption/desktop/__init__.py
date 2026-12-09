@@ -2,11 +2,11 @@
 KDE Plasma (fullscreen apps, floating panels), all over D-Bus, and NowCaption's own Chinese font.
 Uses nothing else in NowCaption, but names Settings in annotations (CONTRIBUTING.md)."""
 from .autostart import Autostart, desktop_exec, launch_command
-from .fonts import add_own_fonts
+from .fonts import CHINESE_FAMILY, add_own_fonts
 from .plasma import FULLSCREEN_IFACE, FULLSCREEN_PATH, FULLSCREEN_XML, FullscreenWatch, PanelFloat
 from .portal import Portal, in_flatpak, portal_for
 from .shortcuts import GlobalShortcuts
 
-__all__ = ['Autostart', 'desktop_exec', 'launch_command', 'add_own_fonts',
+__all__ = ['Autostart', 'desktop_exec', 'launch_command', 'CHINESE_FAMILY', 'add_own_fonts',
            'FULLSCREEN_IFACE', 'FULLSCREEN_PATH', 'FULLSCREEN_XML', 'FullscreenWatch', 'PanelFloat',
            'Portal', 'in_flatpak', 'portal_for', 'GlobalShortcuts']

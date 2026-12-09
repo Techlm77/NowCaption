@@ -8,10 +8,12 @@ from ...style import CHANGE_MS, COLOURS, PAD_X, PAD_Y, css_font
 from ..preview import Preview
 
 
-def caption_css(px: int, font: str, alpha: float, colour: str) -> str:
+def caption_css(px: int, font: str, alpha: float, colour: str, first: str = '') -> str:
     """The stylesheet for text px pixels high in font (empty: the desktop's), in colour (such as
-    '#ffffff'), on a background of opacity alpha (0 to 1)."""
-    family = f'font-family: {css_font(font)};' if font.strip() else ''
+    '#ffffff'), on a background of opacity alpha (0 to 1). first: a font put before it for the
+    caption text (Chinese captions' own font), with font then a family name too."""
+    fonts = [f for f in (first, font) if f.strip()]
+    family = f'font-family: {", ".join(map(css_font, fonts))};' if fonts else ''
     swatches = ''.join(f'window.nowcaption .colour-{name} {{ background: {rgb}; }}\n'
                        for name, (_, rgb) in COLOURS.items())
     return f"""

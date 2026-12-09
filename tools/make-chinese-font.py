@@ -6,15 +6,18 @@
 
 1.2.6's font was made from ofl/notosanssc/NotoSansSC[wght].ttf of google/fonts at commit
 2894aab31764 (SHA-256 a3041811a78c361b1de50f953c805e0244951c21c5bd412f7232ef0d899af0da) and the
-tokens.txt of nowcaption-zh-v1, giving SHA-256 e32fda14e112c36a95e7fa94c09732b00514d7a910439a3fe326ae92f42a30b4.
+tokens.txt of nowcaption-zh-v1, giving SHA-256 976232a6b6b30bd363e884a0a07a6f7a514f7a6576f8ecf56e80f523e824b140.
 
 Many systems have no font with Chinese characters until one is installed, and then Chinese captions
-show as boxes. NowCaption brings this one instead, used only for characters the system's fonts lack.
-It is Noto Sans SC (https://github.com/google/fonts/tree/main/ofl/notosanssc, SIL Open Font License
-1.1, see OFL.txt next to it) cut down to the characters Chinese captions need: GB2312 (its 6,763
-common Simplified Chinese characters, with its symbols and punctuation), every character in the
-given speech models' tokens.txt, and Chinese punctuation. The weight axis is kept (captions use
-weight 500, headings bold). As a modified version it is renamed: the licence reserves the name
+show as boxes; and the fonts systems do have differ: Korean or Traditional Chinese forms, a full stop
+in the middle of the line, rows of other heights. NowCaption brings this one and puts it first for
+Chinese captions, so they look the same everywhere. It is Noto Sans SC
+(https://github.com/google/fonts/tree/main/ofl/notosanssc, SIL Open Font License 1.1, see OFL.txt
+next to it) cut down to the characters Chinese captions need: GB2312 (its 6,763 common Simplified
+Chinese characters, with its symbols and punctuation), every character in the given speech models'
+tokens.txt, Chinese punctuation, and the space (Pango draws a space in the font of the characters
+around it, and without one it counted as a character no font has). The weight axis is kept
+(captions use weight 500, headings bold). As a modified version it is renamed: the licence reserves the name
 "Source", and a font with Noto Sans SC's own name but fewer characters would confuse a system that
 has the full one. The source font's own date is kept, so the same source gives the same file.
 """
@@ -45,6 +48,7 @@ def characters(token_files):
     chars.update(chr(c) for c in range(0x3000, 0x3040))  # CJK symbols and punctuation
     chars.update(chr(c) for c in range(0xFF01, 0xFF5F))  # full-width forms
     chars.update("“”‘’…—·")
+    chars.update(" \u00a0")  # Pango draws a space with the font of the characters around it
     return {c for c in chars if unicodedata.category(c)[0] != "C"}
 
 

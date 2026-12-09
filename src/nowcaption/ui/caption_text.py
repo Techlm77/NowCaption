@@ -128,13 +128,15 @@ class CaptionText(Gtk.Widget):
         up = Gsk.Transform().translate(Graphene.Point().init(0, -self.offset)) if self.offset else None
         self.label.allocate(width, height, -1, up)
 
-    def configure(self, layout: Pango.Layout, rows: int, row_height: int, flexible: bool = False) -> None:
+    def configure(self, layout: Pango.Layout, rows: int, row_height: int, flexible: bool = False,
+                  sample: str = 'Ag') -> None:
         """A new width, font or number of rows: the rows are shown at rest, wrapped afresh.
-        flexible: docked at a side, where the compositor's height decides the rows."""
+        flexible: docked at a side, where the compositor's height decides the rows. sample: text
+        as tall as a row (row_height measures it), such as 'Ag国' for Chinese captions."""
         self.layout, self.rows, self.row_height, self.flexible = layout, rows, row_height, flexible
         # The label's lines are this far apart: a fraction of a pixel less than the whole-pixel
         # row height, as fonts go. Gliding by it ends exactly where the rows come to rest.
-        one, two = (self.label.create_pango_layout(text).get_size()[1] for text in ('Ag', 'Ag\nAg'))
+        one, two = (self.label.create_pango_layout(text).get_size()[1] for text in (sample, f'{sample}\n{sample}'))
         self.pitch = (two - one) / Pango.SCALE or row_height
         self.wrapper = Rows(layout, row_height)
         self.glide, self.appeared, self.pieces = 0.0, {}, {}
