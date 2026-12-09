@@ -31,6 +31,20 @@ Each is NowCaption's own speech model for that language, trained from the same N
 licensed CC-BY-4.0. NowCaption's About window lists, for every language installed, the speech and
 labels it was trained on, each with its licence (from the pack's `manifest.json`).
 
+Chinese (Mandarin), from NowCaption 1.2.6, starts from NowCaption's Italian model and was trained
+on the speech below. Its transcripts were written by other speech models, none of whose weights
+are in the pack:
+
+| Used for | Data or model | By | License |
+|---|---|---|---|
+| Speech | [YODAS2](https://huggingface.co/datasets/espnet/yodas2) and [YODAS3](https://huggingface.co/datasets/espnet/yodas3), Chinese videos | ESPnet / WAVLab | CC-BY-4.0, original content CC-BY-3.0 |
+| Speech | [Common Voice](https://commonvoice.mozilla.org) 22, zh-CN and zh-TW | Mozilla | CC0-1.0 |
+| Speech | [AISHELL-3](https://www.openslr.org/93/), train part | AISHELL | Apache-2.0 |
+| Speech | [FLEURS](https://huggingface.co/datasets/google/fleurs), Mandarin training split | Google | CC-BY-4.0 |
+| Cutting videos into clips | [FireRedVAD](https://huggingface.co/FireRedTeam/FireRedVAD) | FireRedTeam | Apache-2.0 |
+| Transcripts | [Qwen3-ASR-1.7B](https://huggingface.co/Qwen/Qwen3-ASR-1.7B) | Qwen team | Apache-2.0 |
+| Checking the transcripts and the language spoken | [FireRedASR2-AED](https://huggingface.co/FireRedTeam/FireRedASR2-AED) and [FireRedLID](https://huggingface.co/FireRedTeam/FireRedLID) | FireRedTeam | Apache-2.0 |
+
 ## Libraries
 
 | Library | By | License |
@@ -77,3 +91,22 @@ None of these recordings are bundled.
 | [MUSAN](https://www.openslr.org/17): music, noise and babble mixed into the audio | David Snyder et al. | Creative Commons or public domain, per file |
 | [RIRS_NOISES](https://www.openslr.org/28): room echo | Tom Ko et al. | Apache-2.0 |
 | Transcripts of the recordings above by [Parakeet TDT 0.6B v2](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2) (`nvidia/parakeet-tdt-0.6b-v2`), used to train version 4; none of its weights are in the speech model | NVIDIA NeMo team | CC-BY-4.0 |
+
+## Tools the models were trained with
+
+None of these are part of the models or of NowCaption, and none of their licenses apply to the
+models.
+
+| Tool | Used for | By | License |
+|---|---|---|---|
+| [NeMo](https://github.com/NVIDIA-NeMo/Speech) | the model's code and training | NVIDIA | Apache-2.0 |
+| [PyTorch](https://pytorch.org) | training | PyTorch Foundation | BSD-3-Clause |
+| [SentencePiece](https://github.com/google/sentencepiece) | the tokenizers | Google | Apache-2.0 |
+| [Numba](https://numba.pydata.org) | part of the training loss | Anaconda and contributors | BSD-2-Clause |
+| [ONNX](https://onnx.ai) | exporting the models | ONNX contributors | Apache-2.0 |
+| [Transformers](https://github.com/huggingface/transformers) and [qwen-asr](https://github.com/Qwen/Qwen3-ASR) | running the models that wrote transcripts | Hugging Face; Qwen team | Apache-2.0 |
+| [OpenCC (Python)](https://github.com/yichen0831/opencc-python) and [cn2an](https://github.com/Ailln/cn2an) | Chinese text: Simplified characters, numbers | yichen0831; Ailln | Apache-2.0; MIT |
+| CUDA and cuDNN | the GPU | NVIDIA | NVIDIA's own licenses |
+
+The training loss is NowCaption's own implementation of the pruned RNN-T loss (Kuang et al., 2022,
+the method of k2 and icefall).
