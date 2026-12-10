@@ -61,10 +61,21 @@ def load_recognizer(threads: int = 1, folder: Path | None = None):
     import sherpa_onnx as so  # imported here so that tests and tools can import this module without it
 
     class Recognizer(so.OnlineRecognizer):
+        def create_stream(self, *args):
+            s = super().create_stream(*args)
+            # sherpa-onnx 2.0.2 and later drop a mark a result starts with ("." or "，"), from its
+            # tokens too, unless the stream keeps it (this option, 2.0.4; 2.0.1 drops it from
+            # result.text only, which is never read here, and ignores the option). A pack's model
+            # often writes the full stop of a sentence only once the next one begins, and the
+            # Captioner moves it back to the line it ends (see LATE_MARKS), also when the stream
+            # has just been reset; 1.13.8 kept it.
+            s.set_option('keep_leading_punct', '1')
+            return s
+
         def get_result(self, s):
-            # sherpa-onnx 1.13.8's result.text leaks a copy of the whole text on every read
-            # (py::str(PyUnicode_DecodeUTF8(...)) keeps an extra reference): about 800 MB per
-            # hour of speech at 25 reads a second. Its C++ result text is the tokens joined,
+            # sherpa-onnx's result.text leaks a copy of the whole text on every read (1.13.8 to
+            # 2.0.4: py::str(PyUnicode_DecodeUTF8(...)) keeps an extra reference): about 800 MB
+            # per hour of speech at 25 reads a second. Its C++ result text is the tokens joined,
             # and the tokens and their times convert without leaking (100,000 reads of the
             # times: no growth). join_tokens also drops the copies of a word the model repeats
             # on one frame.

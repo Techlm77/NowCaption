@@ -1,6 +1,6 @@
 """The recognizer's text from its tokens, without the copies of a word it repeats on one frame.
 
-sherpa-onnx 1.13.8's greedy search lets NowCaption's model emit up to 10 tokens on each 80 ms
+sherpa-onnx's greedy search lets NowCaption's model emit up to 10 tokens on each 80 ms
 encoder frame. Once a word is in its context three or so times in a row, the next real copy can
 make it emit that word again and again on one frame: "yes" said six times came out 47 times, and
 in real recordings "opportunities", said once, came out four times, and "plus", said twice, five.

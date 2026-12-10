@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Reading the recognizer's text (1.1.3). sherpa-onnx 1.13.8 leaks a copy of the recognizer's
-whole text each time Python reads result.text. The app read it 25 times a second, so memory
-grew by about 800 MB per hour of speech. tests/test_memory.py checks the real recognizer.
+"""Reading the recognizer's text (1.1.3). sherpa-onnx leaks a copy of the recognizer's whole
+text each time Python reads result.text (1.13.8 to 2.0.4 at least). The app read it 25 times a
+second, so memory grew by about 800 MB per hour of speech. tests/test_memory.py checks the real
+recognizer.
 
 The text is also where the copies of a word the model repeats on one frame are dropped:
 SameFrameCopyCaptionTests run v4's recorded tokens through load_recognizer() and the Captioner
@@ -148,6 +149,10 @@ class NativeResult:
 class FramedStream:
     def __init__(self, rec):
         self.rec, self.tokens, self.times, self.queued, self.waiting = rec, [], [], [], 0
+        self.options = {}
+
+    def set_option(self, key, value):  # sherpa-onnx 2.0's per-stream options
+        self.options[key] = value
 
     def accept_waveform(self, rate, samples):
         self.waiting += 1
@@ -238,6 +243,13 @@ class SameFrameCopyCaptionTests(unittest.TestCase):
         self.say('no said 3 times, 300 ms apart')
         self.assertEqual(self.cap.raw_text(), 'plus push on no no no')
         self.assertFalse([u for u in self.updates if 'plus p' in u.lower() and 'plus push' not in u.lower()])
+
+    def test_streams_keep_a_mark_their_result_starts_with(self):
+        # sherpa-onnx 2.0.2 and later drop a result's leading "." or "，" (from its tokens too)
+        # unless the stream keeps it; the Captioner moves such a mark back to the line it ends.
+        self.assertEqual(self.cap.stream.options, {'keep_leading_punct': '1'})
+        self.cap.clear()
+        self.assertEqual(self.cap.stream.options, {'keep_leading_punct': '1'})
 
     def test_copies_are_still_dropped_after_the_stream_is_reset_at_a_natural_break(self):
         long_words = [f' word{i:04d}' + 'x' * 50 for i in range(400)]  # over 20,000 characters
