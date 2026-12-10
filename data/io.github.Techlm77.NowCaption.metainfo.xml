@@ -61,6 +61,25 @@
     <color type="primary" scheme_preference="dark">#7a5214</color>
   </branding>
   <releases>
+    <release version="1.2.7" date="2026-12-10">
+      <description>
+        <p>
+          Chinese gets more characters right, and the first words after a pause are no longer
+          lost in the downloaded languages.
+        </p>
+        <ul>
+          <li>Chinese now keeps two readings of what it hears until the next characters make
+            clear which one was said, so it mixes up fewer characters that sound alike. The
+            newest characters can still change for a moment; once a character has been on
+            screen for half a second, it stays as it is</li>
+          <li>When nothing had been playing, such as a paused video, Spanish, Italian,
+            Portuguese, German and French missed or garbled the first seconds of speech when
+            it started again. NowCaption now starts afresh after the pause, as when it opens</li>
+          <li>The speech engine is updated; English and the other languages are captioned
+            exactly as before while sound is playing</li>
+        </ul>
+      </description>
+    </release>
     <release version="1.2.6" date="2026-12-09">
       <description>
         <p>
