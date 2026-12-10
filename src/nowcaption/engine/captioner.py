@@ -1,9 +1,11 @@
 """Caption text from 16 kHz audio: the speech model's words, split into lines at pauses and
 punctuated together as one passage, plus the session's transcript.
 
-The recognizer stream is never reset at pauses. Resetting drops the first words
+The recognizer stream is not reset at pauses in sound. Resetting drops the first words
 of the next phrase (it doubled the word error rate in testing), so pauses only
-split caption lines. Silence is fed briefly to flush words, then recognition waits.
+split caption lines. Digital silence (nothing playing: the desktop's monitor gives exact
+zeros) is fed briefly to flush words, then recognition waits; once it has flushed, the
+stream starts again, warmed up as a new stream is (see flush).
 
 A language pack's model writes its own capitals and punctuation (cased): its words are shown as
 written, with no punctuation model, apart from two habits put right (see LATE_MARKS and OPENERS).
@@ -156,10 +158,31 @@ class Captioner:
 
     def flush(self) -> None:
         """End the words being spoken as a line: 0.8 s of silence pushes the model's lookahead
-        through. Only once until new sound arrives."""
+        through. Only once until new sound arrives. In digital silence the stream then starts
+        again (restart_after_silence)."""
         if not self.flushed:
             self.flushed = True
             self._decode(np.zeros(int(0.8 * RATE), np.float32), force=True)
+            if self.silent_for >= SILENCE_FLUSH_S and self.result and not self.partial.strip():
+                self.restart_after_silence()
+
+    def restart_after_silence(self) -> None:
+        """A new stream for the sound after digital silence (a video paused, nothing playing:
+        the desktop's monitor then gives exact zeros), warmed up at once, in the silence, so the
+        next words are captioned exactly as if NowCaption had just started. A stream that went
+        on after the flush's 1.8 s of zeros missed or garbled the first seconds of the next
+        speech in the language packs (one stream, 2 to 20 s of digital silence between test
+        clips, 1.13.8): Spanish 16.71% words wrong (each clip on its own stream: 7.75%),
+        Portuguese 16.07% (12.18%), Italian 18.60% (11.63%), German 18.54% (16.52%); English
+        6.84% (6.67%), Chinese 11.36% characters (11.34%). A new stream rather than reset():
+        reset() keeps the feature extractor and made English worse (7.39%). Sound that is not
+        exactly zero keeps its stream, so speech without digital silence is captioned as before."""
+        rec = self.rec
+        self.stream = s = rec.create_stream()
+        self.done, self.result = 0, None
+        s.accept_waveform(RATE, np.zeros(int(WARMUP_S * RATE), np.float32))
+        while rec.is_ready(s):
+            rec.decode_stream(s)
 
     def clear(self) -> None:
         """Clear is an explicit acoustic boundary: buffered old speech must not return."""

@@ -4,7 +4,8 @@ lines end, timestamps, the warm-up silence of each new stream, the memory a long
 and exports that match the captions. Fake models; no GTK, audio server or downloaded models.
 
 TimestampTests come from the reliability review, BoundedCaptionerTests from 1.1.4,
-WordBoundaryTests and TranscriptFormattingTests from 1.1.5, WarmUpTests from 1.1.6.
+WordBoundaryTests and TranscriptFormattingTests from 1.1.5, WarmUpTests from 1.1.6,
+SilenceRestartTests from the digital-silence fix (2026-12-10).
 """
 import time
 import unittest
@@ -376,6 +377,85 @@ class ChineseTests(unittest.TestCase):
         self.assertGreater(len(lines), 1)
         self.assertTrue(lines[0].endswith('，'), lines)
         self.assertEqual(''.join(lines), ''.join(script))
+
+
+class SilenceRestartTests(unittest.TestCase):
+    """Digital silence (a video paused, nothing playing: the desktop's monitor gives exact zeros)
+    ends the line, and the next sound starts on a new stream, warmed up at once as a new stream
+    is. A stream that went on missed the first seconds of the next speech in the language packs
+    (Spanish, 100 YouTube test clips: 16.71% words wrong on one stream, 7.75% with this). Quiet
+    sound that is not exactly zero keeps its stream, so speech without digital silence is
+    captioned as before."""
+
+    class Rec(FakeRecognizer):
+        def __init__(self, script=()):
+            super().__init__(script)
+            self.streams, self.accepted = 0, []
+
+        def create_stream(self):
+            rec = self
+            rec.streams += 1
+
+            class Stream(FakeStream):
+                def accept_waveform(self, rate, samples):
+                    rec.accepted.append(len(samples))
+                    super().accept_waveform(rate, samples)
+            return Stream(self)
+
+        @property
+        def resets(self):
+            """Streams made after the first: the times the Captioner started again."""
+            return self.streams - 1
+
+    def lines(self, cap):
+        return [line.split('] ', 1)[1] for line in cap.transcript().splitlines()]
+
+    def test_digital_silence_starts_a_fresh_stream_warmed_up_at_once(self):
+        rec = self.Rec(['hello ', 'there '])
+        cap = engine.Captioner(rec, keep_raw=True)
+        cap.feed(SPEECH)
+        cap.feed(SPEECH)
+        for _ in range(12):  # 1.2 s of exact zeros: past SILENCE_FLUSH_S
+            cap.feed(SILENCE)
+        self.assertEqual(rec.resets, 1)
+        self.assertEqual(rec.accepted[-1], int(engine.WARMUP_S * engine.RATE))  # in the silence, not later
+        self.assertEqual((cap.done, cap.partial), (0, ''))
+        for _ in range(30):  # more silence: nothing more happens
+            cap.feed(SILENCE)
+        self.assertEqual(rec.resets, 1)
+        rec.script += ['again ']
+        cap.feed(SPEECH)  # the next sound goes straight in: the stream is warmed up already
+        self.assertEqual(rec.accepted[-1], len(SPEECH) // 2)
+        talk(cap, 0)
+        self.assertEqual(self.lines(cap), ['Hello there', 'again'])
+        self.assertEqual(cap.raw_text(), 'hello there again')
+
+    def test_a_quiet_pause_keeps_the_stream(self):
+        rec = self.Rec(['hello ', 'there '])
+        cap = engine.Captioner(rec)
+        cap.feed(SPEECH)
+        cap.feed(SPEECH)
+        quiet = np.full(1600, 2, dtype=np.int16).tobytes()  # 0.1 s at about -84 dBFS
+        for _ in range(20):
+            cap.feed(quiet)
+        self.assertEqual(self.lines(cap), ['Hello there'])  # the pause still ends the line
+        self.assertEqual(rec.resets, 0)
+
+    def test_a_short_digital_gap_keeps_the_stream(self):
+        rec = self.Rec(['hello ', 'there '])
+        cap = engine.Captioner(rec)
+        cap.feed(SPEECH)
+        for _ in range(9):  # 0.9 s, under SILENCE_FLUSH_S
+            cap.feed(SILENCE)
+        cap.feed(SPEECH)
+        self.assertEqual(rec.resets, 0)
+
+    def test_a_flush_for_a_new_sound_source_does_not_restart_the_stream(self):
+        rec = self.Rec(['hello '])
+        cap = engine.Captioner(rec)
+        cap.feed(SPEECH)
+        cap.flush()  # the worker flushes the old source's words, then makes a new Captioner
+        self.assertEqual(rec.resets, 0)
 
 
 if __name__ == '__main__':

@@ -25,6 +25,7 @@ from support import fakes as fixtures
 
 SPEECH = np.full(640, 1000, dtype=np.int16).tobytes()  # one 40 ms block
 SILENCE = np.zeros(640, dtype=np.int16).tobytes()
+QUIET = np.full(640, 2, dtype=np.int16).tobytes()  # a pause that is not digital silence
 RECORDED = json.loads((Path(__file__).parents[1] / 'fixtures' / 'repeats-v4.json').read_text())
 
 
@@ -232,13 +233,14 @@ class SameFrameCopyCaptionTests(unittest.TestCase):
 
     def test_a_word_held_back_as_a_possible_copy_shows_once_it_is_not_one(self):
         # " p" on the frame where "plus" ended may become a copy of it, until "ush" arrives, and
-        # the pause in between finishes the line: the next one starts where "plus" ended.
+        # the pause in between finishes the line: the next one starts where "plus" ended. (A quiet
+        # pause: after digital silence the stream starts again, see test_captioner.py.)
         self.rec.frames += [[(' plus', 2.0), (' p', 2.0)]]
         for _ in range(4):  # speech that brings no new tokens yet
             self.cap.feed(SPEECH)
         self.assertEqual(self.updates[-1].lower(), 'plus')
         for _ in range(30):
-            self.cap.feed(SILENCE)
+            self.cap.feed(QUIET)
         self.rec.frames += [[('ush', 2.08)], [(' on', 2.16)]]
         self.say('no said 3 times, 300 ms apart')
         self.assertEqual(self.cap.raw_text(), 'plus push on no no no')
