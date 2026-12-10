@@ -55,6 +55,30 @@ class PackTests(unittest.TestCase):
         self.assertTrue(found['zh'].cased)
         self.assertFalse(found['xx'].cased)
 
+    def test_a_pack_can_name_the_words_its_beam_search_favours(self):
+        # A pack's word list (zh2 on): hotwords.txt, listed like any other file (so its SHA-256 is
+        # checked at install), and a "decoding" entry that 1.2.6 and older ignore.
+        files = {**fake_packs.contents('zh', 2), 'hotwords.txt': '知道\n我们\n'.encode()}
+        fake_packs.write_pack(self.user, 'zh', 2, files=files,
+                              decoding={'hotwords': 'hotwords.txt', 'hotwords_score': 0.4, 'note': 'x'})
+        zh = engine.installed_packs()['zh']
+        self.assertEqual((zh.hotwords, zh.hotwords_score), ('hotwords.txt', 0.4))
+
+    def test_a_bad_decoding_entry_is_ignored_and_the_pack_still_works(self):
+        files = {**fake_packs.contents('zh', 3), 'hotwords.txt': b'x\n'}
+        cases = [({'hotwords': 'missing.txt', 'hotwords_score': 0.5}, ('', None)),   # not a listed file
+                 ({'hotwords': 'hotwords.txt', 'hotwords_score': 'high'}, ('hotwords.txt', None)),
+                 ({'hotwords': 'hotwords.txt', 'hotwords_score': 99}, ('hotwords.txt', None)),
+                 ('hotwords.txt', ('', None))]
+        for decoding, want in cases:
+            with self.subTest(decoding=decoding):
+                folder = fake_packs.write_pack(self.root / 'case', 'zh', 3, files=files, decoding=decoding)
+                pack = packs.read_pack(folder)
+                self.assertIsNotNone(pack)
+                self.assertEqual((pack.hotwords, pack.hotwords_score), want)
+                import shutil
+                shutil.rmtree(folder)
+
     def test_the_newest_version_of_a_language_is_used(self):
         fake_packs.write_pack(self.user, 'fr', 4)
         fake_packs.write_pack(self.built_in, 'fr', 12)

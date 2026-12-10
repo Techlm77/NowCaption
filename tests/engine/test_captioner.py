@@ -4,8 +4,8 @@ lines end, timestamps, the warm-up silence of each new stream, the memory a long
 and exports that match the captions. Fake models; no GTK, audio server or downloaded models.
 
 TimestampTests come from the reliability review, BoundedCaptionerTests from 1.1.4,
-WordBoundaryTests and TranscriptFormattingTests from 1.1.5, WarmUpTests from 1.1.6,
-SilenceRestartTests from the digital-silence fix (2026-12-10).
+WordBoundaryTests and TranscriptFormattingTests from 1.1.5, WarmUpTests from 1.1.6, BeamSearchTests
+from the beam-search prototype and SilenceRestartTests from the digital-silence fix (2026-12-10).
 """
 import time
 import unittest
@@ -377,6 +377,153 @@ class ChineseTests(unittest.TestCase):
         self.assertGreater(len(lines), 1)
         self.assertTrue(lines[0].endswith('，'), lines)
         self.assertEqual(''.join(lines), ''.join(script))
+
+
+class Guesses(FakeStream):
+    def accept_waveform(self, rate, samples):
+        self.rec.accepted.append(len(samples))
+        if np.abs(samples).max(initial=0) > 0.01 and self.rec.guesses:  # speech, not a quiet hum
+            self.text = self.rec.guesses.pop(0)
+        self.ready = True
+
+
+class BeamRecognizer(FakeRecognizer):
+    """A beam search: each block of speech brings its whole best guess so far, which may change words
+    it gave before (load_recognizer sets rewrites for more than one path)."""
+    rewrites = True
+
+    def __init__(self, guesses):
+        super().__init__()
+        self.guesses = list(guesses)
+        self.resets, self.streams, self.accepted = 0, 0, []
+
+    def reset(self, stream):
+        self.resets += 1
+        super().reset(stream)
+
+    def create_stream(self):
+        self.streams += 1
+        if self.streams > 1:  # the Captioner started again on a new stream
+            self.resets += 1
+        return Guesses(self)
+
+    def get_result(self, stream):
+        return stream.text.strip()
+
+
+class BeamSearchTests(unittest.TestCase):
+    """Beam search (Chinese, from 1.2.7) changes words already shown. Words on screen for
+    HOLD_S and finished lines must never change, the newest words may, and the transcript, history and
+    Captioner's offsets must neither double nor lose a word when the recognizer rewrites frozen text.
+    Each block of SPEECH is 0.1 s; a stream's first block comes after WARMUP_S of silence."""
+
+    def make(self, guesses, cased=False):
+        self.updates = []
+        return engine.Captioner(BeamRecognizer(guesses), on_update=self.updates.append, keep_raw=True, cased=cased)
+
+    def lines(self, cap):
+        return [line.split('] ', 1)[1] for line in cap.transcript().splitlines()]
+
+    def test_a_greedy_recognizer_is_not_held(self):
+        self.assertIsNone(engine.Captioner(FakeRecognizer()).steady)
+        self.assertIsNotNone(self.make([]).steady)
+
+    def test_the_newest_words_may_still_change(self):
+        cap = self.make(['the cat', 'the cat sad', 'the cat sat'])
+        for _ in range(3):
+            cap.feed(SPEECH)
+        self.assertEqual([u.lower() for u in self.updates], ['the cat', 'the cat sad', 'the cat sat'])
+        talk(cap, 0)
+        self.assertEqual(self.lines(cap), ['The cat sat'])
+
+    def test_words_on_screen_for_hold_s_are_never_rewritten(self):
+        growing = ['the cat', 'the cat sat', 'the cat sat on', 'the cat sat on the', 'the cat sat on the mat',
+                   'the cat sat on the mat now', 'the cat sat on the mat now and']
+        cap = self.make(growing + ['a cat sat on the mat now and then'])
+        for _ in range(len(growing) + 1):  # "the" has been on screen 0.7 s when the last guess drops it
+            cap.feed(SPEECH)
+        self.assertFalse([u for u in self.updates if u.lower().startswith('a cat')])
+        self.assertEqual(self.updates[-1].lower(), 'the cat sat on the mat now and then')
+        talk(cap, 0)
+        self.assertEqual(self.lines(cap), ['The cat sat on the mat now and then'])
+
+    def test_finished_lines_never_change_and_nothing_is_doubled_or_lost(self):
+        cap = self.make(['hello', 'hello there', 'hullo there friend', 'hullo there friend of',
+                         'hullo their friend of mine'])
+        cap.feed(SPEECH)
+        talk(cap, 1)  # a pause: "hello there" is a line
+        self.assertEqual(self.lines(cap), ['Hello there'])
+        talk(cap, 3)
+        self.assertEqual(self.lines(cap), ['Hello there', 'friend of mine'])  # one passage, sentence-cased
+        self.assertEqual(cap.raw_text(), 'hello there friend of mine')
+        self.assertFalse([u for u in self.updates if 'hullo' in u.lower() or 'their' in u.lower()])
+
+    def test_a_frozen_word_the_recognizer_drops_is_not_shown_twice_when_it_comes_back(self):
+        cap = self.make(['我们在这里', '我们在这里', '我们在这里', '我们在这里', '我们在这里', '我们在这里', '我们',
+                         '我们在这里好', '我们在这里好的'], cased=True)
+        for _ in range(9):
+            cap.feed(SPEECH)
+        self.assertEqual(self.updates[-1].split(), list('我们在这里好的'))
+        talk(cap, 0)
+        self.assertEqual(self.lines(cap), ['我们在这里好的'])
+
+    def test_a_late_full_stop_still_goes_back_to_the_end_of_its_line(self):
+        cap = self.make(['你好', '你好。我们', '你好。我们走吧'], cased=True)
+        talk(cap, 1)
+        talk(cap, 2)
+        self.assertEqual(self.lines(cap), ['你好。', '我们走吧'])
+        self.assertEqual(cap.raw_text(), '你好。我们走吧')
+
+    def test_a_pause_in_digital_silence_starts_a_fresh_warmed_up_stream(self):
+        cap = self.make(['hello', 'hello there', 'next', 'next words'])
+        cap.feed(SPEECH)
+        cap.feed(SPEECH)
+        for _ in range(12):  # over SILENCE_FLUSH_S of digital silence: a flush
+            cap.feed(SILENCE)
+        warm = int(engine.WARMUP_S * engine.RATE)
+        self.assertEqual(cap.rec.resets, 1)
+        self.assertEqual(cap.rec.accepted[-1], warm)  # warmed up at once, in the pause
+        self.assertEqual((cap.done, cap.steady.kept), (0, ''))
+        talk(cap, 2)
+        self.assertEqual(self.lines(cap), ['Hello there', 'next words'])
+        self.assertEqual(cap.raw_text(), 'hello there next words')
+        greedy = engine.Captioner(FakeRecognizer(['hello ', 'there ']))
+        talk(greedy, 2)
+        self.assertEqual(greedy.done, len('hello there '))  # greedy search keeps its stream
+
+    def test_a_long_stream_starts_again_at_the_first_natural_break_past_the_limit(self):
+        words = [f'word{i:03d}' for i in range(200)]  # 1,399 characters
+        # a reset stream's guesses start again from nothing
+        before = [' '.join(words[:i + 1]) for i in range(150)]
+        after = [' '.join(words[150:i + 1]) for i in range(150, 200)]
+        cap = self.make(before + after + [' '.join(words[150:] + ['more'])])
+        quiet = np.full(1600, 3, dtype=np.int16).tobytes()  # not digital silence: no flush, a pause only
+        for _ in range(150):
+            cap.feed(SPEECH)
+        self.assertEqual(cap.rec.resets, 0)  # past the limit, but no break yet
+        for _ in range(9):
+            cap.feed(quiet)
+        self.assertEqual(cap.rec.resets, 1)
+        for _ in range(50):
+            cap.feed(SPEECH)
+        talk(cap, 1)
+        raw = cap.raw_text().split()
+        self.assertEqual(raw, words + ['more'])
+
+    def test_the_stream_reset_at_a_natural_break_starts_holding_again(self):
+        words = [f'word{i:04d}' + 'x' * 50 for i in range(400)]  # over 20,000 characters
+        guesses = [' '.join(words[:i + 1]) for i in range(len(words))]
+        cap = self.make(guesses + ['fresh', 'fresh start'])
+        for _ in range(len(words)):
+            cap.feed(SPEECH)
+        for _ in range(30):  # a pause commits the line, then the stream is reset
+            cap.feed(SILENCE)
+        self.assertEqual((cap.steady.kept, cap.steady.raw), ('', ''))
+        talk(cap, 2)
+        transcript = cap.transcript().lower()
+        self.assertEqual(transcript.count('word0000'), 1)
+        self.assertEqual(transcript.count('word0399'), 1)
+        self.assertEqual(transcript.count('fresh start'), 1)
 
 
 class SilenceRestartTests(unittest.TestCase):

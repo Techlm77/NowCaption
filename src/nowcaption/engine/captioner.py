@@ -7,10 +7,14 @@ split caption lines. Digital silence (nothing playing: the desktop's monitor giv
 zeros) is fed briefly to flush words, then recognition waits; once it has flushed, the
 stream starts again, warmed up as a new stream is (see flush).
 
+A recognizer that decodes with beam search (rewrites) can change words it has already given; its
+text goes through SteadyText (steady.py), so that words on screen for HOLD_S, and every finished
+line, never change, and the character offsets kept into the text stay right.
+
 A language pack's model writes its own capitals and punctuation (cased): its words are shown as
 written, with no punctuation model, apart from two habits put right (see LATE_MARKS and OPENERS).
 
-No threads: RecognitionWorker (worker.py) owns the Captioner. Depends on words.py and
+No threads: RecognitionWorker (worker.py) owns the Captioner. Depends on words.py, steady.py and
 transcript.py only.
 """
 from __future__ import annotations
@@ -23,6 +27,7 @@ from collections.abc import Callable, Iterable
 import numpy as np
 
 from ..words import CJK_CLOSE, WordFixes, has_cjk, spaced, unspaced
+from .steady import HOLD_S, SteadyText
 from .transcript import TranscriptStore, stamp
 
 LOG = logging.getLogger(__name__)
@@ -77,6 +82,13 @@ class Captioner:
 
     DISPLAY_LINES = 60  # finished lines kept for the on-screen passage; the box shows its last rows
     LIVE_LINES = 2      # finished lines still re-punctuated with the words being spoken
+    HOLD_S = HOLD_S     # a rewriting recognizer's words on screen this long no longer change (steady.py)
+    # A beam search's stream starts again at the first natural break after this many characters, and
+    # after every pause in digital silence. sherpa-onnx's beam search compares whole token histories
+    # at every step, so its CPU grew with the stream (zh, 150 clips on one stream: +60% against
+    # greedy, not +13%), and guesses that differ only in words long finished fill its paths (the same
+    # stream: 10.52% characters wrong, 10.25% starting again at each pause; greedy 10.75%).
+    BEAM_RESET_CHARS = 1000
 
     def __init__(self, recognizer, punctuation=None, on_update: Callable[[str], None] | None = None,
                  on_warning: Callable[[str], None] | None = None, store: TranscriptStore | None = None,
@@ -85,7 +97,8 @@ class Captioner:
         OnlinePunctuation, or None for sentence case only. on_warning(message) says when something
         degrades; store keeps the finished lines (a new TranscriptStore by default); keep_raw also
         keeps the raw text, for raw_text(). cased: the recognizer writes its own capitals and
-        punctuation (a language pack's), so its words are shown as written."""
+        punctuation (a language pack's), so its words are shown as written. A recognizer whose
+        rewrites attribute is true (beam search) has its text held steady (see SteadyText)."""
         self.rec, self.punct = recognizer, punctuation
         self.cased = cased
         self.fixes = fixes or WordFixes()  # the user's word list
@@ -104,7 +117,9 @@ class Captioner:
         self.raw = [] if keep_raw else None  # the whole session's raw text, for benchmark tracing only
         self.stream = recognizer.create_stream()
         self.primed = False  # see WARMUP_S
-        self.result = None  # the stream's text after its last decode
+        self.result = None  # the stream's text after its last decode (as shown, for a rewriting recognizer)
+        self.steady = SteadyText(self.HOLD_S) if getattr(recognizer, 'rewrites', False) else None
+        self.fed = 0.0  # seconds of audio the stream has been given: SteadyText's clock
         self.done, self.partial, self.quiet = 0, '', 0.0
         self.partial_since = None  # when the words still being spoken started
         self.silent_for, self.flushed = 0.0, True
@@ -176,13 +191,13 @@ class Captioner:
         Portuguese 16.07% (12.18%), Italian 18.60% (11.63%), German 18.54% (16.52%); English
         6.84% (6.67%), Chinese 11.36% characters (11.34%). A new stream rather than reset():
         reset() keeps the feature extractor and made English worse (7.39%). Sound that is not
-        exactly zero keeps its stream, so speech without digital silence is captioned as before."""
-        rec = self.rec
-        self.stream = s = rec.create_stream()
-        self.done, self.result = 0, None
-        s.accept_waveform(RATE, np.zeros(int(WARMUP_S * RATE), np.float32))
-        while rec.is_ready(s):
-            rec.decode_stream(s)
+        exactly zero keeps its stream, so speech without digital silence is captioned as before.
+        A beam search (Chinese only) starts again with reset() and the same warm-up instead: its
+        dev clips gave the same either way (one stream, 2 paths with the word list: 14.82% with
+        reset(), 14.77% with a new stream), and on Chinese reset() measured better elsewhere
+        (greedy, 100 YouTube test clips: 10.95% vs 11.34%; 2 paths with the list on the test
+        clips: 17.34% vs 17.61%)."""
+        self._restart(new_stream=not self.steady)
 
     def clear(self) -> None:
         """Clear is an explicit acoustic boundary: buffered old speech must not return."""
@@ -201,6 +216,9 @@ class Captioner:
         self.stream = self.rec.create_stream()
         self.primed = False
         self.result = None
+        self.fed = 0.0
+        if self.steady:
+            self.steady.reset()
 
     def finish(self) -> None:
         """NowCaption is quitting: the words still being spoken and the newest lines become
@@ -275,8 +293,10 @@ class Captioner:
         if not self.primed:  # silence in front of the stream's first block: see WARMUP_S
             self.primed = True
             s.accept_waveform(RATE, np.concatenate([np.zeros(int(WARMUP_S * RATE), np.float32), samples]))
+            self.fed += WARMUP_S
         else:
             s.accept_waveform(RATE, samples)
+        self.fed += len(samples) / RATE
         ran = False
         while rec.is_ready(s):
             rec.decode_stream(s)
@@ -287,6 +307,8 @@ class Captioner:
                 # spaced: Chinese gets a space after each character, so its words are split like
                 # any other language's (see words.py); people read it without them (unspaced)
                 self.result = spaced(OPENERS.sub(r' \1', self.result))
+            if self.steady:  # beam search: only the newest words may change (see steady.py)
+                self.result = self.steady.update(self.result, self.fed)
         text = self.result
         new, committed = text[self.done:], False
         late = LATE_MARKS.match(new) if self.cased else None
@@ -295,6 +317,8 @@ class Captioner:
                 self.end_line(late.group(1))
             self.done += late.end()
             new = text[self.done:]
+            if self.steady:
+                self.steady.hold(self.done)
         self.quiet = 0.0 if new != self.partial else self.quiet + len(samples) / RATE
         if new.strip() and (force or self.quiet >= PAUSE_S or len(new) > MAX_LINE):
             cut = len(new)
@@ -306,9 +330,11 @@ class Captioner:
                     self.add_line(raw)
                 self.done += cut
                 new, committed = new[cut:], True
-                if len(text) > 20000 and not new.strip():  # bound the stream's text at a natural break
-                    rec.reset(s)
-                    self.done, self.result = 0, None
+                if self.steady:  # a finished line never changes
+                    self.steady.hold(self.done)
+                limit = self.BEAM_RESET_CHARS if self.steady else 20000
+                if len(text) > limit and not new.strip():  # bound the stream's text at a natural break
+                    self._restart()
         if committed or new != self.partial:
             if not new.strip():
                 self.partial_since = None
@@ -317,6 +343,25 @@ class Captioner:
             self.partial = new
             if self.on_update:
                 self.on_update(self.caption_text(growing=not committed))
+
+    def _restart(self, new_stream: bool = False) -> None:
+        """The stream starts again at a natural break (nothing is still being spoken): a new one,
+        or the same one reset. A new stream, and a beam search's, is warmed up at once, in the
+        pause, as a new stream is; greedy search's 20,000-character reset is not, as in 1.2.6."""
+        rec = self.rec
+        if new_stream:
+            self.stream = rec.create_stream()
+        else:
+            rec.reset(self.stream)
+        s = self.stream
+        self.done, self.result = 0, None
+        if self.steady:
+            self.steady.reset()
+        if new_stream or self.steady:
+            s.accept_waveform(RATE, np.zeros(int(WARMUP_S * RATE), np.float32))
+            self.fed = WARMUP_S
+            while rec.is_ready(s):
+                rec.decode_stream(s)
 
     def end_line(self, marks: str) -> None:
         """Add marks (a full stop, say) to the end of the newest finished line, still live."""

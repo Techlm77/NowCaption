@@ -48,6 +48,8 @@ class Pack:
     writes: str = ''                           # what the model writes besides words, e.g. capitals, punctuation
     licence: str = ''
     sources: tuple[tuple[str, str, str], ...] = ()  # (use, name, licence)
+    hotwords: str = ''                         # a listed file of words its beam search favours (zh2 on)
+    hotwords_score: float | None = None        # the boost per character the pack asks for
 
     @property
     def cased(self) -> bool:
@@ -128,7 +130,20 @@ def parse_manifest(data: bytes, folder_name: str) -> dict:
             if source[1] and source not in sources:  # the same source can be listed for two passes
                 sources.append(source)
     return {'id': m['id'], 'language': language, 'name': name, 'version': version, 'files': tuple(files),
-            'writes': _text(m.get('writes')), 'licence': _text(m.get('licence'), 80), 'sources': tuple(sources)}
+            'writes': _text(m.get('writes')), 'licence': _text(m.get('licence'), 80), 'sources': tuple(sources),
+            **_decoding(m.get('decoding'), seen)}
+
+
+def _decoding(d: object, files: set[str]) -> dict:
+    """A manifest's "decoding" entry (zh2 on): {"hotwords": a file the manifest lists, so its
+    SHA-256 was checked at install, "hotwords_score": 0 < number <= 10}. Anything else in it, or
+    a bad entry, is ignored: it is a hint for the beam search, and the pack works without it
+    (NowCaption 1.2.6 and older ignore the whole entry and the file)."""
+    if not isinstance(d, dict) or d.get('hotwords') not in files:
+        return {}
+    score = d.get('hotwords_score')
+    ok = isinstance(score, (int, float)) and not isinstance(score, bool) and 0 < score <= 10
+    return {'hotwords': d['hotwords'], 'hotwords_score': float(score) if ok else None}
 
 
 def read_pack(folder: Path) -> Pack | None:
