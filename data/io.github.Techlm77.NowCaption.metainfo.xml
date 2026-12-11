@@ -61,7 +61,7 @@
     <color type="primary" scheme_preference="dark">#7a5214</color>
   </branding>
   <releases>
-    <release version="1.2.7" date="2026-12-10">
+    <release version="1.2.7" date="2026-12-11">
       <description>
         <p>
           Chinese gets more characters right, and the first words after a pause are no longer
