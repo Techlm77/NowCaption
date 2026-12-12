@@ -52,6 +52,15 @@ class SettingsTests(unittest.TestCase):
             self.settings.kf.set_string('main', 'language', hand_edited)
             self.assertEqual(self.settings.get('language'), 'en', hand_edited)
 
+    def test_one_app_is_a_sound_source_and_the_app_is_kept_by_its_programs_name(self):
+        self.assertEqual((self.settings.get('source'), self.settings.get('source_app')), ('desktop', ''))
+        self.settings.set('source', 'app')
+        self.settings.set('source_app', 'Discord')
+        self.assertEqual((self.settings.get('source'), self.settings.get('source_app')), ('app', 'Discord'))
+        for hand_edited in ('a\tb', 'x' * 201, 'line\x7f'):
+            self.settings.kf.set_string('main', 'source_app', hand_edited)
+            self.assertEqual(self.settings.get('source_app'), '', repr(hand_edited))
+
     def test_the_text_colour_is_remembered_after_a_restart(self):
         self.settings.set('colour', 'lime')
         again = settings.Settings()  # as NowCaption reads it the next time it starts

@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """The audio capture's lifecycle, with a fake GStreamer: errors, end of stream, a missing source,
 switching sources without waiting, a pipeline slow or failing to shut down, and which source
-"Desktop audio" records.
+"Desktop audio" records; and one app's sound, with a fake sound server.
 
 CaptureTests come from the reliability review (findings 1-3), CaptureRegressions from 1.0.3,
-DesktopAudioTests from the distro test lab (Debian 12).
+DesktopAudioTests from the distro test lab (Debian 12), AppCaptureTests from 1.2.9.
 """
 import queue
 import threading
@@ -13,7 +13,7 @@ import unittest
 
 import support.sandbox  # noqa: F401 - private XDG folders and a quiet log for this process
 from nowcaption import engine
-from support.fakes import FakeDeviceProvider, FakeGst, FakePipeline
+from support.fakes import FakeConnection, FakeDeviceProvider, FakeGst, FakePipeline, playback
 
 
 class CaptureTests(unittest.TestCase):
@@ -236,6 +236,75 @@ class DesktopAudioTests(unittest.TestCase):
                 provider = self.speakers()
                 self.assertEqual(self.started_device(provider, device), device)
                 self.assertEqual(provider.starts, 0)
+
+
+class AppCaptureTests(unittest.TestCase):
+    """"One app": the app's sound alone, in the capture's 40 ms blocks, from the same owner thread
+    as a pipeline, so switching to and from it is like switching between pipelines."""
+
+    def capture(self, connection):
+        self.audio, self.started, self.ended, self.told = queue.Queue(), queue.Queue(), queue.Queue(), queue.Queue()
+        self.gst = FakeGst('ok')
+        cap = engine.Capture(lambda gen, pcm: self.audio.put((gen, pcm)), on_started=self.started.put,
+                             on_ended=lambda gen, reason: self.ended.put((gen, reason)), gst=self.gst,
+                             on_app=lambda gen, playing, title: self.told.put((gen, playing, title)),
+                             connect=lambda: connection)
+        self.addCleanup(lambda: (cap.stop(), self.assertTrue(cap.wait_stopped(3))))
+        return cap
+
+    def test_the_apps_sound_comes_in_blocks_of_the_capture_generation(self):
+        connection = FakeConnection([playback(1), playback(2, 'firefox', 'Firefox')], live=bytes(640))
+        cap = self.capture(connection)
+        cap.start(engine.app_device('Discord'), 5)
+        self.assertEqual(self.started.get(timeout=2), 5)
+        self.assertEqual(self.told.get(timeout=2), (5, True, 'Discord'))
+        gen, pcm = self.audio.get(timeout=2)
+        self.assertEqual((gen, len(pcm)), (5, engine.capture.BLOCK))
+        self.assertEqual(connection.records, [1])
+        self.assertEqual(self.gst.pipelines, [])  # no GStreamer pipeline for an app
+
+    def test_stopping_is_quiet_and_lets_the_sound_server_go(self):
+        connection = FakeConnection([playback(1)], live=bytes(640))
+        cap = self.capture(connection)
+        cap.start(engine.app_device('Discord'), 1)
+        self.assertEqual(self.started.get(timeout=2), 1)
+        cap.stop()
+        self.assertTrue(cap.wait_stopped(3))
+        self.assertTrue(connection.closed)
+        self.assertTrue(connection.recordings[0].closed)
+        self.assertTrue(self.ended.empty())
+
+    def test_without_a_sound_server_the_capture_ends_and_says_why(self):
+        cap = self.capture(FakeConnection(no_server=True))
+        cap.start(engine.app_device('Discord'), 2)
+        gen, reason = self.ended.get(timeout=2)
+        self.assertEqual(gen, 2)
+        self.assertIn('no sound server', reason)
+        self.assertTrue(self.started.empty())
+
+    def test_the_sound_server_going_away_ends_the_capture(self):
+        connection = FakeConnection([playback(1)])
+        cap = self.capture(connection)
+        cap.start(engine.app_device('Discord'), 3)
+        self.assertEqual(self.started.get(timeout=2), 3)
+        connection.alive = False
+        self.assertIn('connection ended', self.ended.get(timeout=2)[1])
+        self.assertTrue(connection.closed)
+
+    def test_switching_back_to_desktop_audio_works_as_before(self):
+        connection = FakeConnection([playback(1)], live=bytes(640))
+        cap = self.capture(connection)
+        cap.start(engine.app_device('Discord'), 1)
+        self.assertEqual(self.started.get(timeout=2), 1)
+        cap.start('speakers.monitor', 2)
+        self.assertEqual(self.started.get(timeout=2), 2)
+        self.assertTrue(connection.closed)
+        self.assertEqual(self.gst.pipelines[0].device, 'speakers.monitor')
+        gens = [self.audio.get(timeout=2)[0]]
+        while gens[-1] != 2:  # the desktop's sound follows, never more of the app's after it
+            gens.append(self.audio.get(timeout=2)[0])
+        self.assertEqual(self.audio.get(timeout=2)[0], 2)
+        self.assertTrue(self.ended.empty())
 
 
 if __name__ == '__main__':

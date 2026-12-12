@@ -153,7 +153,7 @@ move, drag an edge to resize. **Right-click** for the menu:
 - **Position:** floating, or docked along an edge of the screen; reset the position and size
 - **History:** keep history, or clear this session
 - **More options…:** a window with a page for each kind of setting: **Captions** (desktop
-  audio or your microphone, and the language spoken), **Languages** (download, update or
+  audio, your microphone or one app, and the language spoken), **Languages** (download, update or
   remove languages), **Look** (the caption font and how new words appear), **Word fixes**,
   **Transcripts** (how long they are kept) and **Start and shortcuts** (starting when you
   log in, keyboard shortcuts). Changes show in the sample first; **Apply** uses them
@@ -175,6 +175,14 @@ readable only by you, in
 `~/.local/share/nowcaption/history` (AppImage). Untick **Keep 7 days of history** under
 **History** in the menu to stop keeping it. **Clear this session** also removes the current session
 from the history.
+
+**One app.** Under **More options…**, **Captions**, **One app** captions only the app you
+choose, such as Discord or a web browser, so game sounds and music are left out. The apps
+playing sound now are listed there; pick one and press **Apply**. NowCaption follows the app,
+not one stream of it: when a call ends and another starts, or a new video plays, it listens
+again by itself. While the app is quiet or closed, the captions say they are waiting for it and
+listen to nothing else. Nothing is moved or rerouted: the app plays where it always does. This
+works with PipeWire and PulseAudio, in the Flatpak and the AppImage alike.
 
 **Pause.** **Pause captions** in the menu stops listening altogether: nothing is
 captured, captioned or kept until you press **Resume captions**. The words already heard stay in the

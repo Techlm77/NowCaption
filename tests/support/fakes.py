@@ -1,6 +1,7 @@
 """Stand-ins for what the tests do not run for real: the speech models (recognizer and
 punctuation), the recognition worker's events, GLib's timers for the application methods
-app_loader compiles, GStreamer for the capture, and programs that scripts call.
+app_loader compiles, GStreamer for the capture, the sound server for one app's sound, and
+programs that scripts call.
 
 The audio blocks are 100 ms; tests that need the capture's 40 ms blocks make their own.
 """
@@ -238,6 +239,95 @@ class FakePipeline:
         time.sleep(0.002)
         data = SPEECH
         return NS(get_buffer=lambda: NS(extract_dup=lambda a, b: data, get_size=lambda: len(data)))
+
+
+def playback(index, binary='Discord', name='WEBRTC VoiceEngine', sink=1, corked=False, icon=''):
+    """A playback stream on the sound server (pulse.PlaybackStream), by default a Discord call."""
+    from nowcaption.engine.pulse import PlaybackStream
+    return PlaybackStream(index, sink, f'out{sink}.monitor', corked, name, binary, icon, 'playStream')
+
+
+class FakeRecording:
+    """Like pulse.Recording: what the test puts in sound (or, with live, a block at every read)
+    comes out of read(); ended once the test sets dead."""
+
+    def __init__(self, stream, live=None):
+        self.stream, self.sound, self.live = stream, [], live
+        self.dead = self.closed = False
+
+    def read(self):
+        if self.live and not self.closed:
+            self.sound.append(self.live)
+        out = b''.join(self.sound)
+        self.sound.clear()
+        return out
+
+    def ended(self):
+        return self.dead
+
+    def close(self):
+        self.closed = True
+
+
+class FakeConnection:
+    """Like pulse.Connection: the server's playback streams are what the test sets (set_streams,
+    which also tells the connection they changed); record() opens a FakeRecording, or raises for
+    a stream index in refuse; alive=False ends the connection. live: the block each recording
+    gives at every read, for tests that run a Follower on its own thread."""
+
+    def __init__(self, streams=(), live=None, no_server=False):
+        self.server_streams, self.live, self.no_server = list(streams), live, no_server
+        self.changed = self.asking = self.watched = self.connected = self.closed = False
+        self.alive, self.recordings, self.refuse, self.records = True, [], set(), []
+
+    def connect(self, timeout=2):
+        from nowcaption.engine.pulse import PulseError
+        if self.no_server:
+            raise PulseError('no sound server (Connection refused)')
+        self.connected = True
+
+    def ready(self):
+        from nowcaption.engine.pulse import PulseError
+        if not self.alive:
+            raise PulseError('the sound server connection ended')
+        return True
+
+    def run(self, timeout):
+        time.sleep(min(timeout, 0.005))
+
+    def watch(self):
+        self.watched = True
+
+    def refresh(self):
+        if not self.asking:
+            self.changed, self.asking = False, True
+
+    def streams(self):
+        if not self.asking:
+            return None
+        self.asking = False
+        return list(self.server_streams)
+
+    def record(self, stream):
+        from nowcaption.engine.pulse import PulseError
+        self.records.append(stream.index)
+        if stream.index in self.refuse:
+            raise PulseError('could not record the stream (No such entity)')
+        recording = FakeRecording(stream, self.live)
+        self.recordings.append(recording)
+        return recording
+
+    def close(self):
+        self.closed = True
+        for recording in self.recordings:
+            recording.close()
+
+    def set_streams(self, *streams):
+        self.server_streams, self.changed = list(streams), True
+
+    def recording(self, index):
+        """The newest recording of stream index."""
+        return [r for r in self.recordings if r.stream.index == index][-1]
 
 
 def executable(path, text):
