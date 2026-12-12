@@ -44,7 +44,7 @@ class RecognitionWorker(threading.Thread):
       on_event(kind, value), called on this thread (overload comes from the thread feeding audio):
       ('ready', None)            models loaded
       ('caption', (gen, text))   new caption passage; gen is the clear() generation it belongs to
-      ('snapshot', (fn, text))   reply to snapshot(fn)
+      ('snapshot', (fn, text))   reply to snapshot(fn); with timed, text is [(time, text)]
       ('snapshot-error', (fn, message)) reply to snapshot(..., on_error=fn) when export fails
       ('warning', message)       something degraded but captioning continues
       ('error', (source_gen, stream_gen, message)) recognition stopped; tagged to reject old errors
@@ -139,13 +139,15 @@ class RecognitionWorker(threading.Thread):
             self.inbox.append(('clear', ui_gen))
             self.lock.notify()
 
-    def snapshot(self, fn: Callable[[str], None], on_error: Callable[[str], None] | None = None) -> None:
+    def snapshot(self, fn: Callable[..., None], on_error: Callable[[str], None] | None = None,
+                 timed: bool = False) -> None:
         """Ask for the session's transcript. The answer is the 'snapshot' event, or 'snapshot-error'
-        if it could not be prepared. Raises RuntimeError if the worker is not running."""
+        if it could not be prepared. With timed, the answer is its lines as (when each started, its
+        text), for subtitles (Captioner.timed_lines). Raises RuntimeError if the worker is not running."""
         with self.lock:
             if self.stopping or not self.is_alive():
                 raise RuntimeError('The recognition worker is not running')
-            self.inbox.append(('snapshot', (fn, on_error)))
+            self.inbox.append(('snapshot', (fn, on_error, timed)))
             self.lock.notify()
 
     def set_history(self, path: str | Path | None) -> None:
@@ -336,9 +338,12 @@ class RecognitionWorker(threading.Thread):
                 self.stream_gen += 1
                 self._safely(self.captioner.clear)
         elif kind == 'snapshot':
-            callback, on_error = value
+            callback, on_error, timed = value
             try:
-                text = self.captioner.transcript() if self.captioner else ''
+                if timed:
+                    text = self.captioner.timed_lines() if self.captioner else []
+                else:
+                    text = self.captioner.transcript() if self.captioner else ''
             except Exception as e:
                 LOG.exception('Could not prepare the transcript')
                 self.on_event('snapshot-error', (on_error, str(e)))

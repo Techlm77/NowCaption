@@ -305,6 +305,11 @@ class NowCaption(Adw.Application):
         """Ask where to save every kept session and this one, and save them there."""
         self.saving.save_transcript()
 
+    def save_subtitles(self, kind: str, started: float | None = None) -> None:
+        """Ask where to save this session, or the earlier one that started then, as subtitles
+        (kind 'srt' or 'vtt'), and save them there (see Saving.save_subtitles)."""
+        self.saving.save_subtitles(kind, started)
+
     def quit(self) -> bool:
         """Every quit fades the caption box out first (see Quitting.quit), including PyGObject's
         Ctrl+C fallback, which calls app.quit()."""

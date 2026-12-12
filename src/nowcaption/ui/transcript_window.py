@@ -1,5 +1,5 @@
 """The transcript window: this session's captions and the kept history, searchable, with the
-session headings and times they are shown with."""
+session headings and times they are shown with, and saving them as text or subtitles."""
 from __future__ import annotations
 
 import bisect
@@ -12,7 +12,7 @@ import gi
 gi.require_version('Gtk', '4.0')
 gi.require_version('Adw', '1')
 gi.require_version('Pango', '1.0')
-from gi.repository import Adw, Gdk, GLib, GObject, Gtk, Pango
+from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk, Pango
 
 from .. import engine
 from ..engine import history_title, session_heading
@@ -31,14 +31,30 @@ def rgba(spec: str) -> Gdk.RGBA:
 
 
 TIME = re.compile(r'(\[\d\d:\d\d:\d\d\]) ')
+SUBTITLES = (('srt', 'Subtitles (SRT)'), ('vtt', 'Subtitles (WebVTT)'))  # what Save offers besides text
+
+
+def menu_item(label: str, action: str, target: GLib.Variant | None = None) -> Gio.MenuItem:
+    """A menu item that runs one of the transcript window's actions (transcript.<action>)."""
+    item = Gio.MenuItem.new(label, None)
+    item.set_action_and_target_value(f'transcript.{action}', target)
+    return item
+
+
+def menu_of(*items: Gio.MenuItem) -> Gio.Menu:
+    """A menu (or a menu's section) of these items."""
+    menu = Gio.Menu()
+    for item in items:
+        menu.append_item(item)
+    return menu
 
 
 class TranscriptWindow(Adw.Window):
     """Every kept session, oldest first, then this one as it grows: scroll, select and copy any
-    of it, find words (Ctrl+F), save it, or delete the history. Earlier sessions come from the
-    history folder; this one is fetched again from the recognition worker shortly after each
-    caption, and only its changed lines are replaced, so a selection or the place being read
-    stays put. The view follows new lines only while it is at the end."""
+    of it, find words (Ctrl+F), save it as text or a session as subtitles, or delete the history.
+    Earlier sessions come from the history folder; this one is fetched again from the recognition
+    worker shortly after each caption, and only its changed lines are replaced, so a selection or
+    the place being read stays put. The view follows new lines only while it is at the end."""
 
     REFRESH_MS = 500
 
@@ -98,12 +114,16 @@ class TranscriptWindow(Adw.Window):
         find.bind_property('active', self.search, 'search-mode-enabled',
                            GObject.BindingFlags.BIDIRECTIONAL | GObject.BindingFlags.SYNC_CREATE)
         header.pack_start(find)
-        for icon, tooltip, action in (('user-trash-symbolic', 'Delete history…', self.confirm_delete),
-                                      ('document-save-symbolic', 'Save…', app.save_transcript),
-                                      ('edit-copy-symbolic', 'Copy all', self.copy_all)):
-            button = Gtk.Button(icon_name=icon, tooltip_text=tooltip)
-            button.update_property([Gtk.AccessibleProperty.LABEL], [tooltip])
-            self.connect_to(button, 'clicked', lambda b, action=action: action())
+        self.save_menu = Gio.Menu()  # filled by reload(), which reads the earlier sessions
+        self.add_save_actions()
+        save = Gtk.MenuButton(icon_name='document-save-symbolic', tooltip_text='Save…', menu_model=self.save_menu)
+        for button, action in ((Gtk.Button(icon_name='user-trash-symbolic', tooltip_text='Delete history…'),
+                                self.confirm_delete),
+                               (save, None),
+                               (Gtk.Button(icon_name='edit-copy-symbolic', tooltip_text='Copy all'), self.copy_all)):
+            button.update_property([Gtk.AccessibleProperty.LABEL], [button.get_tooltip_text()])
+            if action:
+                self.connect_to(button, 'clicked', lambda b, action=action: action())
             header.pack_end(button)
         page = Adw.ToolbarView(content=self.toasts)
         page.add_top_bar(header)
@@ -120,6 +140,41 @@ class TranscriptWindow(Adw.Window):
         self.connect('close-request', self.on_close)
         self.restyle()
         self.reload()
+
+    def add_save_actions(self) -> None:
+        """What the Save menu runs: transcript.save-text, everything as text (as Ctrl+S does);
+        transcript.save-subtitles('srt' or 'vtt'), this session as subtitles, which only works once
+        it has a line; and transcript.save-earlier-subtitles((kind, start)), an earlier session."""
+        self.actions = Gio.SimpleActionGroup()
+        for name, target, run in (
+                ('save-text', None, lambda action, value: self.app.save_transcript()),
+                ('save-subtitles', 's', lambda action, value: self.app.save_subtitles(value.get_string())),
+                ('save-earlier-subtitles', '(sd)', lambda action, value: self.app.save_subtitles(*value.unpack()))):
+            action = Gio.SimpleAction.new(name, GLib.VariantType.new(target) if target else None)
+            self.connect_to(action, 'activate', run)
+            self.actions.add_action(action)
+        self.actions.lookup_action('save-subtitles').set_enabled(False)
+        self.insert_action_group('transcript', self.actions)
+
+    def fill_save_menu(self, earlier: list[float]) -> None:
+        """Save offers Text… (every kept session and this one), then a session as subtitles: this
+        one, or with earlier sessions kept (their start times, oldest first), a submenu for each
+        kind that lists this one, then the earlier ones, newest first."""
+        self.save_menu.remove_all()
+        self.save_menu.append_section(None, menu_of(menu_item('Text…', 'save-text')))
+        subtitles = Gio.Menu()
+        for kind, label in SUBTITLES:
+            this = menu_item('This session' if earlier else f'{label}…', 'save-subtitles', GLib.Variant('s', kind))
+            if not earlier:
+                subtitles.append_item(this)
+                continue
+            sessions = Gio.Menu()
+            sessions.append_section(None, menu_of(this))
+            sessions.append_section('Earlier sessions', menu_of(*(
+                menu_item(session_heading(started), 'save-earlier-subtitles', GLib.Variant('(sd)', (kind, started)))
+                for started in reversed(earlier))))
+            subtitles.append_submenu(label, sessions)
+        self.save_menu.append_section(None, subtitles)
 
     def connect_to(self, obj: GObject.Object, signal: str, handler: Callable[..., object]) -> None:
         """Connect handler to obj's signal until this window closes."""
@@ -159,10 +214,13 @@ class TranscriptWindow(Adw.Window):
         if self.current:
             self.buffer.delete_mark(self.current)
         self.buffer.set_text('')
-        for started, text in self.app.earlier_sessions():
+        earlier = self.app.earlier_sessions()
+        for started, text in earlier:
             self.add_lines([session_heading(started)] + text.splitlines())
+        self.fill_save_menu([started for started, _ in earlier])
         self.current = self.buffer.create_mark(None, self.buffer.get_end_iter(), True)  # stays before this session
         self.block = []
+        self.actions.lookup_action('save-subtitles').set_enabled(False)
         self.find(keep=True)  # the old matches went with the text
         self.show_title()
         self.show_page()
@@ -217,6 +275,7 @@ class TranscriptWindow(Adw.Window):
         self.buffer.delete(self.buffer.get_iter_at_offset(start), self.buffer.get_end_iter())
         self.add_lines(block[same:], heading=same == 0)
         self.block = block
+        self.actions.lookup_action('save-subtitles').set_enabled(bool(block))
         self.show_page()
         if self.entry.get_text():
             self.find(keep=True, since=start)
