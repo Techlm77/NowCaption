@@ -31,6 +31,10 @@ def add_actions(app: NowCaption) -> dict[str, list[str]]:
                                            GLib.Variant('s', settings.get('source')))
     source.connect('activate', listening.on_source)
     app.add_action(source)
+    source_app = Gio.SimpleAction.new_stateful('source-app', GLib.VariantType.new('s'),
+                                               GLib.Variant('s', settings.get('source_app')))
+    source_app.connect('activate', listening.on_source_app)  # the app whose sound is captioned
+    app.add_action(source_app)
     colour = Gio.SimpleAction.new_stateful('colour', GLib.VariantType.new('s'),
                                            GLib.Variant('s', settings.get('colour')))
     colour.connect('activate', appearance.on_colour)

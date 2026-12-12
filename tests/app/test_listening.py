@@ -3,7 +3,8 @@
 older source or stream can never undo a newer one. The real worker thread and the application's
 own methods (support/app_loader.py), with controlled models and timers; no GTK.
 
-RecoveryTests come from 1.0.4, RecoveryGenerationTests from 1.1.5.
+RecoveryTests come from 1.0.4, RecoveryGenerationTests from 1.1.5, AppSourceTests (One app under
+Listen to) from 1.2.9.
 """
 import threading
 import time
@@ -297,6 +298,79 @@ class RecoveryGenerationTests(unittest.TestCase):
         self.assertEqual(self.app.listening.recognition_retry_id, timer)
         self.assertIn(timer, self.timers.pending)
         self.assertEqual(self.app.listening.recognition_failures, 1)
+
+
+class AppSourceTests(unittest.TestCase):
+    """One app as the sound source: the capture is given the app, the caption box says when it is
+    waiting for the app, and Desktop audio and Microphone work as before."""
+
+    def setUp(self):
+        self.timers = Timers()
+        self.patch = patch.dict(APP, GLib=self.timers)
+        self.patch.start()
+        self.addCleanup(self.patch.stop)
+        self.app = app_with_fakes()
+        self.listening = self.app.listening
+        self.listening.ready = True
+        self.listening.worker = NS(set_source=lambda gen: None)
+        self.failures, self.stops = {}, []
+        window = self.app.window
+        window.show_failure = lambda scope, text: self.failures.__setitem__(scope, text)
+        window.clear_failure = lambda scope: self.failures.pop(scope, None)
+        self.listening.capture.stop = lambda: self.stops.append(True)
+
+    def choose(self, source, app=None):
+        if app is not None:
+            self.app.settings.set('source_app', app)
+        self.listening.on_source(NS(set_state=lambda value: None), NS(get_string=lambda: source))
+
+    def test_the_capture_follows_the_app_chosen(self):
+        self.choose('app', 'Discord')
+        self.assertEqual(self.listening.capture.starts[-1], ('app:Discord', self.listening.source_gen))
+        self.assertEqual(self.app.window.statuses[-1], 'Listening to Discord…')
+
+    def test_with_no_app_chosen_nothing_is_listened_to_and_the_box_says_what_to_do(self):
+        self.choose('app', '')
+        self.assertEqual(self.listening.capture.starts, [])
+        self.assertEqual(self.stops, [True])
+        self.assertIn('Choose the app', self.failures['waiting'])
+
+    def test_while_the_app_is_silent_the_box_says_it_is_waiting(self):
+        self.choose('app', 'firefox')
+        gen = self.listening.source_gen
+        self.listening.app_playing(gen, False, 'Firefox')
+        self.assertEqual(self.failures['waiting'], 'Waiting for Firefox to play sound…')
+        self.listening.app_playing(gen - 1, True, 'Firefox')  # from a capture already replaced
+        self.assertIn('waiting', self.failures)
+        self.listening.app_playing(gen, True, 'Firefox')
+        self.assertNotIn('waiting', self.failures)
+        self.assertEqual(self.app.window.statuses[-1], 'Listening to Firefox…')
+
+    def test_choosing_another_app_listens_to_it_only_while_one_app_is_the_source(self):
+        action = NS(state=None, set_state=lambda value: setattr(action, 'state', value))
+        self.choose('desktop')
+        starts = len(self.listening.capture.starts)
+        self.listening.on_source_app(action, NS(get_string=lambda: 'Discord'))
+        self.assertEqual(self.app.settings.get('source_app'), 'Discord')
+        self.assertEqual(len(self.listening.capture.starts), starts)  # desktop audio carries on
+        self.choose('app')
+        self.listening.on_source_app(action, NS(get_string=lambda: 'firefox'))
+        self.assertEqual(self.listening.capture.starts[-1][0], 'app:firefox')
+
+    def test_desktop_audio_and_the_microphone_work_as_before(self):
+        self.choose('app', 'Discord')
+        self.listening.app_playing(self.listening.source_gen, False, 'Discord')
+        self.choose('desktop')
+        self.assertEqual(self.listening.capture.starts[-1][0], engine.DESKTOP)
+        self.assertNotIn('waiting', self.failures)  # no longer waiting for Discord
+        self.assertEqual(self.app.window.statuses[-1], 'Listening to desktop audio…')
+        self.choose('mic')
+        self.assertEqual(self.listening.capture.starts[-1][0], engine.MICROPHONE)
+
+    def test_nowcaption_source_still_overrides_the_choice(self):
+        with patch.dict('os.environ', NOWCAPTION_SOURCE='app:mpv'):
+            self.choose('desktop')
+        self.assertEqual(self.listening.capture.starts[-1][0], 'app:mpv')
 
 
 if __name__ == '__main__':

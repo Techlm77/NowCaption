@@ -1,7 +1,8 @@
 """Listening: the recognition worker and the audio capture it hears. Starts and pauses them,
-switches the sound source, retries a capture or recognition that failed, and shows the worker's
-events on the caption box. Uses the app's window, settings, transcript window and quit state; never
-imports the windows (ui), and app.py only for annotations."""
+switches the sound source (the desktop's sound, the microphone or one app's), retries a capture or
+recognition that failed, and shows the worker's and the capture's events on the caption box.
+Uses the app's window, settings, transcript window and quit state; never imports the windows
+(ui), and app.py only for annotations."""
 from __future__ import annotations
 
 import logging
@@ -39,7 +40,8 @@ class Listening:
         self.capture = engine.Capture(
             on_audio=lambda gen, pcm: self.worker.feed(gen, pcm),
             on_started=lambda gen: GLib.idle_add(self.capture_started, gen),
-            on_ended=lambda gen, reason: GLib.idle_add(self.capture_ended, gen, reason))
+            on_ended=lambda gen, reason: GLib.idle_add(self.capture_ended, gen, reason),
+            on_app=lambda gen, playing, title: GLib.idle_add(self.app_playing, gen, playing, title))
 
     def start(self, history: Path | None, word_list: list[tuple[str, str]], pack: engine.Pack | None = None) -> None:
         """Start the recognition worker, keeping what is said in history (a file, or None while
@@ -69,6 +71,16 @@ class Listening:
             self.app.window.show_failure('model', 'Retrying the speech model…')
             self.worker.restart()
 
+    def on_source_app(self, action, value):
+        """The app whose sound is captioned when the sound source is one app: listen to it now,
+        if that is the source."""
+        if self.app.closing or self.app.quitting.quit_requested:
+            return
+        action.set_state(value)
+        self.app.settings.set('source_app', value.get_string())
+        if self.ready and self.app.settings.get('source') == 'app':
+            self.start_capture()
+
     def restart_listening(self) -> None:
         """Choose the same sound source again, which starts capture again, or loads the speech
         model again if it failed: More options' Restart, after a problem or a change of devices."""
@@ -94,6 +106,7 @@ class Listening:
             self.capture.stop()
             if self.app.window:
                 self.app.window.clear_failure('capture')
+                self.app.window.clear_failure('waiting')
                 self.app.window.show_failure('paused', 'Captions paused. Nothing is being listened to.')
         else:
             if self.app.window:
@@ -221,17 +234,33 @@ class Listening:
         if self.retry_id:
             GLib.source_remove(self.retry_id)
             self.retry_id = None
-        mic = self.app.settings.get('source') == 'mic'
         self.source_gen += 1
         self.worker.set_source(self.source_gen)
-        # NOWCAPTION_SOURCE names any PulseAudio/PipeWire source, overriding the menu choice
-        device = os.environ.get('NOWCAPTION_SOURCE') or (engine.MICROPHONE if mic else engine.DESKTOP)
+        self.app.window.clear_failure('waiting')
+        device, listening = self.chosen_source()
+        # NOWCAPTION_SOURCE names any PulseAudio/PipeWire source (or app:<program>), overriding the choice
+        device = os.environ.get('NOWCAPTION_SOURCE') or device
+        if device is None:  # one app, but none chosen yet
+            self.capture.stop()
+            self.app.window.show_failure('waiting', 'Choose the app to caption in More options.')
+            return
         try:
             self.capture.start(device, self.source_gen)
         except Exception as e:
             return self.capture_ended(self.source_gen, str(e))
         if not self.app.window.text:
-            self.app.window.show_status('Listening to the microphone…' if mic else 'Listening to desktop audio…')
+            self.app.window.show_status(listening)
+
+    def chosen_source(self) -> tuple[str | None, str]:
+        """The capture device for the sound source chosen (None: one app, but none chosen yet), and
+        what the caption box says while it listens."""
+        source = self.app.settings.get('source')
+        if source == 'mic':
+            return engine.MICROPHONE, 'Listening to the microphone…'
+        if source == 'app':
+            key = self.app.settings.get('source_app')
+            return (engine.app_device(key), f'Listening to {engine.app_title(key)}…') if key else (None, '')
+        return engine.DESKTOP, 'Listening to desktop audio…'
 
     def capture_started(self, gen):
         """The capture is running: after a failure, say the audio is back."""
@@ -239,6 +268,19 @@ class Listening:
             self.capture_failures = 0
             self.app.window.clear_failure('capture')
             self.app.window.show_status('Audio is back.', seconds=3)
+        return False
+
+    def app_playing(self, gen, playing, title):
+        """The app whose sound is captioned started or stopped playing: while it is silent, or not
+        running, the caption box says so (nothing else is listened to meanwhile)."""
+        if gen != self.source_gen or self.app.closing:
+            return False
+        if playing:
+            self.app.window.clear_failure('waiting')
+            if not self.app.window.text:
+                self.app.window.show_status(f'Listening to {title}…')
+        else:
+            self.app.window.show_failure('waiting', f'Waiting for {title} to play sound…')
         return False
 
     def capture_ended(self, gen, reason):

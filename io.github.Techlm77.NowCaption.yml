@@ -8,7 +8,9 @@ finish-args:
   - --socket=wayland
   - --socket=fallback-x11
   - --device=dri
-  # Captions are made from desktop audio (the PulseAudio/PipeWire monitor) or the microphone.
+  # Captions are made from desktop audio (the PulseAudio/PipeWire monitor), the microphone, or
+  # one app's sound: its playback stream alone, recorded through this same socket (PulseAudio's
+  # monitor-stream, which pipewire-pulse links straight to the app's stream).
   - --socket=pulseaudio
   # On KDE Plasma, docked captions float over a fullscreen app on their screen: a small KWin
   # script, loaded only while they are docked, tells NowCaption when one is open.

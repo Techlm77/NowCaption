@@ -19,14 +19,15 @@ DEFAULTS = {'source': 'desktop', 'size': 30, 'opacity': 0.78, 'x': -1, 'y': -1, 
             'position': 'floating', 'dock_rows': ROWS, 'dock_width': -1,
             'word_effect': 'fade', 'word_speed': 'normal', 'unfloated': '',
             'history_days': engine.HISTORY_DAYS, 'font': '', 'shortcuts': False, 'autostart': False,
-            'language': engine.ENGLISH}
+            'language': engine.ENGLISH, 'source_app': ''}
 LIMITS = {'size': (SIZES[0], SIZES[-1]), 'opacity': (0.2, 1.0), 'rows': (1, 100), 'dock_rows': (1, 100)}
-CHOICES = {'source': ('desktop', 'mic'), 'colour': tuple(COLOURS), 'position': tuple(POSITIONS),
+CHOICES = {'source': ('desktop', 'mic', 'app'), 'colour': tuple(COLOURS), 'position': tuple(POSITIONS),
            'word_effect': tuple(WORD_EFFECTS), 'word_speed': tuple(WORD_SPEEDS),
            'history_days': engine.HISTORY_CHOICES}
 # Settings whose values are not a fixed list: the language spoken is any language code, and its pack
-# may or may not be installed (Languages.start_pack falls back to English when it is not).
-FORMS = {'language': re.compile(r'^[a-z]{2,3}$')}
+# may or may not be installed (Languages.start_pack falls back to English when it is not); the app
+# whose sound is captioned (source 'app') is a program's name (engine.app_audio.app_key).
+FORMS = {'language': re.compile(r'^[a-z]{2,3}$'), 'source_app': re.compile(r'^[^\x00-\x1f\x7f]{0,200}\Z')}
 
 
 class Settings:

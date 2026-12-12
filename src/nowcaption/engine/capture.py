@@ -1,7 +1,8 @@
-"""Audio capture through GStreamer's PulseAudio source (also works with PipeWire).
+"""Audio capture through GStreamer's PulseAudio source (also works with PipeWire), or of one app's
+sound alone through libpulse (app_audio.py).
 
 The only engine module that uses GStreamer, and it imports gi only when a Capture is made, so
-the engine imports without it. Depends on nothing else in NowCaption.
+the engine imports without it. Depends on app_audio.py and pulse.py only.
 
 "Desktop audio" records the default output's monitor by its name (see default_monitor): asked for
 @DEFAULT_MONITOR@, PipeWire 0.3.65 with WirePlumber 0.4.13 (Debian 12) records the default
@@ -13,15 +14,24 @@ import logging
 import threading
 from collections.abc import Callable
 
+from . import pulse
+from .app_audio import Follower
+
 LOG = logging.getLogger(__name__)
 
 DESKTOP = '@DEFAULT_MONITOR@'
 MICROPHONE = '@DEFAULT_SOURCE@'
+APP = 'app:'  # the device 'app:<program>' is that app's sound alone (see app_device)
 PIPELINE = ('pulsesrc name=src client-name=NowCaption buffer-time=100000 latency-time=20000 '
             '! audioconvert ! audioresample '
             '! audio/x-raw,format=S16LE,rate=16000,channels=1 '
             '! appsink name=sink sync=false max-buffers=50 drop=false emit-signals=false')
 BLOCK = 1280  # 40 ms of 16 kHz PCM16: smaller blocks reach the model sooner (benchmark/README.md)
+
+
+def app_device(key: str) -> str:
+    """The device that is the sound of the app followed by key (app_audio.app_key) alone."""
+    return APP + key
 
 
 def default_monitor(gst) -> str | None:
@@ -46,19 +56,39 @@ def default_monitor(gst) -> str | None:
     return monitor if monitor in names.get('Audio/Source', {}) else None
 
 
+class Blocks:
+    """Cuts audio into blocks of BLOCK bytes for send(pcm)."""
+
+    def __init__(self, send: Callable[[bytes], None]) -> None:
+        self.send, self.pending = send, b''
+
+    def add(self, pcm: bytes) -> None:
+        """More audio: send every whole block, keep the rest for later."""
+        self.pending += pcm
+        while len(self.pending) >= BLOCK:
+            self.send(self.pending[:BLOCK])
+            self.pending = self.pending[BLOCK:]
+
+
 class Capture:
     """One background owner creates, runs and shuts down every native pipeline.
 
     start(device, gen) and stop() only change the desired state; neither waits for
     GStreamer. Rapid changes coalesce to the newest request. A replacement cannot
     start until the old pipeline has shut down. Callbacks carry the capture generation:
-    on_audio(gen, pcm), on_started(gen), on_ended(gen, reason). Requested stops are quiet.
+    on_audio(gen, pcm), on_started(gen), on_ended(gen, reason), and for one app's sound
+    on_app(gen, playing, title) when it starts or stops playing. Requested stops are quiet.
     """
 
     def __init__(self, on_audio: Callable[[int, bytes], None], on_started: Callable[[int], None] | None = None,
-                 on_ended: Callable[[int, str], None] | None = None, gst=None) -> None:
-        """gst: the Gst module (tests pass a fake). By default it is imported here, not with the module."""
-        self.on_audio, self.on_started, self.on_ended = on_audio, on_started, on_ended
+                 on_ended: Callable[[int, str], None] | None = None, gst=None,
+                 on_app: Callable[[int, bool, str], None] | None = None,
+                 connect: Callable[[], object] | None = None) -> None:
+        """gst: the Gst module (tests pass a fake). By default it is imported here, not with the module.
+        connect() makes the sound server connection for one app's sound: a pulse.Connection by
+        default (tests pass a fake)."""
+        self.on_audio, self.on_started, self.on_ended, self.on_app = on_audio, on_started, on_ended, on_app
+        self.connect = connect or pulse.Connection
         if gst is None:
             import gi
             gi.require_version('Gst', '1.0')
@@ -73,9 +103,9 @@ class Capture:
         self._stranded = None  # retain a pipeline whose shutdown failed; retry before replacing it
 
     def start(self, device: str, gen: int) -> None:
-        """Capture from this PulseAudio device (DESKTOP, MICROPHONE or a source name) as generation
-        gen, in place of any capture running now. DESKTOP is looked up again at each start, so
-        starting again follows a change of the default output."""
+        """Capture from this PulseAudio device (DESKTOP, MICROPHONE, a source name, or an app's
+        sound: app_device) as generation gen, in place of any capture running now. DESKTOP is
+        looked up again at each start, so starting again follows a change of the default output."""
         with self._lock:
             if self._stop:
                 self._stop.set()
@@ -113,18 +143,21 @@ class Capture:
                 if self._stranded is not None:
                     self._shutdown(self._stranded)
                     self._stranded = None
-                source = self._source(device)
-                pipeline = self.gst.parse_launch(PIPELINE)
-                src = pipeline.get_by_name('src')
-                src.set_property('device', source)
-                src.set_property('stream-properties', self.gst.Structure.new_from_string(
-                    'props,media.role=accessibility,application.icon_name=io.github.Techlm77.NowCaption'))
-                with self._lock:
-                    self.current = (gen, pipeline, stop, self._thread)
-                if not stop.is_set():
-                    if pipeline.set_state(self.gst.State.PLAYING) == self.gst.StateChangeReturn.FAILURE:
-                        raise RuntimeError('GStreamer could not start capturing from this sound source')
-                    reason = self._pump(gen, pipeline, stop, source)
+                if device.startswith(APP):
+                    self._follow(device[len(APP):], gen, stop)
+                else:
+                    source = self._source(device)
+                    pipeline = self.gst.parse_launch(PIPELINE)
+                    src = pipeline.get_by_name('src')
+                    src.set_property('device', source)
+                    src.set_property('stream-properties', self.gst.Structure.new_from_string(
+                        'props,media.role=accessibility,application.icon_name=io.github.Techlm77.NowCaption'))
+                    with self._lock:
+                        self.current = (gen, pipeline, stop, self._thread)
+                    if not stop.is_set():
+                        if pipeline.set_state(self.gst.State.PLAYING) == self.gst.StateChangeReturn.FAILURE:
+                            raise RuntimeError('GStreamer could not start capturing from this sound source')
+                        reason = self._pump(gen, pipeline, stop, source)
             except Exception as e:
                 LOG.exception('Audio capture failed')
                 reason = f'{type(e).__name__}: {e}'
@@ -158,6 +191,24 @@ class Capture:
             return monitor
         LOG.warning('Could not find the default output\'s monitor; recording %s', DESKTOP)
         return DESKTOP
+
+    def _follow(self, key, gen, stop):
+        """Capture the sound of the app followed by key alone until stop is set (app_audio.Follower).
+        PulseError when there is no sound server, or it goes away."""
+        connection, blocks = self.connect(), Blocks(lambda pcm: self.on_audio(gen, pcm))
+        try:
+            connection.connect()
+            with self._lock:
+                self.current = (gen, connection, stop, self._thread)
+            if self.on_started:
+                self.on_started(gen)
+            Follower(connection, key, blocks.add, lambda playing, title: self._tell_app(gen, playing, title)).run(stop)
+        finally:
+            connection.close()
+
+    def _tell_app(self, gen, playing, title):
+        if self.on_app:
+            self.on_app(gen, playing, title)
 
     def _shutdown(self, pipeline):
         if pipeline.set_state(self.gst.State.NULL) == self.gst.StateChangeReturn.FAILURE:

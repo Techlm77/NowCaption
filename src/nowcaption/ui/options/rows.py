@@ -101,16 +101,21 @@ def on_setup(factory, item):
     item.connect('notify::selected', lambda item, pspec: tick.set_opacity(1 if item.get_selected() else 0))
 
 
-def radio_rows(group: Adw.PreferencesGroup, action: str, options: Iterable[Option]) -> list[Adw.ActionRow]:
+def radio_rows(group: Adw.PreferencesGroup, action: str, options: Iterable[Option],
+               icons: Iterable[str] = ()) -> list[Adw.ActionRow]:
     """A row in group for each option, chosen with a radio button bound to action (such as
-    'options.source'). Returns the rows."""
-    first, rows = None, []
-    for value, title, subtitle in options:
+    'options.source'), and with icons (an icon name for each option), that icon after its radio
+    button. Returns the rows."""
+    first, rows, icons = None, [], list(icons)
+    for i, (value, title, subtitle) in enumerate(options):
         check = Gtk.CheckButton(action_name=action, action_target=GLib.Variant('s', value), valign=Gtk.Align.CENTER)
         if first:
             check.set_group(first)
         first = first or check
         row = Adw.ActionRow(title=title, subtitle=subtitle, activatable_widget=check)
+        if i < len(icons):  # a prefix goes in front of those added before it
+            row.add_prefix(Gtk.Image(icon_name=icons[i], pixel_size=24,
+                                     accessible_role=Gtk.AccessibleRole.PRESENTATION))
         row.add_prefix(check)
         group.add(row)
         rows.append(row)

@@ -3,8 +3,8 @@
 listens again at once, and a closed window is freed. On the test display.
 
 OptionsWindowTests come from the first window tests, OptionsWindowFixTests from 1.1.16,
-OptionsWindowScreenTests from the distro test lab's 1366x768 laptop screen, and OptionsLanguagesTests
-and OptionsSidebarTests from 1.2.5.
+OptionsWindowScreenTests from the distro test lab's 1366x768 laptop screen, OptionsLanguagesTests
+and OptionsSidebarTests from 1.2.5, and OptionsAppTests (One app under Listen to) from 1.2.9.
 """
 import gc
 import shutil
@@ -81,7 +81,7 @@ class OptionsCase(unittest.TestCase):
 @unittest.skipIf(nc is None, SKIP)
 class OptionsWindowTests(OptionsCase):
     def test_choices_show_in_the_sample_and_reach_the_captions_only_with_apply(self):
-        self.assertEqual(set(self.checks()), {'desktop', 'mic'})
+        self.assertEqual(set(self.checks()), {'desktop', 'mic', 'app'})
         dropdowns = self.dropdowns()
         self.assertEqual(set(dropdowns), {'language', 'word-effect', 'history-days'})
         self.assertEqual(dropdowns['word-effect'].values, list(style.WORD_EFFECTS))
@@ -272,10 +272,11 @@ class OptionsSidebarTests(OptionsCase):
         self.assertLess(sidebar.get_height() - (box.get_y() + box.get_height()), 30, 'at the foot')
 
     def test_each_page_holds_its_options(self):
-        self.assertEqual(self.page_rows('captions'), [['Desktop audio', 'Microphone'], ['Language spoken'],
-                                                      ['Start again']])
+        self.assertEqual(self.page_rows('captions'), [['Desktop audio', 'Microphone', 'One app'], [],
+                                                      ['Language spoken'], ['Start again']])
         groups = list(find(self.window.pages['captions'], nc.Adw.PreferencesGroup))
-        self.assertEqual([group.get_title() for group in groups], ['Listen to', 'Language', ''])
+        self.assertEqual([group.get_title() for group in groups], ['Listen to', 'App', 'Language', ''])
+        self.assertFalse(groups[1].get_visible())  # the apps show only while One app is chosen
         self.assertEqual(self.page_rows('look'), [[], ['Caption font'], ['Effect', 'Speed'], []])
         look = list(find(self.window.pages['look'], nc.Adw.PreferencesGroup))
         self.assertIs(self.window.pages['look'].preview.get_ancestor(nc.Adw.PreferencesGroup), look[0])
@@ -356,7 +357,102 @@ class OptionsSidebarTests(OptionsCase):
                           lambda page: nc.Adw.ActionRow(title='Show captions in')):
             self.app.open_options()
         self.window = self.app.options
-        self.assertEqual(self.page_rows('captions')[1], ['Language spoken', 'Show captions in'])
+        self.assertEqual(self.page_rows('captions')[2], ['Language spoken', 'Show captions in'])
+
+
+@unittest.skipIf(nc is None, SKIP)
+class OptionsAppTests(OptionsCase):
+    """One app under Listen to: the apps with sound are listed, with their icons, while it is
+    chosen, and the app chosen waits for Apply like every choice. The sound server is a fake."""
+
+    def setUp(self):
+        self.found = [engine.App('Discord', 'Discord', ('discord',), True),
+                      engine.App('firefox', 'Firefox', ('firefox',), False)]
+        self.asked = 0
+        patcher = patch.object(engine, 'playing_apps', self.playing_apps)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        super().setUp()
+        self.addCleanup(self.app.lookup_action('source-app').change_state, nc.GLib.Variant('s', ''))
+        self.addCleanup(self.app.settings.set, 'source_app', '')
+        self.page = self.window.pages['captions']
+
+    def playing_apps(self):
+        self.asked += 1
+        if isinstance(self.found, Exception):
+            raise self.found
+        return self.found
+
+    def rows(self):
+        """The apps listed: title -> (subtitle, icon shown)."""
+        return {row.get_title(): (row.get_subtitle(), [i.get_icon_name() for i in find(row, nc.Gtk.Image)])
+                for row in self.page.app_rows}
+
+    def test_one_app_is_a_third_choice_that_lists_the_apps_with_sound(self):
+        self.assertFalse(self.page.apps.get_visible())
+        self.assertEqual(self.asked, 0)  # the sound server is not asked while another choice is made
+        self.checks()['app'].activate()
+        self.assertTrue(self.page.apps.get_visible())
+        rows = self.rows()
+        self.assertEqual(list(rows), ['Discord', 'Firefox'])
+        self.assertEqual([subtitle for subtitle, _ in rows.values()], ['Playing now', 'Paused'])
+        theme = nc.Gtk.IconTheme.get_for_display(Gdk.Display.get_default())
+        for name, (_, icons) in rows.items():
+            wanted = name.lower() if theme.has_icon(name.lower()) else captions.NO_ICON
+            self.assertIn(wanted, icons)
+        self.assertEqual(self.page.apps.get_description(), captions.APPS_NOTE)
+
+    def test_the_app_waits_for_apply_like_the_other_choices(self):
+        self.checks()['app'].activate()
+        self.checks()['Discord'].activate()
+        self.assertEqual((self.app.settings.get('source'), self.app.settings.get('source_app')), ('desktop', ''))
+        self.assertTrue(self.window.apply_button.get_sensitive())
+        self.window.apply_button.emit('clicked')
+        self.assertEqual((self.app.settings.get('source'), self.app.settings.get('source_app')), ('app', 'Discord'))
+        self.assertEqual(self.app.lookup_action('source-app').get_state().get_string(), 'Discord')
+        self.assertFalse(self.window.apply_button.get_sensitive())
+
+    def test_the_list_keeps_up_with_the_apps(self):
+        self.checks()['app'].activate()
+        self.assertTrue(self.page.apps_timer)
+        first = list(self.page.app_rows)
+        self.page.show_apps()  # as its timer does: the same apps, the same rows
+        self.assertEqual(self.page.app_rows, first)
+        self.found = [engine.App('mpv', 'Mpv', ('mpv',), True)]
+        self.page.show_apps()
+        self.assertEqual(list(self.rows()), ['Mpv'])
+
+    def test_the_app_chosen_shows_even_while_it_has_no_sound(self):
+        self.checks()['app'].activate()
+        self.page.chosen.lookup_action('source-app').activate(nc.GLib.Variant('s', 'spotify'))
+        self.page.show_apps()
+        self.assertEqual(self.rows()['Spotify'][0], 'Not playing now')
+        self.assertTrue(self.checks()['spotify'].get_active())
+
+    def test_with_no_apps_or_no_sound_server_it_says_so(self):
+        self.found = []
+        self.checks()['app'].activate()
+        self.assertEqual((self.rows(), self.page.apps.get_description()), ({}, captions.NO_APPS))
+        self.found = engine.PulseError('no sound server (Connection refused)')
+        self.page.show_apps()
+        self.assertIn('could not ask the sound server', self.page.apps.get_description())
+        self.assertIn('Connection refused', self.page.apps.get_description())
+
+    def test_app_names_show_as_written(self):
+        self.found = [engine.App('tj', 'Tom & Jerry <3', (), True)]
+        self.checks()['app'].activate()
+        [row] = self.page.app_rows
+        self.assertIn('Tom & Jerry <3', [label.get_text() for label in find(row, nc.Gtk.Label)])
+
+    def test_another_choice_or_closing_stops_looking_at_the_apps(self):
+        self.checks()['app'].activate()
+        self.checks()['desktop'].activate()
+        self.assertFalse(self.page.apps.get_visible())
+        self.assertIsNone(self.page.apps_timer)
+        self.checks()['app'].activate()
+        page = self.page
+        self.window.close()
+        self.assertIsNone(page.apps_timer)
 
 
 @unittest.skipIf(nc is None, SKIP)
