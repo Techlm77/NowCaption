@@ -22,6 +22,7 @@ from __future__ import annotations
 import logging
 import re
 import time
+from collections import deque
 from collections.abc import Callable, Iterable
 
 import numpy as np
@@ -40,6 +41,26 @@ WARMUP_S = 0.96         # silence before a new stream's first audio (12 encoder 
                         # but moves all audio 10 ms against its steps: 0.1 points more errors on
                         # LibriSpeech test-other in 5 of 6 continuous runs, so 0.96 s stays
 PAUSE_S = 0.8           # no new words for this long starts a new caption line
+# Two people talking at once: the model follows the louder voice, and when that voice stops it can
+# ignore the one still talking until the overlap leaves its memory of the last 5.6 s of sound (the
+# encoder's left context), so captions stopped for 5 to 8 s (see unstick). After STALL_S of sound
+# no quieter than STALL_LEVEL of the speech words came with (20 dB: on a call one person can be
+# that much quieter than another) and no new word, the last STALL_BACK_S of sound is decoded again
+# on a fresh stream; if that finds words, captions go on from it. A fresh stream that finds none
+# waits twice as long before the next try, up to STALL_MAX_S.
+# Loudness is measured over the last LOUD_S: 40 ms pieces of quiet speech are often quieter still.
+STALL_S = 1.2
+STALL_BACK_S = 3.0
+STALL_LEVEL = 0.1
+STALL_FLOOR = 100 / 32768  # sound quieter than this never counts as speech
+STALL_MAX_S = 8.0
+LOUD_S = 0.5
+# Only when words were coming (STALL_ARM_WORDS in the STALL_ARM_S before the last one), and at most
+# once in STALL_EVERY_S: music and noise rarely give words that fast, and a fresh stream would
+# only guess at them.
+STALL_ARM_WORDS = 3
+STALL_ARM_S = 3.0
+STALL_EVERY_S = 10.0
 MAX_LINE = 160          # characters before a running line is split anyway
 # A model that writes its own punctuation often ends a sentence only once it hears the next one
 # begin: after a pause, the full stop or question mark came first in the next line in 30 of 39
@@ -124,6 +145,11 @@ class Captioner:
         self.partial_since = None  # when the words still being spoken started
         self.silent_for, self.flushed = 0.0, True
         self.decoded = False  # audio buffering alone does not prove native inference works
+        self._watch_reset()
+        # seconds of sound watched; when a fresh stream last took over (see unstick)
+        self.clock, self.last_unstick = 0.0, -STALL_EVERY_S
+        self.level = 0.0  # how loud the sound was when words came (see STALL_LEVEL)
+        self.unstuck = 0  # times a fresh stream took over (see unstick)
 
     def format(self, text: str) -> str:
         """The model's words punctuated and cased, then spelled the word list's way. Without the
@@ -219,6 +245,7 @@ class Captioner:
         self.fed = 0.0
         if self.steady:
             self.steady.reset()
+        self._watch_reset()
 
     def finish(self) -> None:
         """NowCaption is quitting: the words still being spoken and the newest lines become
@@ -288,6 +315,97 @@ class Captioner:
         continue_from; feeding audio fails from now on."""
         self.rec = self.stream = self.punct = None
 
+    def _watch_reset(self) -> None:
+        """Nothing to compare with yet: a new stream, or a cleared one (see unstick)."""
+        self.heard_text = None  # the text when the last word came
+        self.no_word = self.stall = 0.0  # seconds since the last word; of them, as loud as speech
+        self.stall_wait = STALL_S
+        self.recent_audio, self.recent_len = deque(), 0  # the last STALL_BACK_S of sound
+        self.energy, self.energy_sum, self.energy_len = deque(), 0.0, 0  # the last LOUD_S: (sum of squares, samples)
+        self.words, self.word_times = 0, deque()  # the stream's word count; when it last grew (see STALL_ARM_S)
+
+    def _watch(self, samples) -> None:
+        """After a decode: note whether words came, and how loud the sound was."""
+        n = len(samples)
+        self.recent_audio.append(samples)
+        self.recent_len += n
+        while self.recent_len - len(self.recent_audio[0]) >= STALL_BACK_S * RATE:
+            self.recent_len -= len(self.recent_audio.popleft())
+        e = float(np.dot(samples, samples))
+        self.energy.append((e, n))
+        self.energy_sum += e
+        self.energy_len += n
+        while self.energy_len - self.energy[0][1] >= LOUD_S * RATE:
+            e0, n0 = self.energy.popleft()
+            self.energy_sum -= e0
+            self.energy_len -= n0
+        loud = float(np.sqrt(max(self.energy_sum, 0.0) / self.energy_len)) if self.energy_len else 0.0
+        self.clock += n / RATE
+        if self.result != self.heard_text:
+            self.heard_text = self.result
+            self.no_word = self.stall = 0.0
+            self.stall_wait = STALL_S
+            if loud:
+                self.level = loud if not self.level else 0.9 * self.level + 0.1 * loud
+            words = len(self.result.split()) if self.result else 0
+            self.word_times.extend([self.clock] * min(max(words - self.words, 0), STALL_ARM_WORDS))
+            self.words = words
+            while self.word_times and self.word_times[0] < self.clock - STALL_ARM_S:
+                self.word_times.popleft()
+            return
+        self.no_word += n / RATE
+        if self.level and loud > max(STALL_FLOOR, STALL_LEVEL * self.level):
+            self.stall += n / RATE
+        if (self.stall >= self.stall_wait and len(self.word_times) >= STALL_ARM_WORDS
+                and self.clock - self.last_unstick >= STALL_EVERY_S):
+            self.unstick()
+
+    def unstick(self) -> bool:
+        """Sound as loud as speech, and no new word for a while: decode the last of it again on a
+        fresh stream, warmed up as a new stream is. If that hears words, the words being spoken
+        become a line and captions go on from the fresh stream. Measured through the Captioner
+        with a second voice talking over the first for 2 to 6 s (as loud, or 4 dB louder), then
+        one of them going on alone: captions that stopped for more than 2 s longer than without
+        the second voice, English (LibriSpeech test-other, 84 cases) 7 -> 1, Spanish (FLEURS, 118)
+        6 -> 1, Chinese (FLEURS, 120, beam search) 13 -> 2. On the same audio without the second
+        voice the text was the same in all but one English clip (two words between two speakers
+        found, one "of" lost); on 7 minutes of music and 8 of noise, the same words. Everyday
+        English (the 8 ESB sets, 3,200 clips, one stream each): 12.95% -> 12.92% words wrong, no
+        set worse, the same delay."""
+        rec = self.rec
+        back = np.concatenate(self.recent_audio)[-int(min(self.no_word, STALL_BACK_S) * RATE):]
+        fresh = rec.create_stream()
+        fresh.accept_waveform(RATE, np.concatenate([np.zeros(int(WARMUP_S * RATE), np.float32), back]))
+        while rec.is_ready(fresh):
+            rec.decode_stream(fresh)
+        if not rec.get_result(fresh).split():
+            self.stall = 0.0
+            self.stall_wait = min(2 * self.stall_wait, STALL_MAX_S)
+            return False
+        self.commit_partial()
+        self.stream, self.done, self.result = fresh, 0, None
+        self.fed = WARMUP_S + len(back) / RATE
+        if self.steady:
+            self.steady.reset()
+        self._read()
+        self._watch_reset()
+        self.heard_text = self.result
+        self.words = len(self.result.split()) if self.result else 0
+        self.last_unstick = self.clock
+        self.unstuck += 1
+        LOG.debug('a fresh stream took over after %.1f s with no new word', self.no_word)
+        return True
+
+    def _read(self) -> None:
+        """The stream's text after a decode, as shown (see SteadyText)."""
+        self.result = self.rec.get_result(self.stream)
+        if self.cased:
+            # spaced: Chinese gets a space after each character, so its words are split like
+            # any other language's (see words.py); people read it without them (unspaced)
+            self.result = spaced(OPENERS.sub(r' \1', self.result))
+        if self.steady:  # beam search: only the newest words may change (see steady.py)
+            self.result = self.steady.update(self.result, self.fed)
+
     def _decode(self, samples, force=False):
         rec, s = self.rec, self.stream
         if not self.primed:  # silence in front of the stream's first block: see WARMUP_S
@@ -302,13 +420,9 @@ class Captioner:
             rec.decode_stream(s)
             ran = self.decoded = True
         if ran or self.result is None:  # only a decode changes it: one 40 ms block in four here
-            self.result = rec.get_result(s)
-            if self.cased:
-                # spaced: Chinese gets a space after each character, so its words are split like
-                # any other language's (see words.py); people read it without them (unspaced)
-                self.result = spaced(OPENERS.sub(r' \1', self.result))
-            if self.steady:  # beam search: only the newest words may change (see steady.py)
-                self.result = self.steady.update(self.result, self.fed)
+            self._read()
+        if not force:
+            self._watch(samples)
         text = self.result
         new, committed = text[self.done:], False
         late = LATE_MARKS.match(new) if self.cased else None
@@ -355,6 +469,7 @@ class Captioner:
             rec.reset(self.stream)
         s = self.stream
         self.done, self.result = 0, None
+        self._watch_reset()
         if self.steady:
             self.steady.reset()
         if new_stream or self.steady:

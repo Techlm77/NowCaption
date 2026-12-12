@@ -5,7 +5,8 @@ and exports that match the captions. Fake models; no GTK, audio server or downlo
 
 TimestampTests come from the reliability review, BoundedCaptionerTests from 1.1.4,
 WordBoundaryTests and TranscriptFormattingTests from 1.1.5, WarmUpTests from 1.1.6, BeamSearchTests
-from the beam-search prototype and SilenceRestartTests from the digital-silence fix (2026-12-10).
+from the beam-search prototype, SilenceRestartTests from the digital-silence fix (2026-12-10) and
+UnstickTests from the two-voices fix (2026-12-12).
 """
 import time
 import unittest
@@ -603,6 +604,90 @@ class SilenceRestartTests(unittest.TestCase):
         cap.feed(SPEECH)
         cap.flush()  # the worker flushes the old source's words, then makes a new Captioner
         self.assertEqual(rec.resets, 0)
+
+
+class UnstickTests(unittest.TestCase):
+    """Two people talking at once could leave the model following the voice that stopped: no new
+    words for seconds while the other one went on. A fresh stream takes over (Captioner.unstick)."""
+
+    class Rec(FakeRecognizer):
+        def __init__(self, script=()):
+            super().__init__(script)
+            self.created = 0
+
+        def create_stream(self):
+            self.created += 1
+            return FakeStream(self)
+
+    @staticmethod
+    def stick(stream):
+        """The stream hears sound but gives no more words, as the model did after an overlap."""
+        stream.accept_waveform = lambda rate, samples: setattr(stream, 'ready', True)
+
+    def test_a_stuck_stream_gives_way_to_a_fresh_one_with_the_words_it_missed(self):
+        rec = self.Rec(['one ', 'two ', 'three ', 'four '])
+        cap = engine.Captioner(rec, keep_raw=True)
+        for _ in range(4):  # words are coming
+            cap.feed(SPEECH)
+        stuck = cap.stream
+        self.stick(stuck)
+        rec.script += ['five ', 'six ']
+        for _ in range(15):  # 1.5 s of speech with no word: past STALL_S
+            cap.feed(SPEECH)
+        self.assertEqual(cap.unstuck, 1)
+        self.assertIsNot(cap.stream, stuck)
+        talk(cap, 0)
+        self.assertEqual(cap.raw_text(), 'one two three four five six')
+
+    def test_sound_that_never_gave_words_is_left_alone(self):
+        rec = self.Rec([])
+        cap = engine.Captioner(rec)
+        for _ in range(50):  # 5 s of sound, music say, and no words at all
+            cap.feed(SPEECH)
+        self.assertEqual((cap.unstuck, rec.created), (0, 1))
+
+    def test_a_pause_in_quiet_sound_is_not_a_stall(self):
+        rec = self.Rec(['one ', 'two ', 'three '])
+        cap = engine.Captioner(rec)
+        for _ in range(3):
+            cap.feed(SPEECH)
+        hush = np.full(1600, 50, dtype=np.int16).tobytes()  # under STALL_FLOOR
+        for _ in range(30):
+            cap.feed(hush)
+        self.assertEqual((cap.unstuck, rec.created), (0, 1))
+
+    def test_a_fresh_stream_that_hears_nothing_waits_longer_before_the_next_try(self):
+        rec = self.Rec(['one ', 'two ', 'three '])
+        cap = engine.Captioner(rec)
+        for _ in range(3):
+            cap.feed(SPEECH)
+        self.stick(cap.stream)
+        for _ in range(100):  # 10 s of sound with no words from any stream
+            cap.feed(SPEECH)
+        self.assertEqual(cap.unstuck, 0)
+        # tries after 1.2, then 2.4 and 4.8 s more of it: 3 fresh streams, not one every 1.2 s
+        self.assertEqual(rec.created - 1, 3)
+
+    def test_takeovers_are_at_least_stall_every_s_apart(self):
+        rec = self.Rec(['one ', 'two ', 'three ', 'four '])
+        cap = engine.Captioner(rec)
+        for _ in range(4):
+            cap.feed(SPEECH)
+        self.stick(cap.stream)
+        rec.script += ['five ', 'six ', 'seven ', 'eight ']
+        for _ in range(15):
+            cap.feed(SPEECH)
+        self.assertEqual(cap.unstuck, 1)
+        for _ in range(3):  # the fresh stream gives words, then sticks too
+            cap.feed(SPEECH)
+        self.stick(cap.stream)
+        rec.script += ['nine ']
+        for _ in range(30):  # 3 s: past STALL_S, but within STALL_EVERY_S of the first takeover
+            cap.feed(SPEECH)
+        self.assertEqual(cap.unstuck, 1)
+        for _ in range(80):
+            cap.feed(SPEECH)
+        self.assertEqual(cap.unstuck, 2)
 
 
 if __name__ == '__main__':
