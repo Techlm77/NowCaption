@@ -27,7 +27,9 @@
       <li>Streaming captions that update as people speak</li>
       <li>Light on the processor, and idle while everything is quiet</li>
       <li>Floats above other windows on KDE Plasma, Hyprland and Sway</li>
-      <li>Adjustable text size, font and background, and a transcript you can copy or save</li>
+      <li>Caption everything your computer plays, your microphone, or just one app</li>
+      <li>Adjustable text size, font and background, and a transcript you can copy, save or
+        export as subtitles</li>
       <li>Word fixes for names it gets wrong, and keyboard shortcuts to hide or pause the captions</li>
     </ul>
     <p>Right-click the captions for settings. Drag them to move them.</p>
@@ -62,6 +64,21 @@
     <color type="primary" scheme_preference="dark">#7a5214</color>
   </branding>
   <releases>
+    <release version="1.2.9" date="2026-12-12">
+      <description>
+        <p>
+          Caption just one app, and save the captions as subtitles.
+        </p>
+        <ul>
+          <li>Listen to has a new choice, One app: pick an app that is playing sound, such as a
+            call or a browser, and only that app is captioned, so game sounds and music are left
+            out. NowCaption follows the app, so a call that ends and starts again is picked up
+            again. Nothing about the app's sound changes, and you still hear it as before</li>
+          <li>The transcript window can save the captions as subtitles, SRT or WebVTT, for this
+            session or an earlier one, timed from when the words were said</li>
+        </ul>
+      </description>
+    </release>
     <release version="1.2.8" date="2026-12-12">
       <description>
         <p>
