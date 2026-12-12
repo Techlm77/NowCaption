@@ -4,7 +4,7 @@ Live captions for Linux. NowCaption™ shows what is being said in videos, calls
 streams and games, or into your microphone, in a small window that floats over
 your desktop. It is made for people who are deaf or hard of hearing.
 
-**Website:** [nowcaption.co.uk](https://nowcaption.co.uk/)
+**Website:** [nowcaption.co.uk](https://nowcaption.co.uk/) · **In a web browser:** [web.nowcaption.co.uk](https://web.nowcaption.co.uk/)
 
 ![NowCaption showing three lines of live captions](data/screenshots/captions.png)
 
@@ -35,6 +35,21 @@ To uninstall: `flatpak uninstall io.github.Techlm77.NowCaption`.
 `chmod +x NowCaption-*.AppImage` and `./NowCaption-*.AppImage`. It runs on Ubuntu 22.04,
 Debian 12 and anything newer: on systems older than 2024 it brings its own C library.
 Gear Lever or AppImageUpdate can keep it up to date.
+
+## In a web browser
+
+Not on Linux? [web.nowcaption.co.uk](https://web.nowcaption.co.uk/) runs the same speech models in
+Chrome, Edge or Firefox, on Windows, macOS, ChromeOS, Android or Linux, in the same 20 languages.
+Like the app, it makes the captions on your own device: the browser downloads a language's model
+once and keeps it, there is no account, audio never leaves your device, and it works offline after
+the first visit. It captions your microphone, the sound of a browser tab (Chrome and Edge) or your
+whole computer's sound (Chrome and Edge on Windows), and can float the captions over other windows
+(Chrome and Edge) or show them on a second screen.
+
+These browser captions started inside [chat.techlm77.co.uk](https://chat.techlm77.co.uk/), an
+invite-only chat, where only its members could use them. Now they are free for everyone. The web
+version's code is MIT licensed at [Techlm77/nowcaption-web](https://github.com/Techlm77/nowcaption-web),
+and its [privacy page](https://web.nowcaption.co.uk/privacy.html) says exactly what it downloads.
 
 ## Languages
 
@@ -285,12 +300,18 @@ lists its own sources and their licences in NowCaption's **About** window. How s
 chosen and exported is in its [model card](MODEL-CARD-v4.md). Speech model v3, used by 1.2.0 and
 1.2.1, has its own card: [MODEL-CARD-v3.md](MODEL-CARD-v3.md).
 
+All the speech models are also on Hugging Face at
+[Techlm77/nowcaption-models](https://huggingface.co/Techlm77/nowcaption-models), one folder per
+language (int8 ONNX for sherpa-onnx). The web version downloads them from there.
+
 ## Official NowCaption
 
 NowCaption™ is a trademark of Techlm77, in use since [11 October 2026](https://github.com/Techlm77/NowCaption/releases/tag/v1.0.0).
 The official NowCaption is only available from this GitHub repository,
-[nowcaption.co.uk](https://nowcaption.co.uk/) and
-[techlm77.co.uk/nowcaption](https://techlm77.co.uk/nowcaption/). Other websites or apps using the
+[nowcaption.co.uk](https://nowcaption.co.uk/),
+[web.nowcaption.co.uk](https://web.nowcaption.co.uk/) (the web version) and
+[techlm77.co.uk/nowcaption](https://techlm77.co.uk/nowcaption/); its models are published at
+[huggingface.co/Techlm77/nowcaption-models](https://huggingface.co/Techlm77/nowcaption-models). Other websites or apps using the
 NowCaption name are not made by Techlm77 and are not connected to this project.
 
 Anyone can use, change and share NowCaption's code under the MIT license, and forks are welcome.
