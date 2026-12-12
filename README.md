@@ -39,12 +39,16 @@ Gear Lever or AppImageUpdate can keep it up to date.
 ## In a web browser
 
 Not on Linux? [web.nowcaption.co.uk](https://web.nowcaption.co.uk/) runs the same speech models in
-Chrome, Edge or Firefox, on Windows, macOS, ChromeOS, Android or Linux, in the same 20 languages.
+Chrome, Edge or Firefox, on Windows, ChromeOS, Android or Linux, in the same 20 languages.
 Like the app, it makes the captions on your own device: the browser downloads a language's model
 once and keeps it, there is no account, audio never leaves your device, and it works offline after
 the first visit. It captions your microphone, the sound of a browser tab (Chrome and Edge) or your
 whole computer's sound (Chrome and Edge on Windows), and can float the captions over other windows
 (Chrome and Edge) or show them on a second screen.
+
+I don't have any Apple devices to test it on, so Macs, iPhones and iPads (and Safari) are untested.
+If something doesn't work there, or anywhere else, please
+[open an issue](https://github.com/Techlm77/NowCaption/issues).
 
 These browser captions started inside [chat.techlm77.co.uk](https://chat.techlm77.co.uk/), an
 invite-only chat, where only its members could use them. Now they are free for everyone. The web
