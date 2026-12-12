@@ -38,11 +38,11 @@ Gear Lever or AppImageUpdate can keep it up to date.
 
 ## Languages
 
-NowCaption understands English out of the box. Seventeen more languages can be downloaded under
+NowCaption understands English out of the box. Nineteen more languages can be downloaded under
 **More options… → Languages**, about 120 MB each:
 
-Chinese (Mandarin), Czech, Danish, Dutch, Finnish, French, German, Greek, Hungarian, Italian,
-Polish, Portuguese, Romanian, Russian, Spanish, Swedish and Ukrainian.
+Chinese (Mandarin), Croatian, Czech, Danish, Dutch, Finnish, French, German, Greek, Hungarian,
+Italian, Polish, Portuguese, Romanian, Russian, Slovak, Spanish, Swedish and Ukrainian.
 
 Chinese (Mandarin) needs NowCaption 1.2.6 or later. It writes Simplified Chinese characters, and
 NowCaption brings its own Chinese font, so they show even on systems that have none and look the
@@ -62,9 +62,8 @@ wrong words in every 100 on everyday speech, less than a fifth of one CPU core, 
 memory and a download under 150 MB. Each one is trained only from freely licensed recordings
 (CC0, CC BY or Apache-2.0).
 
-- **Next:** Slovak.
-- **Planned, roughly in this order:** Croatian, Bulgarian, Turkish, Indonesian, Vietnamese, Catalan
-  and Hindi.
+- **Being trained:** Turkish.
+- **Planned, roughly in this order:** Bulgarian, Indonesian, Vietnamese, Catalan and Hindi.
 - **To try after that:** Estonian, Latvian, Lithuanian, Slovenian, Norwegian (Bokmål), Arabic and
   Persian.
 - **Need a different accuracy check**, like Chinese, which counts wrong characters instead of

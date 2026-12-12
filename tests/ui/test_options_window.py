@@ -401,10 +401,10 @@ class OptionsLanguagesTests(unittest.TestCase):
 
     def test_every_language_is_listed_by_name_with_its_state(self):
         buttons = self.page.language_buttons
-        self.assertEqual(len(buttons), 17)
+        self.assertEqual(len(buttons), 19)
         titles = [b.row.get_title() for b in sorted(buttons.values(), key=lambda b: b.row.get_index())]
         self.assertEqual(titles, sorted(titles))
-        self.assertEqual(titles[:3], ['Chinese (普通话)', 'Czech (Čeština)', 'Danish (Dansk)'])
+        self.assertEqual(titles[:3], ['Chinese (普通话)', 'Croatian (Hrvatski)', 'Czech (Čeština)'])
         fr, de = buttons['fr'], buttons['de']
         self.assertRegex(de.row.get_subtitle(), r'^[0-9]+ MB download$')
         self.assertEqual((de.get.get_label(), de.get.get_visible()), ('Download', True))

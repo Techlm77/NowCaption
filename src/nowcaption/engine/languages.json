@@ -1,6 +1,6 @@
 {
  "catalogue": 2,
- "updated": "2026-12-09",
+ "updated": "2026-12-12",
  "packs": [
   {
    "id": "nowcaption-zh-v1",
@@ -15,6 +15,21 @@
    "cer_youtube": 11.01,
    "cpu_cores": 0.177,
    "ram_mb": 330,
+   "licence": "CC-BY-4.0"
+  },
+  {
+   "id": "nowcaption-hr-v1",
+   "language": "hr",
+   "name": "Croatian",
+   "native": "Hrvatski",
+   "version": 1,
+   "file": "nowcaption-hr-v1.tar.gz",
+   "bytes": 118350536,
+   "sha256": "6c1663e9508f9c526701200753fb208d607904c88c1a588a19d9d4a6e807a6b1",
+   "unpacked_bytes": 129152031,
+   "wer_youtube": 11.53,
+   "cpu_cores": 0.062,
+   "ram_mb": 318,
    "licence": "CC-BY-4.0"
   },
   {
@@ -210,6 +225,21 @@
    "wer_youtube": 13.9,
    "cpu_cores": 0.167,
    "ram_mb": 316,
+   "licence": "CC-BY-4.0"
+  },
+  {
+   "id": "nowcaption-sk-v1",
+   "language": "sk",
+   "name": "Slovak",
+   "native": "Slovenčina",
+   "version": 1,
+   "file": "nowcaption-sk-v1.tar.gz",
+   "bytes": 118337577,
+   "sha256": "d3c07540dd5af9d9fc939b94969c9f049aa7a4baeb6dda48b1417acf3a4df0d5",
+   "unpacked_bytes": 129152841,
+   "wer_youtube": 10.88,
+   "cpu_cores": 0.155,
+   "ram_mb": 317,
    "licence": "CC-BY-4.0"
   },
   {

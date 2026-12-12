@@ -31,6 +31,11 @@ NATIVE = {
     "fi": "Suomi", "fr": "Français", "he": "עברית", "hu": "Magyar", "it": "Italiano",
     "nl": "Nederlands", "pl": "Polski", "pt": "Português", "ro": "Română", "ru": "Русский",
     "sv": "Svenska", "uk": "Українська", "zh": "普通话",
+    "hr": "Hrvatski", "sk": "Slovenčina",
+    # the next languages (the server's queue), so their packs show their own names too
+    "ar": "العربية", "bg": "Български", "ca": "Català", "et": "Eesti", "fa": "فارسی", "hi": "हिन्दी",
+    "id": "Bahasa Indonesia", "ja": "日本語", "ko": "한국어", "lt": "Lietuvių", "lv": "Latviešu",
+    "nb": "Norsk bokmål", "sl": "Slovenščina", "th": "ไทย", "tr": "Türkçe", "vi": "Tiếng Việt",
 }
 # The catalogue format a language needs: 2 for those written without spaces (NowCaption 1.2.6).
 FORMAT = {"ja": 2, "zh": 2}
