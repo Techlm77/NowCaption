@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """The transcript window: earlier sessions under their headings, Find, deleting the history, and
 (1.1.16) live captions searching only their new lines, a caret for the keyboard, and a closed
-window freed. On the test display; no models or audio pipeline are started.
+window freed; and Save's choices: text, or a session as subtitles. On the test display; no models
+or audio pipeline are started.
 
-TranscriptWindowTests come from the first window tests, TranscriptFixTests from 1.1.16, and
-TranscriptScreenTests from the distro test lab's laptop screens.
+TranscriptWindowTests come from the first window tests, TranscriptFixTests from 1.1.16,
+TranscriptScreenTests from the distro test lab's laptop screens, and SaveMenuTests from the
+subtitles feature (2026-12-12).
 """
 import gc
 import re
@@ -343,6 +345,112 @@ class TranscriptScreenTests(unittest.TestCase):
 
     def test_on_a_bigger_screen_it_opens_as_before(self):
         self.assertEqual(self.asked_on(1920, 1080), 720)
+
+
+def menu_items(model):
+    """A menu's items as (label, action, target, submenu items), sections opened out, each
+    labelled section as ('section', label)."""
+    def value(i, name):
+        v = model.get_item_attribute_value(i, name, None)
+        return v and v.unpack()
+    items = []
+    for i in range(model.get_n_items()):
+        section = model.get_item_link(i, nc.Gio.MENU_LINK_SECTION)
+        if section is not None:
+            items += ([('section', value(i, 'label'))] if value(i, 'label') else []) + menu_items(section)
+            continue
+        submenu = model.get_item_link(i, nc.Gio.MENU_LINK_SUBMENU)
+        items.append((value(i, 'label'), value(i, 'action'), value(i, 'target'), submenu and menu_items(submenu)))
+    return items
+
+
+@unittest.skipIf(nc is None, SKIP)
+class SaveMenuTests(unittest.TestCase):
+    """Save offers the transcript as text, or a session as subtitles (SubRip or WebVTT): this one,
+    and any earlier one still kept."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.app = shared_app()
+
+    def setUp(self):
+        self.app.settings.set('history', True)
+        for _, path in nc.engine.history_files():
+            path.unlink()
+        folder = nc.engine.history_dir()
+        folder.mkdir(parents=True, exist_ok=True)
+        now = time.time()
+        nc.engine.history_file(now - 2 * 86400, folder).write_text('[09:00:01] Good morning everyone.\n')
+        nc.engine.history_file(now - 3600, folder).write_text('[13:00:00] Welcome back.\n')
+        self.older, self.newer = [started for started, _ in nc.engine.history_files()]
+        self.window = transcript_window.TranscriptWindow(self.app)
+        self.addCleanup(self.window.destroy)
+        self.saved = []
+        for name in ('save_transcript', 'save_subtitles'):
+            patcher = patch.object(self.app, name, lambda *args, name=name: self.saved.append((name, *args)))
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def tearDown(self):
+        for _, path in nc.engine.history_files():  # the tests after these expect no earlier sessions
+            path.unlink()
+
+    def test_save_offers_text_then_subtitles_of_this_session_or_an_earlier_one(self):
+        heading = transcript_window.session_heading
+
+        def sessions(kind):
+            return [('This session', 'transcript.save-subtitles', kind, None),
+                    ('section', 'Earlier sessions'),
+                    (heading(self.newer), 'transcript.save-earlier-subtitles', (kind, self.newer), None),
+                    (heading(self.older), 'transcript.save-earlier-subtitles', (kind, self.older), None)]
+        self.assertEqual(menu_items(self.window.save_menu),
+                         [('Text…', 'transcript.save-text', None, None),
+                          ('Subtitles (SRT)', None, None, sessions('srt')),
+                          ('Subtitles (WebVTT)', None, None, sessions('vtt'))])
+
+    def test_with_no_earlier_sessions_each_kind_saves_this_session_at_once(self):
+        for _, path in nc.engine.history_files():
+            path.unlink()
+        self.window.reload()
+        self.assertEqual(menu_items(self.window.save_menu),
+                         [('Text…', 'transcript.save-text', None, None),
+                          ('Subtitles (SRT)…', 'transcript.save-subtitles', 'srt', None),
+                          ('Subtitles (WebVTT)…', 'transcript.save-subtitles', 'vtt', None)])
+
+    def test_the_save_button_opens_this_menu(self):
+        buttons = []
+        stack = [self.window.get_content()]
+        while stack:
+            widget = stack.pop()
+            if isinstance(widget, nc.Gtk.MenuButton):
+                buttons.append(widget)
+            child = widget.get_first_child()
+            while child:
+                stack.append(child)
+                child = child.get_next_sibling()
+        [save] = [b for b in buttons if b.get_icon_name() == 'document-save-symbolic']
+        self.assertIs(save.get_menu_model(), self.window.save_menu)
+        self.assertEqual(save.get_tooltip_text(), 'Save…')
+
+    def test_this_sessions_subtitles_can_be_saved_once_it_has_a_line(self):
+        w = self.window
+        self.assertFalse(w.actions.lookup_action('save-subtitles').get_enabled(), 'nothing to save yet')
+        self.assertTrue(w.actions.lookup_action('save-earlier-subtitles').get_enabled())
+        self.assertTrue(w.actions.lookup_action('save-text').get_enabled())
+        w.apply('[14:05:20] Hello there.')
+        self.assertTrue(w.actions.lookup_action('save-subtitles').get_enabled())
+        w.apply('')  # Clear this session
+        self.assertFalse(w.actions.lookup_action('save-subtitles').get_enabled())
+
+    def test_each_choice_asks_the_app_to_save_it(self):
+        w = self.window
+        w.apply('[14:05:20] Hello there.')
+        w.activate_action('transcript.save-text', None)
+        w.activate_action('transcript.save-subtitles', nc.GLib.Variant('s', 'srt'))
+        w.activate_action('transcript.save-subtitles', nc.GLib.Variant('s', 'vtt'))
+        w.activate_action('transcript.save-earlier-subtitles', nc.GLib.Variant('(sd)', ('vtt', self.older)))
+        self.assertEqual(self.saved, [('save_transcript',), ('save_subtitles', 'srt'), ('save_subtitles', 'vtt'),
+                                      ('save_subtitles', 'vtt', self.older)])
 
 
 if __name__ == '__main__':

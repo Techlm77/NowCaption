@@ -7,6 +7,7 @@ import logging
 import os
 import tempfile
 import time
+from array import array
 from collections.abc import Callable
 from pathlib import Path
 
@@ -31,6 +32,8 @@ class TranscriptStore:
     kept in memory, so a long session does not make NowCaption grow. The file never has
     a name: other programs cannot open it, and the system deletes it when NowCaption
     exits, even after a crash. If it cannot be created or written, lines stay in memory.
+    Each line's start time stays in memory beside it, to the millisecond (8 bytes a line), for
+    subtitles: the '[HH:MM:SS] ' in front of the line has it only to the second.
 
     With history on (set_history), each line is also appended to the session's history file,
     which only the user can read and which is only created once something is said. If it cannot
@@ -41,6 +44,7 @@ class TranscriptStore:
         """folder: where the unnamed file is made (by default the cache folder, see cache_dir)."""
         self.count = self.size = 0
         self.file, self.memory = None, None
+        self.times = array('d')  # when each line started, in the lines' order
         self.on_warning = on_warning
         self.history, self.history_fd = None, None
         self.history_written = None  # the file this session wrote to: Clear empties it even after history is off
@@ -55,8 +59,9 @@ class TranscriptStore:
             self.memory = []
 
     def append(self, ts: float, text: str) -> None:
-        """A finished line that started at ts (seconds since the epoch)."""
-        line = stamp(ts) + text
+        """A finished line that started at ts (seconds since the epoch). A line break in text
+        becomes a space: each line is one line in the files, so each time stays with its line."""
+        line = stamp(ts) + ' '.join(text.splitlines())
         if self.file is not None:
             data = (line + '\n').encode()
             try:
@@ -69,6 +74,7 @@ class TranscriptStore:
                 self.size += len(data)
         if self.memory is not None:
             self.memory.append(line)
+        self.times.append(ts)
         self.count += 1
         if self.history is not None:
             self._write_history((line + '\n').encode())
@@ -85,9 +91,15 @@ class TranscriptStore:
             return list(self.memory)
         return self._read().splitlines()
 
+    def timed_lines(self) -> list[tuple[float, str]]:
+        """Every line kept so far, oldest first, as (when it started, its text without the time in
+        front): what subtitles are made from."""
+        return [(ts, line.partition('] ')[2]) for ts, line in zip(self.times, self.lines())]
+
     def clear(self) -> None:
         """Forget every line, and empty the history file this session wrote to (Clear)."""
         self.count = self.size = 0
+        self.times = array('d')
         if self.file is not None:
             try:
                 os.ftruncate(self.file.fileno(), 0)  # Clear frees the old text, not just hides it

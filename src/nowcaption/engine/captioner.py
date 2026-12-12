@@ -554,18 +554,28 @@ class Captioner:
     def transcript(self) -> str:
         """Every finished line since start or the last clear, plus the words still being spoken."""
         self.caption_text()  # also formats the live lines when there is no on-screen consumer
-        out = self.store.lines()
+        return '\n'.join(self.store.lines() + [stamp(ts) + text for ts, text in self.pending_lines()])
+
+    def timed_lines(self) -> list[tuple[float, str]]:
+        """What transcript() gives, as (when the line started, its text), the times to the
+        millisecond: what subtitles are made from."""
+        self.caption_text()
+        return self.store.timed_lines() + self.pending_lines()
+
+    def pending_lines(self) -> list[tuple[float, str]]:
+        """The lines not in the store yet, as last shown: the newest finished lines, whose
+        punctuation can still change, then the words still being spoken. Call caption_text() first."""
         pending = [(ts, raw) for ts, _, raw in self.recent[self.settled - self.first:]]
         if self.partial.strip():
             pending.append((self.partial_since or time.time(), self.heard(self.partial.strip())))
-        offset = 0
+        out, offset = [], 0
         for i, (ts, raw) in enumerate(pending):
             # Preserve the entire visible passage even if a punctuation backend
             # changes whitespace: the final line receives all remaining words.
             end = len(self.live) if i == len(pending) - 1 else offset + len(raw.split())
-            out.append(stamp(ts) + unspaced(' '.join(self.live[offset:end])))
+            out.append((ts, unspaced(' '.join(self.live[offset:end]))))
             offset = end
-        return '\n'.join(out)
+        return out
 
     def raw_text(self) -> str:
         """Complete recognised text for optional benchmark tracing, without timestamps.

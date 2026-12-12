@@ -79,6 +79,16 @@ class History:
                 sessions.append((started, text))
         return sessions
 
+    def earlier_session(self, started: float) -> str:
+        """The text of the kept session that started at this time, or '' if it is gone or cannot
+        be read."""
+        path = engine.history_file(started)
+        try:
+            return path.read_text(errors='replace')
+        except OSError as e:
+            LOG.warning('Could not read the transcript %s: %s', path, e)
+            return ''
+
     def full_transcript(self, current: str) -> str:
         """Every kept session and this one, each under its heading, as Copy and Save give it."""
         parts = [f'{session_heading(started)}\n{text}' for started, text in self.earlier_sessions()]

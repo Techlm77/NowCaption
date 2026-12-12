@@ -16,6 +16,7 @@ import ast
 import builtins
 import logging
 import os
+import time
 from pathlib import Path
 from types import SimpleNamespace as NS
 
@@ -28,8 +29,8 @@ ROOT = Path(__file__).resolve().parents[2]  # the repository
 
 # The methods the tests run, of each class in its source file under src/nowcaption.
 METHODS = {
-    ('NowCaption', 'app.py'): ['earlier_sessions', 'history_days', 'on_shutdown', 'save_transcript',
-                               'threads_finished'],
+    ('NowCaption', 'app.py'): ['earlier_sessions', 'history_days', 'on_shutdown', 'save_subtitles',
+                               'save_transcript', 'threads_finished'],
     ('CaptionWindow', 'ui/caption_window/window.py'): ['box_height', 'caption_height', 'clear_failure',
                                                        'disconnect_monitors', 'end_status', 'on_monitor_geometry',
                                                        'render', 'show_failure', 'show_footer', 'show_status',
@@ -38,8 +39,9 @@ METHODS = {
                                             'capture_started', 'chosen_source', 'clear_transcript', 'on_source',
                                             'on_source_app', 'on_worker', 'retry_capture', 'retry_recognition',
                                             'start_capture', 'stop', 'threads_finished'],
-    ('History', 'control/history.py'): ['earlier_sessions', 'full_transcript', 'history_days'],
-    ('Saving', 'control/saving.py'): ['save_transcript', 'start_save', 'write_transcript'],
+    ('History', 'control/history.py'): ['earlier_session', 'earlier_sessions', 'full_transcript', 'history_days'],
+    ('Saving', 'control/saving.py'): ['ask_where', 'save_subtitles', 'save_transcript', 'session_start', 'start_save',
+                                      'write_file', 'write_subtitles', 'write_transcript'],
     ('Quitting', 'control/quitting.py'): ['begin_save', 'finish_save', 'on_window_close', 'request_quit'],
 }
 
@@ -90,7 +92,7 @@ def global_names(function):
 
 
 def load_app_methods():
-    context = {'os': os, 'engine': engine,
+    context = {'os': os, 'time': time, 'engine': engine,
                'session_heading': lambda started: 'Thursday 23 October 2026, 14:05',
                'LOG': logging.getLogger('nowcaption'),
                'GLib': NS(timeout_add_seconds=lambda *a: 1, source_remove=lambda *a: None),
@@ -144,7 +146,7 @@ def app_with_fakes():
     a.started = 1792760700.0
     a.listening = collaborator('Listening', a, worker=None, ready=False, paused=False, source_gen=0, ui_gen=0,
                                capture_failures=0, recognition_failures=0, retry_id=None,
-                               recognition_retry_id=None, recognition_retry_token=0)
+                               recognition_retry_id=None, recognition_retry_token=0, cleared=None)
     a.history = collaborator('History', a, history_path=engine.history_file(a.started))
     a.saving = collaborator('Saving', a, save_queues={})
     a.quitting = collaborator('Quitting', a, pending_saves=0, quit_requested=False, fading_out=False)

@@ -3,8 +3,10 @@
 to one file finish in order. The application's own methods (support/app_loader.py) with
 asynchronous fake files; no GTK.
 
-SaveTests come from 1.0.4, FailedExportTests from 1.1.2, OrderedSaveTests from 1.1.5.
+SaveTests come from 1.0.4, FailedExportTests from 1.1.2, OrderedSaveTests from 1.1.5, and
+SubtitleSaveTests from the subtitles feature (2026-12-12).
 """
+import time
 import unittest
 from types import SimpleNamespace as NS
 from unittest.mock import patch
@@ -251,6 +253,137 @@ class OrderedSaveTests(unittest.TestCase):
         self.complete(0)
         self.complete(1)
         self.assertEqual(self.disk[uri], b'Thursday 23 October 2026, 14:05\nnewer\n')  # with its heading since 1.1.9
+        self.assertEqual(self.app.quitting.pending_saves, 0)
+
+
+class SubtitleSaveTests(unittest.TestCase):
+    """Save as subtitles: this session from the worker's lines with their times, an earlier one
+    from its history file, named and timed from when it started (or this one was cleared)."""
+
+    def setUp(self):
+        self.holder = SaveTests()
+        self.holder.setUp()
+        self.addCleanup(self.holder.tearDown)
+        self.app = self.holder.app
+        self.started = self.app.started
+        self.holder.glib.DateTime.new_from_unix_local = lambda ts: NS(
+            format=lambda pattern: time.strftime(pattern, time.localtime(ts)))
+        self.snapshots = []
+        self.app.listening.worker = NS(snapshot=lambda callback, on_error=None, timed=False:
+                                       self.snapshots.append((callback, on_error, timed)))
+        self.file = self.holder.delayed_file()
+        self.file.get_basename = lambda: 'captions.srt'
+
+    def save(self, kind, started=None):
+        """Save as subtitles, choosing self.file in the dialog; returns what the dialog was given."""
+        dialog, given = NS(save_finish=lambda result: self.file), {}
+        dialog.save = lambda parent, cancellable, chosen: chosen(dialog, None)
+
+        def make(**kwargs):
+            given.update(kwargs)
+            return dialog
+        with patch.dict(APP, Gtk=NS(FileDialog=make)):
+            self.app.saving.save_subtitles(kind, started)
+        return given
+
+    def answer(self, lines):
+        callback, _, timed = self.snapshots.pop()
+        self.assertTrue(timed, 'subtitles ask for the lines with their times')
+        self.app.listening.on_worker('snapshot', (callback, lines))
+
+    def clock(self, ts):
+        return time.strftime('%H:%M:%S', time.localtime(ts))
+
+    def test_this_session_as_subrip_is_timed_from_when_it_started(self):
+        given = self.save('srt')
+        self.assertEqual(given['initial_name'],
+                         time.strftime('Captions %Y-%m-%d %H.%M.srt', time.localtime(self.started)))
+        self.assertEqual(self.app.quitting.pending_saves, 1, 'Quit waits for it')
+        self.answer([(self.started + 2.25, 'Hello there.'), (self.started + 5, 'How are you?')])
+        self.assertEqual(self.file.contents, ('\ufeff1\r\n00:00:01,750 --> 00:00:04,500\r\nHello there.\r\n\r\n'
+                                              '2\r\n00:00:04,500 --> 00:00:06,300\r\nHow are you?\r\n').encode())
+        self.file.callback(self.file, None)
+        self.assertEqual(self.app.window.statuses[-1],
+                         f'Subtitles saved to captions.srt. Their times count from {self.clock(self.started)}.')
+        self.assertEqual(self.app.quitting.pending_saves, 0)
+
+    def test_webvtt_says_what_its_times_count_from(self):
+        self.save('vtt')
+        self.answer([(self.started + 2, 'Hello <there> & you.')])
+        note = engine.times_note(self.started)
+        self.assertEqual(self.file.contents.decode(),
+                         f'WEBVTT\n\nNOTE {note}\n\n1\n00:00:01.500 --> 00:00:03.833\nHello &lt;there&gt; &amp; you.\n')
+        self.file.callback(self.file, None)
+
+    def test_after_clear_the_times_count_from_the_clear(self):
+        cleared = []
+        self.app.listening.worker.clear = cleared.append
+        self.app.listening.ready = False  # no capture to start again
+        before = time.time()
+        self.app.listening.clear_transcript()
+        self.assertEqual(len(cleared), 1)
+        when = self.app.listening.cleared
+        self.assertTrue(before <= when <= time.time())
+        given = self.save('vtt')
+        self.assertEqual(given['initial_name'], time.strftime('Captions %Y-%m-%d %H.%M.vtt', time.localtime(when)))
+        self.answer([(when + 3, 'After the clear.')])
+        text = self.file.contents.decode()
+        self.assertIn(f'NOTE {engine.times_note(when, cleared=True)}', text)
+        self.assertIn('00:00:02.500 --> ', text)
+        self.file.callback(self.file, None)
+
+    def test_an_earlier_session_comes_from_its_history_file_without_the_worker(self):
+        earlier = self.started - 86400
+        path = engine.history_file(earlier)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        self.addCleanup(path.unlink)
+        path.write_text(f'{engine.stamp(earlier + 8)}Good morning.\n{engine.stamp(earlier + 11)}Shall we begin?\n')
+        self.app.listening.worker = None
+        given = self.save('srt', earlier)
+        self.assertEqual(given['initial_name'], time.strftime('Captions %Y-%m-%d %H.%M.srt', time.localtime(earlier)))
+        self.assertEqual(self.file.contents, ('\ufeff1\r\n00:00:08,000 --> 00:00:11,000\r\nGood morning.\r\n\r\n'
+                                              '2\r\n00:00:11,000 --> 00:00:13,000\r\nShall we begin?\r\n').encode())
+        self.file.callback(self.file, None)
+        self.assertIn(f'Their times count from {self.clock(earlier)}.', self.app.window.statuses[-1])
+
+    def test_an_empty_session_says_so_and_writes_nothing(self):
+        self.save('srt')
+        self.app.quitting.request_quit()  # Quit waits for it, and then goes ahead
+        self.answer([])
+        self.assertIsNone(self.file.contents)
+        self.assertIn('Nothing to save yet.', self.app.window.statuses)
+        self.assertEqual(self.app.quitting.pending_saves, 0)
+        self.assertEqual(self.app.quits, 1)
+
+    def test_a_failed_snapshot_says_the_subtitles_were_not_saved_and_cancels_a_waiting_quit(self):
+        self.save('srt')
+        self.app.quitting.request_quit()
+        _, on_error, _ = self.snapshots.pop()
+        self.app.listening.on_worker('snapshot-error', (on_error, 'export failed'))
+        self.assertEqual(self.app.window.statuses[-1], 'Could not save the subtitles: export failed')
+        self.assertEqual(self.app.quitting.pending_saves, 0)
+        self.assertFalse(self.app.quitting.quit_requested)
+        self.assertEqual(self.app.quits, 0)
+
+    def test_a_failed_write_says_the_subtitles_were_not_saved(self):
+        self.file = self.holder.delayed_file(fail=True)
+        self.save('srt')
+        self.answer([(self.started + 1, 'Hello.')])
+        self.file.callback(self.file, None)
+        self.assertEqual(self.app.window.statuses[-1], 'Could not save the subtitles: disk full')
+
+    def test_lines_that_cannot_be_made_into_subtitles_release_the_save(self):
+        self.save('srt')
+        self.app.quitting.request_quit()
+        self.answer([(self.started + 1, 12345)])  # not text: making the cues fails
+        self.assertIsNone(self.file.contents)
+        self.assertIn('Could not save the subtitles: ', self.app.window.statuses[-1])
+        self.assertEqual(self.app.quitting.pending_saves, 0)
+        self.assertFalse(self.app.quitting.quit_requested, 'the user sees why and can try again')
+
+    def test_this_session_needs_the_worker(self):
+        self.app.listening.worker = None
+        self.assertEqual(self.save('srt'), {}, 'no dialog')
         self.assertEqual(self.app.quitting.pending_saves, 0)
 
 

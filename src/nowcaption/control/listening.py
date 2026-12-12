@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import logging
 import os
+import time
 from typing import TYPE_CHECKING
 
 from gi.repository import GLib
@@ -37,6 +38,7 @@ class Listening:
         self.retry_id = None
         self.recognition_retry_id = None
         self.recognition_retry_token = 0
+        self.cleared = None  # when this session was last cleared: its subtitles count from then
         self.capture = engine.Capture(
             on_audio=lambda gen, pcm: self.worker.feed(gen, pcm),
             on_started=lambda gen: GLib.idle_add(self.capture_started, gen),
@@ -119,6 +121,7 @@ class Listening:
             self.cancel_recognition_retry(reset=True)
             self.ui_gen += 1  # captions already on their way from before the clear are dropped
             self.worker.clear(self.ui_gen)
+            self.cleared = time.time()
             self.app.window.show_text('')
             # Discard pre-Clear audio buffered in GStreamer as well as in recognition.
             if self.ready:
