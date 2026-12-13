@@ -105,6 +105,10 @@ Fedora 44, Fedora 45 and Tumbleweed containers and lab VMs (notes in the lab's
   (`createrepo_c --baseurl`): dnf5 honours it (tested against github.com itself, with its real
   redirect), zypper does not (it asks for the package under the baseurl and gets a 404). So
   everything is on GitHub, in one release per repository.
+- A repository's release is created once, by the first publishing run, and its tag goes on the
+  default branch's newest commit: GITHUB_TOKEN may not tag an older commit whose workflow files
+  differ from it (the first run, on 1.2.13, got 403 "Resource not accessible by integration"
+  after main moved on during the run). Later runs only replace the release's files.
 - GitHub Pages is not used: this repository's site serves the Flatpak repository.
 
 **The repositories and the key.**
