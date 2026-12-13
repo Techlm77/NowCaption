@@ -219,9 +219,8 @@ class RepositoryTests(unittest.TestCase):
         for distro in ('fedora', 'opensuse'):
             self.assertIn(f'`{spaced}`', (RPM / f'{distro}-release-notes.md').read_text(), distro)
         self.assertIn(fedora, readme)
+        self.assertIn(suse, readme)
         self.assertIn(f'`{spaced}`', readme)
-        if 'zypper addrepo' in readme:  # once Tumbleweed's repository is published
-            self.assertIn(suse, readme)
 
 
 class RepoFilesTests(unittest.TestCase):

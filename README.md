@@ -101,6 +101,23 @@ repository that the key did not sign. Updates come with the rest of the system: 
 To uninstall: `sudo dnf remove nowcaption`. For Fedora 44 and 45, x86_64 and aarch64; how the
 package is built and published is in [packaging/rpm](packaging/rpm/).
 
+### openSUSE Tumbleweed
+
+NowCaption has its own zypper repository: not an official openSUSE one, and not on the Open Build
+Service. It is signed with the same key as NowCaption's Flatpak repository. Add it once and
+install:
+
+```sh
+sudo zypper addrepo https://github.com/Techlm77/NowCaption/releases/download/opensuse-repo/repodata/nowcaption.repo
+sudo zypper install nowcaption
+```
+
+zypper shows NowCaption's key and asks whether to trust it: answer `a` (trust always) only if its
+fingerprint is `04FF 7B3C 2EDD 17A3 8227 99E3 4A42 F3B1 1594 45C2`. zypper then installs nothing
+from this repository that the key did not sign. Updates come with the rest of the system:
+`sudo zypper dup`. To uninstall: `sudo zypper remove nowcaption`. For x86_64 and aarch64; the same
+[packaging/rpm](packaging/rpm/).
+
 ## In a web browser
 
 Not on Linux? [web.nowcaption.co.uk](https://web.nowcaption.co.uk/) runs the same speech models in

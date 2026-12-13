@@ -2,7 +2,8 @@
 
 NowCaption's own repositories for **Fedora** (dnf) and **openSUSE Tumbleweed** (zypper), x86_64
 and aarch64. They are not official Fedora or openSUSE repositories, not a COPR and not on the
-Open Build Service. How people add one is in the top-level [README](../../README.md#fedora) and in
+Open Build Service. How people add one is in the top-level [README](../../README.md#fedora) (and
+[openSUSE Tumbleweed](../../README.md#opensuse-tumbleweed)) and in
 each repository's release ([`fedora-repo/repodata`](https://github.com/Techlm77/NowCaption/releases/tag/fedora-repo/repodata),
 [`opensuse-repo/repodata`](https://github.com/Techlm77/NowCaption/releases/tag/opensuse-repo/repodata)),
 whose text is [fedora-release-notes.md](fedora-release-notes.md) or
@@ -63,13 +64,11 @@ Everything else comes from the distribution's own repositories. Language packs g
 - Versions stay numbers and dots, and the package has no `Epoch`. The previous build's packages
   and lists stay in the release until the next update, for anyone whose dnf (`metadata_expire=6h`)
   or zypper read the list just before; older files are deleted.
-- **Tumbleweed waits for a release that works on Python 3.13:** up to 1.2.13, NowCaption stops
-  recognising speech on Python 3.13, Tumbleweed's python3 (Python 3.13's `Thread.__init__` sets
-  `self._handle`, which replaces the recognition worker's own `_handle` method; 3.14 renamed it).
-  The spec's `%check` runs the core tests on it and fails, so the openSUSE legs of the workflow
-  fail and nothing is published for Tumbleweed (Fedora goes on). The first release with the fix
-  publishes `opensuse-repo/repodata` from its tag; add the Tumbleweed commands to the top-level
-  README then (the test checks they match the release text).
+- **Python 3.13:** up to 1.2.13, NowCaption stopped recognising speech on Python 3.13,
+  Tumbleweed's python3 (Python 3.13's `Thread.__init__` sets `self._handle`, which replaced the
+  recognition worker's own `_handle` method; 3.14 renamed it). The spec's `%check` runs the core
+  tests on it and failed, so nothing was published for Tumbleweed before 1.2.14, the first release
+  with the fix.
 
 To build it yourself in a clean container (no signing, nothing installed on the host):
 
