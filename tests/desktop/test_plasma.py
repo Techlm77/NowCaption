@@ -210,13 +210,15 @@ class KeyboardReturnTests(unittest.TestCase):
         kwin = FakeKWin()
         keyboard = plasma.KeyboardReturn(kwin)
         keyboard.give_back()
-        keyboard.give_back()
+        path, name = kwin.calls[1][1][1]
+        with open(path) as f:
+            self.assertIn('var CLOSED = false;', f.read())
+        keyboard.give_back(closed=True)
         methods = [method for method, _ in kwin.calls]
         self.assertEqual(methods, ['unloadScript', 'loadScript', 'start'] * 2)
-        path, name = kwin.calls[1][1][1]
         self.assertEqual(name, plasma.KeyboardReturn.NAME)
         with open(path) as f:
-            self.assertEqual(f.read(), plasma.KEYBOARD_SCRIPT)
+            self.assertEqual(f.read(), plasma.KEYBOARD_SCRIPT % 'true')
 
 
 @unittest.skipUnless(shutil.which('node'), 'Node.js runs the KWin script')
@@ -224,9 +226,9 @@ class KeyboardScriptTests(unittest.TestCase):
     """KEYBOARD_SCRIPT in Node.js, against a workspace as KWin 6 (or 5.27) has it."""
     CAPTIONS = {'id': 'captions', 'caption': '', 'desktopFileName': '', 'normalWindow': True}
 
-    def run_script(self, windows, active='captions', kwin5=False, desktop='d1', activity='a1'):
+    def run_script(self, windows, active='captions', kwin5=False, desktop='d1', activity='a1', closed=False):
         """windows: bottom to top. Returns the id of the active window afterwards."""
-        script = plasma.KEYBOARD_SCRIPT
+        script = plasma.KEYBOARD_SCRIPT % json.dumps(closed)
         harness = (
             f'const KWIN5 = {json.dumps(kwin5)};\n'
             f'const list = {json.dumps(windows)};\n'
@@ -283,6 +285,15 @@ class KeyboardScriptTests(unittest.TestCase):
         self.assertEqual(self.run_script([self.window('elsewhere', desktops=['d2']), dict(self.CAPTIONS)]),
                          'captions')
         self.assertIsNone(self.run_script([self.window('editor')], active=None))
+
+    def test_after_a_window_of_ours_closed_the_keyboard_goes_back_even_if_nothing_has_it(self):
+        """More options closed: KWin hands the keyboard to the captions, which no longer take it."""
+        windows = [self.window('editor'), self.window('options', deleted=True), dict(self.CAPTIONS)]
+        self.assertEqual(self.run_script(windows, active=None, closed=True), 'editor')
+        self.assertEqual(self.run_script(windows, closed=True), 'editor')
+        self.assertEqual(self.run_script(windows, active='editor', closed=True), 'editor')
+        windows = [self.window('editor'), self.window('browser'), dict(self.CAPTIONS)]
+        self.assertEqual(self.run_script(windows, active='editor', closed=True), 'editor')  # the user chose it
 
     def test_kwin_5_has_clients_and_desktop_numbers(self):
         windows = [self.window('editor', desktops=[1]), self.window('elsewhere', desktops=[2]), dict(self.CAPTIONS)]

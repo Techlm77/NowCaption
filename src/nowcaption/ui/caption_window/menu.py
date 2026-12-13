@@ -216,9 +216,27 @@ class CaptionMenu:
 
     def keyboard_back(self) -> bool:
         """After the menu closed, give the keyboard back to the window that had it, unless the menu
-        opened one of NowCaption's own windows (More options, the transcript), which keeps it."""
-        if not self.shown_windows() - self.shown_before:
-            keyboard_return = getattr(self.window.app, 'keyboard_return', None)
-            if keyboard_return:
-                keyboard_return.give_back()
+        opened one of NowCaption's own windows (More options, the transcript), which keeps it until
+        it closes."""
+        if self.window not in self.window.app.get_windows():
+            return False  # the captions were closed meanwhile: NowCaption is quitting
+        opened = self.shown_windows() - self.shown_before
+        if not opened:
+            self.give_back(False)
+        for w in opened:
+            self.watch_closing(w)
+        return False
+
+    def watch_closing(self, w) -> None:
+        """Once a window the menu opened closes, KWin may leave the keyboard with no window."""
+        def hidden(*_):
+            if not w.get_visible():
+                w.disconnect(handler)
+                GLib.timeout_add(KEYBOARD_BACK_MS, self.give_back, True)
+        handler = w.connect('unmap', hidden)  # a window destroyed on closing gives no notify::visible
+
+    def give_back(self, closed: bool) -> bool:
+        keyboard_return = getattr(self.window.app, 'keyboard_return', None)
+        if keyboard_return:
+            keyboard_return.give_back(closed)
         return False

@@ -126,14 +126,17 @@ class FullscreenWatch:
 # one-off KWin script gives the keyboard to the window that had it: the top one on this desktop,
 # as clicking a window raises it. Only while the keyboard is still on the captions (a layer
 # surface, which has no title and no app ID): a window the menu opened, such as More options,
-# keeps it. KWin 6 has activeWindow and window lists of desktops; KWin 5.27 has activeClient and
-# one desktop number per window.
+# keeps it. When that window closes in turn, KWin hands the keyboard to the captions again, which
+# no longer take it, so no window has it: then the script runs again with CLOSED true. KWin 6 has
+# activeWindow and window lists of desktops; KWin 5.27 has activeClient and one desktop number per
+# window.
 KEYBOARD_SCRIPT = """// NowCaption: give the keyboard back after the captions' menu closed.
+var CLOSED = %s;  // true: a window the menu opened has closed, and nothing may have the keyboard
 (function () {
     var six = workspace.activeWindow !== undefined;
     var active = six ? workspace.activeWindow : workspace.activeClient;
-    if (!active || active.caption || active.desktopFileName) {
-        return;  // nothing has it, or a window has it: leave it there
+    if (active ? active.caption || active.desktopFileName : !CLOSED) {
+        return;  // a window has it, or nothing has it and no window of ours closed: leave it there
     }
     function here(w) {
         if (!w.onAllDesktops) {
@@ -172,13 +175,14 @@ class KeyboardReturn:
     def __init__(self, kwin: FullscreenWatch) -> None:
         self.kwin = kwin
 
-    def give_back(self) -> None:
-        """Give the keyboard back to the window that had it before the captions' menu opened.
-        The script from last time is unloaded first: KWin starts only scripts not yet running."""
+    def give_back(self, closed: bool = False) -> None:
+        """Give the keyboard back to the window that had it before the captions' menu opened;
+        closed: a window the menu opened has just closed. The script from last time is unloaded
+        first: KWin starts only scripts not yet running."""
         path = Path(GLib.get_user_data_dir()) / 'nowcaption' / 'kwin-keyboard.js'
         try:
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(KEYBOARD_SCRIPT)
+            path.write_text(KEYBOARD_SCRIPT % json.dumps(closed))
         except OSError as e:
             LOG.warning('Could not write the KWin script: %s', e)
             return

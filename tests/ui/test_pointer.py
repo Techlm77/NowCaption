@@ -134,7 +134,7 @@ class LongPressTests(unittest.TestCase):
         """Count the times the captions ask KWin to give the keyboard back (desktop.KeyboardReturn)."""
         asked = []
         before = self.app.keyboard_return
-        self.app.keyboard_return = NS(give_back=lambda: asked.append(True))
+        self.app.keyboard_return = NS(give_back=lambda closed=False: asked.append('closed' if closed else True))
         self.addCleanup(setattr, self.app, 'keyboard_return', before)
         return asked
 
@@ -161,6 +161,10 @@ class LongPressTests(unittest.TestCase):
         w.menu.popover.popdown()
         self.settle(0.4)
         self.assertEqual(asked, [])
+        opened.close()  # closing it (More options is destroyed), KWin may leave the keyboard with no window
+        self.assertEqual(asked, [])
+        self.settle(0.4)
+        self.assertEqual(asked, ['closed'])
 
     def test_a_long_press_on_a_docked_strip_opens_the_menu_away_from_its_edge(self):
         w = self.window
