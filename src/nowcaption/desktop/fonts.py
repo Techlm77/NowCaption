@@ -26,14 +26,15 @@ CHINESE_FAMILY = 'NowCaption Sans SC'  # NowCaptionSansSC.ttf's family
 
 
 def font_dirs() -> tuple[Path, ...]:
-    """Where NowCaption's fonts are: next to the models of the AppImage ($NOWCAPTION_MODELS), in the
-    Flatpak's or the system's install, or data/fonts in a checkout."""
+    """Where NowCaption's fonts are: next to the models of the AppImage ($NOWCAPTION_MODELS), data/fonts
+    in a checkout (before an installed copy, so a checkout runs with its own), or in the Flatpak's or
+    the system's install."""
     dirs = []
     models = os.environ.get('NOWCAPTION_MODELS')
     if models:
         dirs.append(Path(models).parent / 'fonts')
-    dirs += [Path('/app/share/nowcaption/fonts'), Path('/usr/local/share/nowcaption/fonts'),
-             Path('/usr/share/nowcaption/fonts'), Path(__file__).resolve().parents[3] / 'data' / 'fonts']
+    dirs += [Path(__file__).resolve().parents[3] / 'data' / 'fonts', Path('/app/share/nowcaption/fonts'),
+             Path('/usr/local/share/nowcaption/fonts'), Path('/usr/share/nowcaption/fonts')]
     return tuple(dirs)
 
 
