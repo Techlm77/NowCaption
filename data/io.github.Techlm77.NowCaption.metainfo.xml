@@ -65,6 +65,18 @@
     <color type="primary" scheme_preference="dark">#7a5214</color>
   </branding>
   <releases>
+    <release version="1.2.14" date="2026-12-13">
+      <description>
+        <p>
+          Captions work on Python 3.13 again.
+        </p>
+        <ul>
+          <li>On systems whose Python is 3.13, such as Debian 13 and openSUSE Tumbleweed,
+            NowCaption installed from their packages stopped recognising speech; it works
+            again</li>
+        </ul>
+      </description>
+    </release>
     <release version="1.2.13" date="2026-12-13">
       <description>
         <p>
