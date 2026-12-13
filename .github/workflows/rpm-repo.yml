@@ -1,0 +1,613 @@
+name: RPM repositories
+# Builds NowCaption's RPM package (packaging/rpm/nowcaption.spec) from a release tag for Fedora and
+# for openSUSE Tumbleweed, x86_64 and aarch64, and publishes each, signed, as an rpm-md repository
+# in a GitHub release of its own that stays and is never marked Latest: "fedora-repo/repodata"
+# and "opensuse-repo/repodata". dnf and zypper read <baseurl>/repodata/repomd.xml, and a release's
+# files are served at releases/download/<tag>/<file>, so a tag ending in "/repodata" gives the
+# baseurl .../releases/download/fedora-repo. People add a repository once (README.md, Install) and
+# get updates with the rest of the system; packaging/rpm/README.md explains how it works. Needs the
+# FLATPAK_GPG_PRIVATE_KEY secret: the key that signs the Flatpak repository signs these too.
+#
+#   a v* tag is pushed   build that version and publish it
+#   run by hand          build a tag (the newest v* if none is given); publish only if asked
+#   every Monday         check that Fedora's newest release and Tumbleweed still have a python3
+#                        that the package has bytecode and sherpa-onnx's binding for (the spec's
+#                        pythons_fedora / pythons_opensuse); fails, saying which, when one moved on
+#
+# Each distribution goes through on its own: a failure in one never holds back the other. "build"
+# makes the packages and runs the spec's tests (no key), "test" installs each on every release it
+# is for, "sign" only signs and makes the repository (runs nothing from the source), "publish"
+# alone may write to the releases, and "verify" installs from the published repository as a user.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: App release tag to build, such as v1.2.12 (empty for the newest)
+        type: string
+        default: ''
+      release:
+        description: Package release number (empty for 1 on a new version, else one more than published)
+        type: string
+        default: ''
+      publish:
+        description: Publish them in the fedora-repo/repodata and opensuse-repo/repodata releases
+        type: boolean
+        default: false
+  schedule:
+    - cron: '23 7 * * 1'
+permissions:
+  contents: read
+concurrency:
+  group: rpm-repo
+  cancel-in-progress: false
+env:
+  # The key that signs the packages and the package lists: packaging/arch/nowcaption.asc
+  KEY_FINGERPRINT: 04FF7B3C2EDD17A3822799E34A42F3B1159445C2
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      build: ${{ steps.plan.outputs.build }}
+      publish: ${{ steps.plan.outputs.publish }}
+      version: ${{ steps.plan.outputs.version }}
+      release: ${{ steps.plan.outputs.release }}
+      commit: ${{ steps.plan.outputs.commit }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Decide what to build
+        id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_TAG: ${{ inputs.tag }}
+          INPUT_RELEASE: ${{ inputs.release }}
+          INPUT_PUBLISH: ${{ inputs.publish }}
+          REPO: ${{ github.repository }}
+        run: |
+          fail() { echo "::error::$*"; exit 1; }
+          case $EVENT in
+            push) tag=$REF_NAME publish=true release='' ;;
+            workflow_dispatch) tag=$INPUT_TAG publish=$INPUT_PUBLISH release=$INPUT_RELEASE ;;
+            schedule) tag='' publish=false release='' ;;
+            *) fail "Unexpected event $EVENT" ;;
+          esac
+          # Versions are numbers and dots only (no epoch, letters or '+'): then sort -V orders
+          # them as rpm does, and every file name stays one GitHub keeps as it is.
+          refs=$(git ls-remote --tags "https://github.com/$REPO.git")
+          if [ -z "$tag" ]; then
+            tag=$(awk '{print $2}' <<< "$refs" | sed -n 's|^refs/tags/\(v[0-9.]*\)$|\1|p' |
+                  grep -E '^v[0-9]+(\.[0-9]+)*$' | sort -V | tail -n 1)
+          fi
+          [[ $tag =~ ^v[0-9]+(\.[0-9]+)*$ ]] || fail "Tag '$tag' is not v and a version of numbers and dots"
+          # The commit (an annotated tag's ^{} line, else the tag's own)
+          commit=$(awk -v ref="refs/tags/$tag^{}" '$2 == ref {print $1}' <<< "$refs")
+          [ -n "$commit" ] || commit=$(awk -v ref="refs/tags/$tag" '$2 == ref {print $1}' <<< "$refs")
+          [[ $commit =~ ^[0-9a-f]{40}$ ]] || fail "No tag $tag"
+          version=${tag#v}
+
+          # The newest version-release either repository has published
+          published=''
+          for distro in fedora opensuse; do
+            p=$(python3 packaging/rpm/repo-files.py "https://github.com/$REPO/releases/download/$distro-repo" |
+                awk '$1 == "package" {print $3}' | sort -V | tail -n 1)
+            echo "$distro-repo: ${p:-nothing published}"
+            published="$published${p:+$p }"
+          done
+          newest=$(printf '%s\n' $published | sort -V | tail -n 1)
+          if [ -z "$release" ]; then
+            if [ "${newest%-*}" = "$version" ]; then release=$(( ${newest##*-} + 1 )); else release=1; fi
+          fi
+          [[ $release =~ ^[1-9][0-9]*$ ]] || fail "Package release '$release' is not a whole number from 1"
+          # dnf and zypper only update to a newer version: never publish an older or the same one
+          if [ "$publish" = true ] && [ -n "$newest" ]; then
+            top=$(printf '%s\n' "$newest" "$version-$release" | sort -V | tail -n 1)
+            [ "$top" = "$version-$release" ] && [ "$newest" != "$version-$release" ] ||
+              fail "$version-$release is not newer than the published $newest (set release higher)"
+          fi
+          build=true
+          [ "$EVENT" != schedule ] || build=false
+          {
+            echo "build=$build" "publish=$publish" "version=$version" "release=$release" "commit=$commit" | tr ' ' '\n'
+          } >> "$GITHUB_OUTPUT"
+          {
+            echo "### RPM packages"
+            echo "- Tag: $tag ($commit)"
+            echo "- Published: ${published:-nothing}"
+            echo "- Build: $build, as $version-$release; publish: $publish"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  pythons:
+    # Only on the weekly run: the newest Fedora and Tumbleweed, not pinned on purpose
+    needs: plan
+    if: github.event_name == 'schedule'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - distro: fedora
+            image: fedora:latest
+          - distro: opensuse
+            image: opensuse/tumbleweed:latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    container:
+      image: ${{ matrix.image }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check the distribution's python3
+        env:
+          DISTRO: ${{ matrix.distro }}
+        run: |
+          if command -v dnf >/dev/null; then dnf -y -q install python3 >/dev/null; else zypper -n -q install python3 >/dev/null; fi
+          python=$(python3 -c 'import sys; print("%d.%d" % sys.version_info[:2])')
+          pythons=$(sed -n "s/^%global pythons_$DISTRO //p" packaging/rpm/nowcaption.spec)
+          . /etc/os-release
+          echo "$PRETTY_NAME: Python $python; the package is built for $pythons"
+          [[ " $pythons " == *" $python "* ]] || {
+            echo "::error::$PRETTY_NAME has Python $python, but packaging/rpm/nowcaption.spec's pythons_$DISTRO is '$pythons': add it (and its wheels for both architectures) and publish a rebuild"
+            exit 1
+          }
+
+  sources:
+    needs: plan
+    if: needs.plan.outputs.build == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    container:
+      image: fedora:44@sha256:15da97ed9aa94dd3d92c3925eb89520f6c80e07ea7ee24cba848d1f8b6912b3e
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+      RELEASE: ${{ needs.plan.outputs.release }}
+      COMMIT: ${{ needs.plan.outputs.commit }}
+    steps:
+      - name: Install the tools
+        run: dnf -y install git-core rpmdevtools
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+          path: ci
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ needs.plan.outputs.commit }}
+          path: app
+      - name: The spec for this version, the release's source and the other sources
+        shell: bash
+        run: |
+          set -euo pipefail
+          built=$(git -C app rev-parse HEAD)
+          [ "$built" = "$COMMIT" ] || { echo "::error::Checked out $built, not $COMMIT (v$VERSION)"; exit 1; }
+          mkdir sources
+          cp ci/packaging/rpm/{nowcaption.spec,nowcaption.sh,nowcaption.rpmlintrc} sources/
+          spec=sources/nowcaption.spec
+          # Version and Release from the tag and this run, and one %changelog entry for them,
+          # dated as the release's commit (rpm takes SOURCE_DATE_EPOCH from it)
+          date=$(git -C app log -1 --format=%cd --date=format:'%a %b %d %Y')
+          sed -i -e "s/^Version: .*/Version:        $VERSION/" -e "s/^Release: .*/Release:        $RELEASE%{?dist}/" \
+            -e '/^%changelog$/q' "$spec"
+          printf '* %s Techlm77 <69091432+Techlm77@users.noreply.github.com> - %s-%s\n- NowCaption %s: https://github.com/Techlm77/NowCaption/releases/tag/v%s\n' \
+            "$date" "$VERSION" "$RELEASE" "$VERSION" "$VERSION" >> "$spec"
+          tail -n 4 "$spec"
+          # The release's own files, as GitHub's archive of the tag has them
+          git -C app archive --format=tar.gz --prefix="NowCaption-$VERSION/" -o "../sources/NowCaption-$VERSION.tar.gz" HEAD
+          # Everything else from its address in the spec (its %prep checks each one's sha256)
+          spectool -g -S -C sources "$spec"
+          ls -l sources
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7.0.1
+        with:
+          name: rpm-sources
+          path: sources/
+          if-no-files-found: error
+          retention-days: 7
+
+  build:
+    needs: [plan, sources]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Fedora: built on the oldest Fedora release still supported, for all of them
+          - distro: fedora
+            arch: x86_64
+            runner: ubuntu-24.04
+            image: fedora:44@sha256:15da97ed9aa94dd3d92c3925eb89520f6c80e07ea7ee24cba848d1f8b6912b3e
+          - distro: fedora
+            arch: aarch64
+            runner: ubuntu-24.04-arm
+            image: fedora:44@sha256:15da97ed9aa94dd3d92c3925eb89520f6c80e07ea7ee24cba848d1f8b6912b3e
+          - distro: opensuse
+            arch: x86_64
+            runner: ubuntu-24.04
+            image: opensuse/tumbleweed@sha256:db1bb244ccae8f833e5c7b97cce0e910e6dd4a535c530eeebfc0414a13ba7bd0
+          - distro: opensuse
+            arch: aarch64
+            runner: ubuntu-24.04-arm
+            image: opensuse/tumbleweed@sha256:db1bb244ccae8f833e5c7b97cce0e910e6dd4a535c530eeebfc0414a13ba7bd0
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    container:
+      # A pinned starting point (it is brought up to date below)
+      image: ${{ matrix.image }}
+    env:
+      PACKAGER: Techlm77 <69091432+Techlm77@users.noreply.github.com>
+    steps:
+      - name: Bring the system up to date and install the build tools
+        run: |
+          if command -v dnf >/dev/null; then
+            dnf -y upgrade --refresh
+            dnf -y install @buildsys-build rpmlint 'dnf5-command(builddep)'
+          else
+            zypper -n refresh && zypper -n dup
+            zypper -n install rpm-build rpmlint shadow util-linux
+          fi
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c  # v8.0.1
+        with:
+          name: rpm-sources
+          path: sources
+      - name: Build the packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          # rpmbuild runs as a user of its own; root installs the build dependencies from the
+          # distribution's repositories
+          useradd -m builder
+          top=/home/builder/rpmbuild
+          install -d -o builder "$top" "$top/SOURCES" "$top/SPECS"
+          install -o builder -m644 sources/* "$top/SOURCES/"
+          mv "$top/SOURCES/nowcaption.spec" "$top/SPECS/"
+          spec=$top/SPECS/nowcaption.spec
+          if command -v dnf >/dev/null; then
+            dnf -y builddep "$spec"
+          else
+            mapfile -t deps < <(rpmspec -q --buildrequires "$spec" | tr -d ' ')
+            zypper -n install "${deps[@]}"
+          fi
+          # No dist tag: one package serves every release of the distribution
+          runuser -u builder -- rpmbuild -ba --define "_topdir $top" --define 'dist %{nil}' \
+            --define "packager $PACKAGER" "$spec"
+          mkdir out
+          cp "$top"/RPMS/*/nowcaption-*.rpm out/
+          rpmlint -r "$top/SOURCES/nowcaption.rpmlintrc" "$spec" out/*.rpm "$top"/SRPMS/*.src.rpm | tee rpmlint.txt
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7.0.1
+        with:
+          name: rpm-${{ matrix.distro }}-${{ matrix.arch }}
+          path: out/nowcaption-*.rpm
+          if-no-files-found: error
+          retention-days: 7
+
+  test:
+    # Each package installed on every release it is for, then checked and removed
+    needs: [plan, build]
+    if: ${{ !cancelled() && needs.plan.outputs.build == 'true' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [fedora44, fedora45, tumbleweed]
+        arch: [x86_64, aarch64]
+        include:
+          - target: fedora44
+            distro: fedora
+            image: fedora:44@sha256:15da97ed9aa94dd3d92c3925eb89520f6c80e07ea7ee24cba848d1f8b6912b3e
+          - target: fedora45
+            distro: fedora
+            image: fedora:45@sha256:a7d72ba2745b100a3351087472e5ee7b2450af7cf331e7673007e3817612839c
+          - target: tumbleweed
+            distro: opensuse
+            image: opensuse/tumbleweed@sha256:db1bb244ccae8f833e5c7b97cce0e910e6dd4a535c530eeebfc0414a13ba7bd0
+          - arch: x86_64
+            runner: ubuntu-24.04
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    container:
+      image: ${{ matrix.image }}
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+      TARGET: ${{ matrix.target }}
+      ARCH: ${{ matrix.arch }}
+    steps:
+      - name: Bring the system up to date
+        run: |
+          if command -v dnf >/dev/null; then dnf -y upgrade --refresh; else zypper -n refresh && zypper -n dup; fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ needs.plan.outputs.commit }}
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c  # v8.0.1
+        with:
+          name: rpm-${{ matrix.distro }}-${{ matrix.arch }}
+          path: rpm
+      - name: Install it, test it and remove it
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Not signed yet: the signatures are checked after "sign", by "verify"
+          if command -v dnf >/dev/null; then
+            dnf -y install rpm/nowcaption-*.rpm util-linux shadow-utils
+          else
+            zypper -n install --allow-unsigned-rpm rpm/nowcaption-*.rpm util-linux shadow
+          fi
+          rpm -V nowcaption
+          useradd -m tester
+          cd /tmp
+          # The checks as the launcher runs NowCaption, with its PYTHONPATH and this system's python3
+          runuser -u tester -- sh -c 'eval "$(grep -E "^export PYTHON(PATH|SAFEPATH)=" /usr/bin/nowcaption)" &&
+            exec /usr/bin/python3 "$@"' sh "$GITHUB_WORKSPACE/packaging/arch/smoke-test.py" \
+            "$GITHUB_WORKSPACE/tests/fixtures" --version "$VERSION" --app /usr/share/nowcaption \
+            --vendor /usr/lib64/nowcaption/vendor --models /usr/share/nowcaption/models
+          runuser -u tester -- nowcaption --help
+          if command -v dnf >/dev/null; then dnf -y remove nowcaption; else zypper -n remove nowcaption; fi
+          ! ls -d /usr/share/nowcaption /usr/lib64/nowcaption /usr/bin/nowcaption 2>/dev/null
+          mkdir -p "$GITHUB_WORKSPACE/tested" && touch "$GITHUB_WORKSPACE/tested/$TARGET-$ARCH"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7.0.1
+        with:
+          # What "sign" requires of each package: passed on every release it is for
+          name: tested-${{ matrix.distro }}-${{ matrix.target }}-${{ matrix.arch }}
+          path: tested/
+          if-no-files-found: error
+          retention-days: 7
+
+  sign:
+    needs: [plan, test]
+    if: ${{ !cancelled() && needs.plan.outputs.build == 'true' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - distro: fedora
+            tested: fedora44-x86_64 fedora44-aarch64 fedora45-x86_64 fedora45-aarch64
+          - distro: opensuse
+            tested: tumbleweed-x86_64 tumbleweed-aarch64
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    container:
+      # Pinned: it gets the signing key. Only Fedora's own tools run here (gpg, rpmsign, createrepo_c).
+      image: fedora:44@sha256:15da97ed9aa94dd3d92c3925eb89520f6c80e07ea7ee24cba848d1f8b6912b3e
+    env:
+      DISTRO: ${{ matrix.distro }}
+      TESTED: ${{ matrix.tested }}
+    steps:
+      - name: Install the signing tools (before the key is there)
+        run: dnf -y install rpm-sign createrepo_c gnupg2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c  # v8.0.1
+        with:
+          pattern: rpm-${{ matrix.distro }}-*
+          merge-multiple: true
+          path: repo
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c  # v8.0.1
+        with:
+          pattern: tested-${{ matrix.distro }}-*
+          merge-multiple: true
+          path: tested
+      - name: Check that both packages were built and passed every test
+        shell: bash
+        run: |
+          set -euo pipefail
+          for arch in x86_64 aarch64; do
+            ls repo/nowcaption-*."$arch".rpm >/dev/null || { echo "::error::No $DISTRO package for $arch"; exit 1; }
+          done
+          for t in $TESTED; do
+            [ -e "tested/$t" ] || { echo "::error::The $DISTRO package did not pass its test on $t"; exit 1; }
+          done
+          ls -l repo
+      - name: Import the signing key
+        env:
+          KEY: ${{ secrets.FLATPAK_GPG_PRIVATE_KEY }}
+        run: |
+          test -n "$KEY" || { echo "::error::FLATPAK_GPG_PRIVATE_KEY secret is not set"; exit 1; }
+          printf '%s\n' "$KEY" | gpg --batch --quiet --import
+          fpr=$(gpg --list-secret-keys --with-colons | awk -F: '/^fpr/{print $10; exit}')
+          [ "$fpr" = "$KEY_FINGERPRINT" ] ||
+            { echo "::error::The secret key is $fpr, not $KEY_FINGERPRINT (packaging/arch/nowcaption.asc)"; exit 1; }
+      - name: Sign the packages and make the signed repository
+        working-directory: repo
+        shell: bash
+        run: |
+          set -euo pipefail
+          rpmsign --addsign --define "_openpgp_sign_id $KEY_FINGERPRINT" --define "_gpg_name $KEY_FINGERPRINT" nowcaption-*.rpm
+          # The package list. Its files and the packages are all files of one GitHub release, served
+          # at <baseurl>/repodata/<file>: so the list names the packages as repodata/<file> too.
+          createrepo_c --no-database --location-prefix repodata/ .
+          gpg --batch --yes --local-user "$KEY_FINGERPRINT" --detach-sign --armor repodata/repomd.xml
+          mv repodata/* .
+          rmdir repodata
+          cp ../packaging/arch/nowcaption.asc nowcaption.asc
+          # zypper looks for the key beside repomd.xml under this name
+          cp ../packaging/arch/nowcaption.asc repomd.xml.key
+          cp "../packaging/rpm/$DISTRO.repo" nowcaption.repo
+          ls -l
+      - name: Check every signature as dnf and zypper will, with the published key alone
+        shell: bash
+        run: |
+          set -euo pipefail
+          db=$(mktemp -d)
+          rpmkeys --dbpath "$db" --import repo/nowcaption.asc
+          for rpm in repo/nowcaption-*.rpm; do
+            rpmkeys --dbpath "$db" --checksig -v "$rpm" | tee check.txt
+            # RPM 6 names the key by its fingerprint, RPM 4 by its ID
+            grep -qiE "signature, key (fingerprint: $KEY_FINGERPRINT|ID ${KEY_FINGERPRINT: -16}): OK" check.txt ||
+              { echo "::error::$rpm is not signed by $KEY_FINGERPRINT"; exit 1; }
+          done
+          home=$(mktemp -d)
+          gpg --homedir "$home" --batch --quiet --import repo/nowcaption.asc
+          status=$(gpg --homedir "$home" --status-fd 1 --verify repo/repomd.xml.asc repo/repomd.xml 2>/dev/null || true)
+          grep -q "^\[GNUPG:\] VALIDSIG $KEY_FINGERPRINT " <<< "$status" ||
+            { echo "::error::repomd.xml.asc is not by $KEY_FINGERPRINT"; exit 1; }
+          rm -rf "$db" "$home"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7.0.1
+        with:
+          name: ${{ matrix.distro }}-repo
+          path: repo/
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: [plan, sign]
+    if: ${{ !cancelled() && needs.plan.outputs.publish == 'true' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - distro: fedora
+            title: Fedora repository (dnf)
+          - distro: opensuse
+            title: openSUSE Tumbleweed repository (zypper)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      DISTRO: ${{ matrix.distro }}
+      TITLE: ${{ matrix.title }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c  # v8.0.1
+        with:
+          name: ${{ matrix.distro }}-repo
+          path: repo
+      - name: Check the files
+        run: |
+          # GitHub renames a file whose name has other characters, and dnf would not find it
+          for f in repo/*; do
+            [[ ${f#repo/} =~ ^[A-Za-z0-9_-][A-Za-z0-9._-]*[A-Za-z0-9_-]$ ]] ||
+              { echo "::error::GitHub would rename ${f#repo/}"; exit 1; }
+          done
+          GNUPGHOME=$(mktemp -d)
+          export GNUPGHOME
+          gpg --batch --quiet --import packaging/arch/nowcaption.asc
+          status=$(gpg --batch --status-fd 1 --verify repo/repomd.xml.asc repo/repomd.xml 2>/dev/null || true)
+          grep -q "^\[GNUPG:\] VALIDSIG $KEY_FINGERPRINT " <<< "$status" ||
+            { echo "::error::repomd.xml.asc is not by $KEY_FINGERPRINT"; exit 1; }
+          # Every file the list names is here, with the list's checksum
+          python3 packaging/rpm/repo-files.py --check repo
+      - name: Publish in the release
+        run: |
+          cd repo
+          tag="$DISTRO-repo/repodata"
+          notes="../packaging/rpm/$DISTRO-release-notes.md"
+          # What the repository published so far names: kept one more round, for anyone whose dnf
+          # or zypper read that list before this one (dnf keeps a list for up to 6 hours here)
+          previous=$(python3 ../packaging/rpm/repo-files.py "https://github.com/$GH_REPO/releases/download/$DISTRO-repo" |
+                     awk '{print $2}')
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release edit "$tag" --title "$TITLE" --notes-file "$notes"
+          else
+            # A release of its own that is never Latest: the app's releases stay Latest
+            gh release create "$tag" --title "$TITLE" --notes-file "$notes" --latest=false --target "$GITHUB_SHA"
+          fi
+          # The packages and the lists' parts before repomd.xml, which names them, and its signature
+          mapfile -t first < <(ls | grep -vxF -e repomd.xml -e repomd.xml.asc)
+          gh release upload "$tag" "${first[@]}" --clobber
+          gh release upload "$tag" repomd.xml.asc repomd.xml --clobber
+          keep=$(printf '%s\n' * $previous | sort -u)
+          assets=$(gh release view "$tag" --json assets --jq '.assets[].name')
+          for name in $(grep -vxF -f <(printf '%s\n' "$keep") <<< "$assets" || true); do
+            gh release delete-asset "$tag" "$name" --yes
+          done
+          now=$(gh release view "$tag" --json assets --jq '.assets[].name' | sort)
+          [ -z "$(comm -23 <(printf '%s\n' * | sort) <(printf '%s\n' "$now"))" ] ||
+            { echo "::error::The release is missing some of the new files"; exit 1; }
+          [ -z "$(comm -13 <(printf '%s\n' "$keep") <(printf '%s\n' "$now"))" ] ||
+            { echo "::error::The release holds files that are neither new nor named by the last list"; exit 1; }
+      - name: Keep the newest app release Latest
+        run: |
+          latest=$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)
+          case $latest in
+            v[0-9]*) echo "Latest: $latest" ;;
+            *) app=$(gh release list --exclude-drafts --exclude-pre-releases --limit 200 --json tagName \
+                       --jq '.[].tagName' | grep '^v[0-9]' | sort -V | tail -n 1)
+               gh release edit "$app" --latest ;;
+          esac
+
+  verify:
+    # As a user would: add the repository as its README says, install from it with every signature
+    # check on, run the checks and remove it, on each release
+    needs: [plan, publish]
+    if: ${{ !cancelled() && needs.plan.outputs.publish == 'true' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - distro: fedora
+            image: fedora:44@sha256:15da97ed9aa94dd3d92c3925eb89520f6c80e07ea7ee24cba848d1f8b6912b3e
+          - distro: fedora
+            image: fedora:45@sha256:a7d72ba2745b100a3351087472e5ee7b2450af7cf331e7673007e3817612839c
+          - distro: opensuse
+            image: opensuse/tumbleweed@sha256:db1bb244ccae8f833e5c7b97cce0e910e6dd4a535c530eeebfc0414a13ba7bd0
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    container:
+      image: ${{ matrix.image }}
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+      RELEASE: ${{ needs.plan.outputs.release }}
+      DISTRO: ${{ matrix.distro }}
+    steps:
+      - name: Bring the system up to date
+        run: |
+          if command -v dnf >/dev/null; then
+            dnf -y upgrade --refresh
+            # A container has none of these; Fedora Workstation and KDE have them all
+            dnf -y install dnf5-plugins util-linux shadow-utils
+          else
+            zypper -n refresh && zypper -n dup
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ needs.plan.outputs.commit }}
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+          path: ci
+      - name: Add the repository and install NowCaption, as the README says
+        shell: bash
+        run: |
+          set -euo pipefail
+          # The README's commands exactly (root needs no sudo). dnf and zypper are told not to ask:
+          # they trust the key the .repo file names, which is then checked below.
+          sudo() {
+            case $1 in
+              dnf) shift; dnf -y "$@" ;;
+              zypper) shift; zypper -n --gpg-auto-import-keys "$@" ;;
+              *) "$@" ;;
+            esac
+          }
+          # shellcheck disable=SC2016 # the backticks are the Markdown's
+          commands=$(sed -n '/^```sh$/,/^```$/{/^```/d;p}' "ci/packaging/rpm/$DISTRO-release-notes.md")
+          echo "$commands"
+          eval "$commands"
+          [ "$(rpm -q --qf '%{version}-%{release}' nowcaption)" = "$VERSION-$RELEASE" ]
+          rpm -q --qf '%{RSAHEADER:pgpsig}\n' nowcaption | grep -qi "key ID ${KEY_FINGERPRINT: -16}" ||
+            { echo "::error::The installed package is not signed by $KEY_FINGERPRINT"; exit 1; }
+          # rpm 6 names a key by its fingerprint, rpm 4 by the last 8 digits of it
+          keys=$(rpm -q gpg-pubkey --qf '%{version}\n' | tr 'a-f' 'A-F')
+          grep -qxE "$KEY_FINGERPRINT|${KEY_FINGERPRINT: -8}" <<< "$keys" ||
+            { echo "::error::The key trusted is not $KEY_FINGERPRINT"; exit 1; }
+      - name: Test it and remove it
+        shell: bash
+        run: |
+          set -euo pipefail
+          useradd -m tester
+          cd /tmp
+          runuser -u tester -- sh -c 'eval "$(grep -E "^export PYTHON(PATH|SAFEPATH)=" /usr/bin/nowcaption)" &&
+            exec /usr/bin/python3 "$@"' sh "$GITHUB_WORKSPACE/packaging/arch/smoke-test.py" \
+            "$GITHUB_WORKSPACE/tests/fixtures" --version "$VERSION" --app /usr/share/nowcaption \
+            --vendor /usr/lib64/nowcaption/vendor --models /usr/share/nowcaption/models
+          if command -v dnf >/dev/null; then dnf -y remove nowcaption; else zypper -n remove nowcaption; fi
+          ! ls -d /usr/share/nowcaption /usr/lib64/nowcaption /usr/bin/nowcaption 2>/dev/null

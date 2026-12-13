@@ -1,0 +1,10 @@
+# rpmlint's findings that are expected for this package (rpmlint -r nowcaption.rpmlintrc), on
+# Fedora and openSUSE alike.
+# Bytecode for every Python in the spec's %pythons, so that one build serves each of them
+addFilter("python-pyc-multiple-versions")
+# Libraries NowCaption loads by name (GObject introspection, ctypes), so nothing links to them
+addFilter("explicit-lib-dependency (libadwaita|libgtk4-layer-shell0|libpulse0)")
+# sherpa-onnx's own libraries, kept as upstream built them, private in /usr/lib64/nowcaption
+addFilter("(invalid-soname|no-soname|unstripped-binary-or-object|missing-hash-section) /usr/lib64/nowcaption/vendor/")
+# Licence texts installed both beside the files they cover and in /usr/share/licenses
+addFilter("files-duplicate /usr/share/nowcaption/.*/(OFL\.txt|LICENSE|LABELS-LICENSE\.md) ")

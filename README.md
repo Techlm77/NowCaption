@@ -85,6 +85,22 @@ Flatpak and the AppImage work there. Ubuntu 24.04 has no gtk4-layer-shell, so on
 built on it the captions float everywhere; the AppImage docks on Pop!_OS's COSMIC and on KDE
 Plasma. How the package is built and published is in [packaging/debian](packaging/debian/).
 
+### Fedora
+
+NowCaption has its own dnf repository: not an official Fedora one, and not a COPR. It is signed
+with the same key as NowCaption's Flatpak repository. Add it once and install:
+
+```sh
+sudo dnf config-manager addrepo --from-repofile=https://github.com/Techlm77/NowCaption/releases/download/fedora-repo/repodata/nowcaption.repo
+sudo dnf install nowcaption
+```
+
+dnf asks once whether to import NowCaption's key: answer `y` only if the fingerprint it shows is
+`04FF 7B3C 2EDD 17A3 8227 99E3 4A42 F3B1 1594 45C2`. dnf then installs nothing from this
+repository that the key did not sign. Updates come with the rest of the system: `sudo dnf upgrade`.
+To uninstall: `sudo dnf remove nowcaption`. For Fedora 44 and 45, x86_64 and aarch64; how the
+package is built and published is in [packaging/rpm](packaging/rpm/).
+
 ## In a web browser
 
 Not on Linux? [web.nowcaption.co.uk](https://web.nowcaption.co.uk/) runs the same speech models in

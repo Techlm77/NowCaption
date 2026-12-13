@@ -1,0 +1,10 @@
+[nowcaption]
+name=NowCaption
+baseurl=https://github.com/Techlm77/NowCaption/releases/download/fedora-repo
+type=rpm-md
+enabled=1
+gpgcheck=1
+repo_gpgcheck=1
+gpgkey=https://github.com/Techlm77/NowCaption/releases/download/fedora-repo/repodata/nowcaption.asc
+metadata_expire=6h
+skip_if_unavailable=True

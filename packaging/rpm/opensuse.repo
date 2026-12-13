@@ -1,0 +1,10 @@
+[nowcaption]
+name=NowCaption
+baseurl=https://github.com/Techlm77/NowCaption/releases/download/opensuse-repo
+type=rpm-md
+enabled=1
+autorefresh=1
+gpgcheck=1
+repo_gpgcheck=1
+pkg_gpgcheck=1
+gpgkey=https://github.com/Techlm77/NowCaption/releases/download/opensuse-repo/repodata/nowcaption.asc
