@@ -225,10 +225,12 @@ Linux Mint 22.3 (Cinnamon 6.6, with i386 enabled) and Pop!_OS 24.04 (COSMIC 1.12
 warning from `apt update`, the app found in the desktop's own launcher, 93 to 95 words in 100 right
 on the test clips (from the desktop's sound), the launch options, More options, sound labels on
 screen and in the history, a language downloaded into `~/.local/share/nowcaption/models`, and
-`apt remove` plus the repository's removal leaving nothing behind. The captions float on all four:
-GNOME and Cinnamon (X11) have no layer shell, and on Pop!_OS's COSMIC, which has it, the package has
-no gtk4-layer-shell to use (Ubuntu 24.04 has none). Docking with this package is therefore untested
-on a desktop; Debian 13 and Ubuntu 26.04 with KDE Plasma, Sway or Hyprland would be the ones to try.
+`apt remove` plus the repository's removal leaving nothing behind. The captions float on GNOME
+and on Cinnamon (X11), which have no layer shell. On Pop!_OS's COSMIC they floated with 1.2.14-1;
+with 1.2.14-2, which brings its own gtk4-layer-shell, they **dock** there (the lab's dock check:
+"Docked at the bottom" gives a full-width strip above COSMIC's dock, 94 words in 100 right, all other
+checks passed). Docking with the system's copy (Debian 13 or Ubuntu 26.04 with KDE Plasma, Sway or
+Hyprland) is untested on a desktop; the containers check that it is the copy that loads there.
 
 **GitHub Actions** follows GitHub's [security hardening guide](https://docs.github.com/en/actions/security-for-github-actions/security-guides/security-hardening-for-github-actions),
 as the pacman workflow does: actions pinned by commit, containers by digest; read-only permissions
