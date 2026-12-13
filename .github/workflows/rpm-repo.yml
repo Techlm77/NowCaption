@@ -512,8 +512,11 @@ jobs:
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release edit "$tag" --title "$TITLE" --notes-file "$notes"
           else
-            # A release of its own that is never Latest: the app's releases stay Latest
-            gh release create "$tag" --title "$TITLE" --notes-file "$notes" --latest=false --target "$GITHUB_SHA"
+            # A release of its own that is never Latest: the app's releases stay Latest. Its tag goes
+            # on the default branch's newest commit: GITHUB_TOKEN may not tag an older one whose
+            # workflow files differ from it (403 "Resource not accessible by integration").
+            branch=$(gh api "repos/$GH_REPO" --jq .default_branch)
+            gh release create "$tag" --title "$TITLE" --notes-file "$notes" --latest=false --target "$branch"
           fi
           # The packages and the lists' parts before repomd.xml, which names them, and its signature
           mapfile -t first < <(ls | grep -vxF -e repomd.xml -e repomd.xml.asc)
