@@ -1,0 +1,126 @@
+#!/usr/bin/env python3
+"""Checks a NowCaption package without a display, audio devices or the network: run by the
+PKGBUILD's check() on the files about to be packaged, and on the installed package by
+.github/workflows/arch-repo.yml.
+
+    smoke-test.py FIXTURES [--version V] [--app DIR] [--vendor DIR] [--models DIR]
+
+FIXTURES is tests/fixtures of NowCaption's source (two LibriSpeech clips and their words). With
+PYTHONPATH and NOWCAPTION_MODELS as the launcher (or check()) sets them, it checks that the app,
+its own sherpa-onnx and the models are the ones given, captions the clips through the app's
+caption pipeline and fails above 15% of words wrong, runs the sound model, finds NowCaption's
+Chinese font, and loads every typelib, GStreamer element and library NowCaption uses. Nothing
+is played or recorded.
+"""
+import argparse
+import ctypes
+import json
+import re
+import sys
+import wave
+from pathlib import Path
+
+BLOCK = 1280  # bytes: 40 ms of 16 kHz mono int16, as the app's capture delivers it
+MAX_WER = 0.15
+
+
+def words(text):
+    """Lower-case words, with the abbreviations the punctuation model writes spelt out."""
+    abbr = {'mr': 'mister', 'mrs': 'missus', 'dr': 'doctor', 'st': 'saint'}
+    text = re.sub(r'^\[\d\d:\d\d:\d\d\]\s*', '', text, flags=re.MULTILINE)  # transcript times
+    return [abbr.get(w, w) for w in re.findall(r"[a-z0-9]+(?:'[a-z0-9]+)?", text.lower())]
+
+
+def wer(ref, hyp):
+    """Word error rate: the edit distance between the word lists, over the reference's length."""
+    row = list(range(len(hyp) + 1))
+    for i, r in enumerate(ref, 1):
+        new = [i]
+        for j, h in enumerate(hyp, 1):
+            new.append(min(new[-1] + 1, row[j] + 1, row[j - 1] + (r != h)))
+        row = new
+    return row[-1] / len(ref)
+
+
+def check(ok, message):
+    print(('ok    ' if ok else 'FAIL  ') + message)
+    if not ok:
+        sys.exit(1)
+
+
+def inside(path, folder):
+    return folder is None or Path(path).resolve().is_relative_to(Path(folder).resolve())
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
+    parser.add_argument('fixtures', type=Path)
+    parser.add_argument('--version', help='the version NowCaption must say it is')
+    parser.add_argument('--app', help='the folder nowcaption must be imported from')
+    parser.add_argument('--vendor', help='the folder sherpa_onnx must be imported from')
+    parser.add_argument('--models', help='the folder the models must be found in')
+    args = parser.parse_args()
+
+    import numpy as np
+    import sherpa_onnx
+
+    import nowcaption
+    from nowcaption import engine
+    from nowcaption.desktop import fonts
+
+    check(args.version is None or nowcaption.__version__ == args.version,
+          f'NowCaption {nowcaption.__version__} from {Path(nowcaption.__file__).parent}')
+    check(inside(nowcaption.__file__, args.app), f'nowcaption is in {args.app}')
+    binding = Path(sherpa_onnx.lib._sherpa_onnx.__file__)
+    abi = f'cpython-{sys.version_info.major}{sys.version_info.minor}-'
+    check(abi in binding.name and inside(binding, args.vendor),
+          f'Python {sys.version.split()[0]} loads {binding}')
+    models = engine.models_dir()
+    check(inside(models, args.models), f'speech model in {models}')
+
+    recognizer, punctuation = engine.load_models()
+    check(punctuation is not None, 'punctuation model loads')
+    captioner = engine.Captioner(recognizer, punctuation)
+    refs = json.loads((args.fixtures / 'refs.json').read_text())
+    pause = bytes(int(engine.RATE * 2) * 2)  # 2 s of digital silence after each clip, as between videos
+    for ref in refs:
+        with wave.open(str(args.fixtures / ref['audio'])) as clip:
+            check((clip.getframerate(), clip.getnchannels(), clip.getsampwidth()) == (engine.RATE, 1, 2),
+                  f'{ref["audio"]} is 16 kHz mono 16-bit')
+            pcm = clip.readframes(clip.getnframes()) + pause
+        for i in range(0, len(pcm) - BLOCK + 1, BLOCK):
+            captioner.feed(pcm[i:i + BLOCK])
+    captioner.flush()
+    transcript = captioner.transcript()
+    print(transcript)
+    score = wer([w for ref in refs for w in words(ref['text'])], words(transcript))
+    check(score <= MAX_WER, f'captions: {score:.1%} of words wrong (at most {MAX_WER:.0%})')
+
+    sound_dir = engine.sound_model_dir()
+    check(sound_dir is not None and inside(sound_dir, args.models), f'sound model in {sound_dir}')
+    probabilities = engine.SoundModel().probabilities(np.zeros(engine.RATE, np.float32))
+    check(probabilities.ndim == 1 and probabilities.size > 100, f'sound model gives {probabilities.size} classes')
+
+    found = fonts.own_fonts()
+    check(len(found) == len(fonts.FONTS), f'Chinese font: {", ".join(map(str, found))}')
+
+    import gi
+    for namespace, version in (('Gtk', '4.0'), ('Adw', '1'), ('Gst', '1.0'), ('GstApp', '1.0'),
+                               ('Gtk4LayerShell', '1.0'), ('Pango', '1.0'), ('PangoCairo', '1.0'),
+                               ('GLibUnix', '2.0')):
+        gi.require_version(namespace, version)
+        __import__('gi.repository', fromlist=[namespace])
+    import cairo  # noqa: F401 - the caption box draws with it
+    from gi.repository import Gst
+    Gst.init(None)
+    elements = re.findall(r'(?:^|! )([\w-]+)(?=\s|$)', engine.capture.PIPELINE)  # not the caps
+    missing = [e for e in elements if Gst.ElementFactory.find(e) is None]
+    check(not missing, f'GStreamer elements {", ".join(elements)}' + (f' (missing {missing})' if missing else ''))
+    for library in ('libpulse.so.0', 'libfontconfig.so.1', 'libgtk4-layer-shell.so.0'):
+        ctypes.CDLL(library)
+    check(True, 'typelibs, PyCairo, libpulse, fontconfig and gtk4-layer-shell load')
+    print('PASS')
+
+
+if __name__ == '__main__':
+    main()

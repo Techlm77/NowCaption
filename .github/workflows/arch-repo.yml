@@ -1,0 +1,370 @@
+name: Arch Linux repository
+# Builds NowCaption's pacman package (packaging/arch/PKGBUILD) from a release tag and publishes
+# it, signed, in NowCaption's own pacman repository: the GitHub release "arch-repo", which stays
+# and is never marked Latest. People add the repository once (README.md, Install) and get updates
+# with `sudo pacman -Syu`; packaging/arch/README.md explains how it works. Needs the
+# FLATPAK_GPG_PRIVATE_KEY secret: the key that signs the Flatpak repository signs this one too.
+#
+#   a v* tag is pushed   build that version and publish it
+#   run by hand          build a tag (the newest v* if none is given); publish only if asked
+#   every Monday         rebuild (release + 1) if Arch's Python has moved to a new version since
+#                        the published package was built, for bytecode of the new version; fails
+#                        if the PKGBUILD has no sherpa-onnx binding for it (_pythons)
+#
+# The jobs keep the key apart from the build: "build" runs the PKGBUILD and the tests without the
+# key, "sign" only signs (and runs nothing from the source), "publish" alone may write to the
+# release, and "verify" installs the published package as a user would.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: App release tag to build, such as v1.2.11 (empty for the newest)
+        type: string
+        default: ''
+      pkgrel:
+        description: Package release number (empty for 1 on a new version, else one more than published)
+        type: string
+        default: ''
+      publish:
+        description: Publish it in the arch-repo release
+        type: boolean
+        default: false
+  schedule:
+    - cron: '41 6 * * 1'
+permissions:
+  contents: read
+concurrency:
+  group: arch-repo
+  cancel-in-progress: false
+env:
+  # The key that signs the packages and the package list: packaging/arch/nowcaption.asc
+  KEY_FINGERPRINT: 04FF7B3C2EDD17A3822799E34A42F3B1159445C2
+  RELEASE_TAG: arch-repo
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      build: ${{ steps.plan.outputs.build }}
+      publish: ${{ steps.plan.outputs.publish }}
+      version: ${{ steps.plan.outputs.version }}
+      pkgrel: ${{ steps.plan.outputs.pkgrel }}
+      commit: ${{ steps.plan.outputs.commit }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Decide what to build
+        id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_TAG: ${{ inputs.tag }}
+          INPUT_PKGREL: ${{ inputs.pkgrel }}
+          INPUT_PUBLISH: ${{ inputs.publish }}
+          REPO: ${{ github.repository }}
+        run: |
+          fail() { echo "::error::$*"; exit 1; }
+          case $EVENT in
+            push) tag=$REF_NAME publish=true pkgrel='' ;;
+            workflow_dispatch) tag=$INPUT_TAG publish=$INPUT_PUBLISH pkgrel=$INPUT_PKGREL ;;
+            schedule) tag='' publish=true pkgrel='' ;;
+            *) fail "Unexpected event $EVENT" ;;
+          esac
+          # Versions are numbers and dots only (no epoch, letters or '+'): then sort -V orders them
+          # as pacman's vercmp does, and every file name stays one GitHub keeps as it is.
+          refs=$(git ls-remote --tags "https://github.com/$REPO.git")
+          if [ -z "$tag" ]; then
+            tag=$(awk '{print $2}' <<< "$refs" | sed -n 's|^refs/tags/\(v[0-9.]*\)$|\1|p' |
+                  grep -E '^v[0-9]+(\.[0-9]+)*$' | sort -V | tail -n 1)
+          fi
+          [[ $tag =~ ^v[0-9]+(\.[0-9]+)*$ ]] || fail "Tag '$tag' is not v and a version of numbers and dots"
+          # The commit (an annotated tag's ^{} line, else the tag's own)
+          commit=$(awk -v ref="refs/tags/$tag^{}" '$2 == ref {print $1}' <<< "$refs")
+          [ -n "$commit" ] || commit=$(awk -v ref="refs/tags/$tag" '$2 == ref {print $1}' <<< "$refs")
+          [[ $commit =~ ^[0-9a-f]{40}$ ]] || fail "No tag $tag"
+          version=${tag#v}
+
+          # The published package: its version and the Python it was built with
+          base=https://github.com/$REPO/releases/download/$RELEASE_TAG
+          published='' built_python=''
+          if curl -fsSL -o "$RUNNER_TEMP/nowcaption.db" "$base/nowcaption.db"; then
+            desc=$(zstd -dc "$RUNNER_TEMP/nowcaption.db" | tar -xOf - --wildcards 'nowcaption-*/desc')
+            published=$(awk '$0 == "%VERSION%" {getline; print; exit}' <<< "$desc")
+            file=$(awk '$0 == "%FILENAME%" {getline; print; exit}' <<< "$desc")
+            # .BUILDINFO comes first in a package: read only that far
+            built_python=$({ curl -fsSL "$base/$file" || true; } | { zstd -dc 2>/dev/null || true; } |
+              { tar -xO --occurrence=1 -f - .BUILDINFO 2>/dev/null || true; } |
+              sed -n 's/^installed = python-\([0-9]*\.[0-9]*\)\..*/\1/p' | head -n 1)
+          fi
+          arch_python=$(curl -fsSL https://archlinux.org/packages/core/x86_64/python/json/ |
+                        jq -r .pkgver | cut -d. -f1,2)
+          [[ $arch_python =~ ^3\.[0-9]+$ ]] || fail "Could not read Arch's Python version"
+          pythons=$(bash -c 'source packaging/arch/PKGBUILD && echo "${_pythons[*]}"')
+          [[ " $pythons " == *" ${arch_python/./} "* ]] ||
+            fail "Arch has Python $arch_python, but packaging/arch/PKGBUILD has sherpa-onnx's binding only for CPython $pythons: add the cp${arch_python/./} wheel"
+
+          build=true
+          if [ "$EVENT" = schedule ] && [ "${published%-*}" = "$version" ] && [ "$built_python" = "$arch_python" ]; then
+            build=false
+          fi
+          if [ -z "$pkgrel" ]; then
+            if [ "${published%-*}" = "$version" ]; then pkgrel=$(( ${published##*-} + 1 )); else pkgrel=1; fi
+          fi
+          [[ $pkgrel =~ ^[1-9][0-9]*$ ]] || fail "Package release '$pkgrel' is not a whole number from 1"
+          # pacman only updates to a newer version: never publish an older or the same one
+          if [ "$publish" = true ] && [ "$build" = true ] && [ -n "$published" ]; then
+            newest=$(printf '%s\n' "$published" "$version-$pkgrel" | sort -V | tail -n 1)
+            [ "$newest" = "$version-$pkgrel" ] && [ "$published" != "$version-$pkgrel" ] ||
+              fail "$version-$pkgrel is not newer than the published $published (set pkgrel higher)"
+          fi
+          [ "$build" = true ] || publish=false
+          {
+            echo "build=$build" "publish=$publish" "version=$version" "pkgrel=$pkgrel" "commit=$commit" | tr ' ' '\n'
+          } >> "$GITHUB_OUTPUT"
+          {
+            echo "### Arch package"
+            echo "- Tag: $tag ($commit)"
+            echo "- Published: ${published:-nothing} (built with Python ${built_python:-?}); Arch's Python: $arch_python"
+            echo "- Build: $build, as $version-$pkgrel; publish: $publish"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  build:
+    needs: plan
+    if: needs.plan.outputs.build == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    container:
+      # A pinned starting point (it is brought up to date below)
+      image: archlinux:base-devel@sha256:4ae23828f35c51930f5c86bb48832100e371907cd9762bd1a1ff5dcee6dae062
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+      PKGREL: ${{ needs.plan.outputs.pkgrel }}
+      COMMIT: ${{ needs.plan.outputs.commit }}
+      PACKAGER: Techlm77 <69091432+Techlm77@users.noreply.github.com>
+    steps:
+      - name: Bring the system up to date
+        run: |
+          pacman -Sy --noconfirm --needed archlinux-keyring
+          pacman -Su --noconfirm
+          pacman -S --noconfirm --needed git namcap
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the package
+        shell: bash
+        run: |
+          set -euo pipefail
+          # makepkg runs as a user of its own; root installs the dependencies from Arch's repositories
+          useradd -m builder
+          install -d -o builder build
+          install -o builder -m644 packaging/arch/{PKGBUILD,nowcaption.sh,smoke-test.py} build/
+          cd build
+          sed -i "s/^pkgver=.*/pkgver=$VERSION/; s/^pkgrel=.*/pkgrel=$PKGREL/" PKGBUILD
+          runuser -u builder -- makepkg --printsrcinfo > .SRCINFO
+          mapfile -t deps < <(sed -n 's/^\t\(make\|check\)\{0,1\}depends = //p' .SRCINFO | sort -u)
+          pacman -S --noconfirm --needed "${deps[@]}"
+          runuser -u builder -- env PACKAGER="$PACKAGER" makepkg --noconfirm
+          built=$(runuser -u builder -- git -C src/nowcaption rev-parse HEAD)
+          [ "$built" = "$COMMIT" ] || { echo "::error::Built $built, not $COMMIT (v$VERSION)"; exit 1; }
+          namcap PKGBUILD nowcaption-*.pkg.tar.zst | tee namcap.txt
+          ! grep -q ' E: ' namcap.txt
+      - name: Install it, test it and remove it
+        shell: bash
+        run: |
+          set -euo pipefail
+          pacman -U --noconfirm build/nowcaption-*.pkg.tar.zst
+          # The checks as the launcher runs NowCaption, with its PYTHONPATH
+          cd /tmp
+          runuser -u builder -- sh -c 'eval "$(grep -E "^export PYTHON(PATH|SAFEPATH)=" /usr/bin/nowcaption)" &&
+            exec /usr/bin/python3 "$@"' sh "$GITHUB_WORKSPACE/packaging/arch/smoke-test.py" \
+            "$GITHUB_WORKSPACE/tests/fixtures" --version "$VERSION" --app /usr/share/nowcaption \
+            --vendor /usr/lib/nowcaption/vendor --models /usr/share/nowcaption/models
+          runuser -u builder -- nowcaption --help
+          pacman -Qkk nowcaption
+          pacman -R --noconfirm nowcaption
+          ! ls -d /usr/share/nowcaption /usr/lib/nowcaption /usr/bin/nowcaption 2>/dev/null
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7.0.1
+        with:
+          name: arch-package
+          path: build/nowcaption-*.pkg.tar.zst
+          if-no-files-found: error
+          retention-days: 7
+
+  sign:
+    needs: [plan, build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    container:
+      # Pinned: it gets the signing key. Only Arch's own tools run here (gpg, repo-add, pacman-key).
+      image: archlinux:base@sha256:7ce4d7b3fadf988721f261c0905557907eaa30f6edc3ada279b0515cdfe567bc
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c  # v8.0.1
+        with:
+          name: arch-package
+          path: repo
+      - name: Import the signing key
+        env:
+          KEY: ${{ secrets.FLATPAK_GPG_PRIVATE_KEY }}
+        run: |
+          test -n "$KEY" || { echo "::error::FLATPAK_GPG_PRIVATE_KEY secret is not set"; exit 1; }
+          printf '%s\n' "$KEY" | gpg --batch --quiet --import
+          fpr=$(gpg --list-secret-keys --with-colons | awk -F: '/^fpr/{print $10; exit}')
+          [ "$fpr" = "$KEY_FINGERPRINT" ] ||
+            { echo "::error::The secret key is $fpr, not $KEY_FINGERPRINT (packaging/arch/nowcaption.asc)"; exit 1; }
+      - name: Sign the package and make the signed package list
+        working-directory: repo
+        shell: bash
+        run: |
+          set -euo pipefail
+          pkgs=(nowcaption-*.pkg.tar.zst)
+          [ ${#pkgs[@]} = 1 ] || { echo "::error::Expected one package, got ${pkgs[*]}"; exit 1; }
+          gpg --batch --yes --local-user "$KEY_FINGERPRINT" --detach-sign --no-armor "${pkgs[0]}"
+          # A new list with this package alone, signed (pacman 7 reads the package's .sig beside it)
+          repo-add --sign --key "$KEY_FINGERPRINT" nowcaption.db.tar.zst "${pkgs[0]}"
+          # Release files cannot be links: the names pacman asks for become copies
+          for list in db files; do
+            rm -f "nowcaption.$list" "nowcaption.$list.sig"
+            mv "nowcaption.$list.tar.zst" "nowcaption.$list"
+            mv "nowcaption.$list.tar.zst.sig" "nowcaption.$list.sig"
+          done
+          cp ../packaging/arch/nowcaption.asc .
+          ls -l
+      - name: Check every signature as pacman will, with the published key alone
+        shell: bash
+        run: |
+          set -euo pipefail
+          keyring=$(mktemp -d)
+          pacman-key --gpgdir "$keyring" --init
+          pacman-key --gpgdir "$keyring" --add repo/nowcaption.asc
+          pacman-key --gpgdir "$keyring" --lsign-key "$KEY_FINGERPRINT"
+          for sig in repo/*.sig; do
+            pacman-key --gpgdir "$keyring" --verify "$sig" "${sig%.sig}"
+            status=$(gpg --homedir "$keyring" --status-fd 1 --verify "$sig" "${sig%.sig}" 2>/dev/null || true)
+            grep -q "^\[GNUPG:\] VALIDSIG $KEY_FINGERPRINT " <<< "$status" ||
+              { echo "::error::$sig is not by $KEY_FINGERPRINT"; exit 1; }
+          done
+          rm -rf "$keyring"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7.0.1
+        with:
+          name: arch-repo
+          path: repo/
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: [plan, sign]
+    if: needs.plan.outputs.publish == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c  # v8.0.1
+        with:
+          name: arch-repo
+          path: repo
+      - name: Check the files
+        run: |
+          # GitHub renames a file whose name has other characters, and pacman would not find it
+          for f in repo/*; do
+            [[ ${f#repo/} =~ ^[A-Za-z0-9_-][A-Za-z0-9._-]*[A-Za-z0-9_-]$ ]] ||
+              { echo "::error::GitHub would rename ${f#repo/}"; exit 1; }
+          done
+          GNUPGHOME=$(mktemp -d)
+          export GNUPGHOME
+          gpg --batch --quiet --import packaging/arch/nowcaption.asc
+          for sig in repo/*.sig; do
+            status=$(gpg --batch --status-fd 1 --verify "$sig" "${sig%.sig}" 2>/dev/null || true)
+            grep -q "^\[GNUPG:\] VALIDSIG $KEY_FINGERPRINT " <<< "$status" ||
+              { echo "::error::$sig is not by $KEY_FINGERPRINT"; exit 1; }
+          done
+      - name: Publish in the arch-repo release
+        run: |
+          cd repo
+          pkgs=(nowcaption-*.pkg.tar.zst)
+          pkg=${pkgs[0]}
+          title='Arch Linux repository (pacman)'
+          notes=../packaging/arch/release-notes.md
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release edit "$RELEASE_TAG" --title "$title" --notes-file "$notes"
+          else
+            # A release of its own that is never Latest: the app's releases stay Latest
+            gh release create "$RELEASE_TAG" --title "$title" --notes-file "$notes" --latest=false \
+              --target "$GITHUB_SHA"
+          fi
+          # The package before the list that names it, and older packages only after the new list
+          gh release upload "$RELEASE_TAG" "$pkg" "$pkg.sig" nowcaption.asc --clobber
+          gh release upload "$RELEASE_TAG" nowcaption.db nowcaption.db.sig nowcaption.files \
+            nowcaption.files.sig --clobber
+          assets=$(gh release view "$RELEASE_TAG" --json assets --jq '.assets[].name')
+          old=$(grep -E '^nowcaption-.+\.pkg\.tar\.zst(\.sig)?$' <<< "$assets" |
+                grep -vxF -e "$pkg" -e "$pkg.sig" || true)
+          for name in $old; do gh release delete-asset "$RELEASE_TAG" "$name" --yes; done
+          [ "$(gh release view "$RELEASE_TAG" --json assets --jq '.assets[].name' | sort)" = "$(printf '%s\n' * | sort)" ] ||
+            { echo "::error::The release does not hold exactly the new files"; exit 1; }
+      - name: Keep the newest app release Latest
+        run: |
+          latest=$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)
+          case $latest in
+            v[0-9]*) echo "Latest: $latest" ;;
+            *) app=$(gh release list --exclude-drafts --exclude-pre-releases --limit 200 --json tagName \
+                       --jq '.[].tagName' | grep '^v[0-9]' | sort -V | tail -n 1)
+               gh release edit "$app" --latest ;;
+          esac
+
+  verify:
+    # As a user would: add the repository as its README says, install from it with pacman's
+    # signature checks, run the checks and remove it, on a fresh Arch.
+    needs: [plan, publish]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    container:
+      image: archlinux:base@sha256:7ce4d7b3fadf988721f261c0905557907eaa30f6edc3ada279b0515cdfe567bc
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+      PKGREL: ${{ needs.plan.outputs.pkgrel }}
+    steps:
+      - name: Bring the system up to date
+        run: |
+          pacman -Sy --noconfirm --needed archlinux-keyring
+          pacman -Su --noconfirm
+          # A container's keyring has no local key until this (an installed Arch has one)
+          pacman-key --init
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Add the repository and install NowCaption, as the README says
+        shell: bash
+        run: |
+          set -euo pipefail
+          # The README's commands exactly (root needs no sudo; pacman is told not to ask)
+          sudo() { if [ "$1" = pacman ]; then "$@" --noconfirm; else "$@"; fi; }
+          # shellcheck disable=SC2016 # the backticks are the Markdown's
+          commands=$(sed -n '/^```sh$/,/^```$/{/^```/d;p}' packaging/arch/release-notes.md)
+          echo "$commands"
+          eval "$commands"
+          [ "$(pacman -Q nowcaption)" = "nowcaption $VERSION-$PKGREL" ]
+      - name: Test it and remove it
+        shell: bash
+        run: |
+          set -euo pipefail
+          useradd -m tester
+          cd /tmp
+          runuser -u tester -- sh -c 'eval "$(grep -E "^export PYTHON(PATH|SAFEPATH)=" /usr/bin/nowcaption)" &&
+            exec /usr/bin/python3 "$@"' sh "$GITHUB_WORKSPACE/packaging/arch/smoke-test.py" \
+            "$GITHUB_WORKSPACE/tests/fixtures" --version "$VERSION" --app /usr/share/nowcaption \
+            --vendor /usr/lib/nowcaption/vendor --models /usr/share/nowcaption/models
+          pacman -R --noconfirm nowcaption
+          ! ls -d /usr/share/nowcaption /usr/lib/nowcaption /usr/bin/nowcaption 2>/dev/null

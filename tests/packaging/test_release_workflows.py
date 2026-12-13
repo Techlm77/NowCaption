@@ -92,5 +92,74 @@ class ReleaseWorkflowTests(unittest.TestCase):
         self.assertEqual(log[-1], 'release edit v1.1.16 --latest')  # by version, not by list order
 
 
+    def test_arch_repository_keeps_the_key_apart_and_never_takes_latest(self):
+        workflow = yaml.safe_load((ROOT / '.github/workflows/arch-repo.yml').read_text())
+        on = workflow.get('on', workflow.get(True))  # YAML 1.1 reads a bare on as true
+        self.assertEqual(on['push'], {'tags': ['v*']})
+        self.assertEqual(workflow['permissions'], {'contents': 'read'})
+        jobs = workflow['jobs']
+        self.assertEqual([name for name, job in jobs.items() if 'secrets.' in repr(job)], ['sign'])
+        self.assertEqual([name for name, job in jobs.items() if job.get('permissions', {}).get('contents') == 'write'],
+                         ['publish'])
+        for name, job in jobs.items():
+            if 'container' in job:
+                self.assertRegex(job['container']['image'], r'@sha256:[0-9a-f]{64}$', name)
+            for step in job['steps']:
+                # inputs and event data reach the scripts only through env, never pasted into them
+                self.assertNotIn('${{', step.get('run', ''), name)
+                if step.get('uses', '').startswith('actions/'):
+                    self.assertRegex(step['uses'], r'@[0-9a-f]{40}$', name)
+                if step.get('uses', '').startswith('actions/checkout'):
+                    self.assertIs(step['with']['persist-credentials'], False, name)
+        self.assertEqual(jobs['publish']['if'], "needs.plan.outputs.publish == 'true'")
+        self.assertEqual(jobs['publish']['needs'], ['plan', 'sign'])
+
+    def test_arch_repository_publishes_the_package_before_its_list_and_drops_old_ones(self):
+        jobs = yaml.safe_load((ROOT / '.github/workflows/arch-repo.yml').read_text())['jobs']
+        script = next(s['run'] for s in jobs['publish']['steps'] if 'gh release create' in s.get('run', ''))
+        root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, root)
+        # A fake gh keeping the release's file names in "assets"
+        executable(root / 'bin/gh', '#!/bin/bash\necho "$*" >> "$STATE/log"\n'
+                   'case "$1 $2" in\n'
+                   '"release view") [ -e "$STATE/exists" ] || exit 1\n'
+                   '  if [ "$4" = --json ]; then cat "$STATE/assets"; fi ;;\n'
+                   '"release create") touch "$STATE/exists" ;;\n'
+                   '"release upload") for f in "${@:4}"; do [ "$f" = --clobber ] || basename "$f"; done |\n'
+                   '  sort -u - "$STATE/assets" -o "$STATE/assets" ;;\n'
+                   '"release delete-asset") grep -vxF "$4" "$STATE/assets" > "$STATE/a"; mv "$STATE/a" "$STATE/assets" ;;\n'
+                   'esac\n')
+        new = ['nowcaption-1.2.12-1-x86_64.pkg.tar.zst', 'nowcaption-1.2.12-1-x86_64.pkg.tar.zst.sig',
+               'nowcaption.asc', 'nowcaption.db', 'nowcaption.db.sig', 'nowcaption.files', 'nowcaption.files.sig']
+        (root / 'repo').mkdir()
+        for name in new:
+            (root / 'repo' / name).touch()
+        (root / 'packaging/arch').mkdir(parents=True)
+        (root / 'packaging/arch/release-notes.md').write_text('notes')
+        env = dict(os.environ, PATH=f'{root / "bin"}:{os.environ["PATH"]}', STATE=str(root),
+                   RELEASE_TAG='arch-repo', GITHUB_SHA='abc')
+        for first in (True, False):
+            old = [] if first else ['nowcaption-1.2.11-1-x86_64.pkg.tar.zst', 'nowcaption-1.2.11-1-x86_64.pkg.tar.zst.sig',
+                                    'nowcaption.db', 'nowcaption.asc', 'NowCaption-1.2.11-x86_64.AppImage']
+            (root / 'assets').write_text(''.join(f'{name}\n' for name in sorted(old)))
+            (root / 'log').write_text('')
+            if not first:
+                (root / 'exists').touch()
+            result = subprocess.run(['bash', '-e', '-o', 'pipefail', '-c', script], cwd=root, env=env,
+                                    capture_output=True, text=True, timeout=20)
+            kept = [name for name in old if not name.startswith('nowcaption')]
+            self.assertEqual(result.returncode == 0, not kept, (result.stderr, (root / 'log').read_text()))
+            log = (root / 'log').read_text().splitlines()
+            if first:
+                self.assertIn('--latest=false', next(line for line in log if line.startswith('release create')))
+            self.assertFalse(any(line.startswith('release create') for line in log[1:] if not first))
+            uploads = [i for i, line in enumerate(log) if line.startswith('release upload')]
+            self.assertIn('nowcaption-1.2.12-1-x86_64.pkg.tar.zst ', log[uploads[0]])
+            self.assertIn('nowcaption.db ', log[uploads[1]])
+            deletes = [i for i, line in enumerate(log) if line.startswith('release delete-asset')]
+            self.assertTrue(all(i > uploads[1] for i in deletes), log)
+            self.assertEqual(sorted((root / 'assets').read_text().split()), sorted(new + kept))
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=2)

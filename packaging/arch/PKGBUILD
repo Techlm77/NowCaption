@@ -1,0 +1,159 @@
+# Maintainer: Techlm77 <69091432+Techlm77@users.noreply.github.com>
+#
+# NowCaption's own pacman repository (not an official Arch Linux package, not the AUR). Built from
+# a release tag and signed by .github/workflows/arch-repo.yml, which sets pkgver (from the tag)
+# and pkgrel; see README.md here. The speech engine, sherpa-onnx, is the same pinned build as in the
+# Flatpak and the AppImage (2.0.1: 2.0.4 makes quiet English worse), kept private to NowCaption.
+
+pkgname=nowcaption
+pkgver=1.2.11
+pkgrel=1
+pkgdesc='On-device live captions for desktop audio, one app or the microphone'
+arch=('x86_64')
+url='https://github.com/Techlm77/NowCaption'
+# NowCaption (MIT), the speech model (CC-BY-4.0), sherpa-onnx, the punctuation and sound models
+# (Apache-2.0), the sound names (CC-BY-SA-4.0), the Chinese font (OFL-1.1), ONNX Runtime (MIT) and
+# the copy of alsa-lib inside sherpa-onnx's wheel (LGPL-2.1-or-later).
+license=('MIT AND Apache-2.0 AND CC-BY-4.0 AND CC-BY-SA-4.0 AND OFL-1.1 AND LGPL-2.1-or-later')
+depends=(
+  'fontconfig'             # NowCaption's own Chinese font, added through ctypes
+  'glib2'
+  'glibc'
+  'graphene'
+  'gst-plugins-base-libs'  # audioconvert, audioresample, appsink
+  'gst-plugins-good'       # pulsesrc
+  'gstreamer'
+  'gtk4'
+  'gtk4-layer-shell'       # captions docked or over other windows on Plasma, Hyprland, Sway, ...
+  'hicolor-icon-theme'
+  'libadwaita'
+  'libgcc'                 # these two for sherpa-onnx's libraries
+  'libstdc++'
+  'libpulse'               # one app's sound, through ctypes
+  'pango'
+  'pulse-native-provider'  # the sound server captions are made from (pipewire-pulse or pulseaudio)
+  'python'
+  'python-cairo'
+  'python-gobject'
+  'python-numpy'
+  'sh'                     # /usr/bin/nowcaption
+)
+makedepends=('git')
+# sherpa-onnx's libraries are upstream's builds, kept as they are: nothing to strip or debug
+options=('!strip' '!debug')
+
+_sherpa=2.0.1
+# The CPython versions sherpa-onnx's binding is included for: Arch's Python, and the next one, so
+# the package keeps working when Arch moves to it (Python loads the binding built for itself).
+_pythons=(314 315)
+_pypi=https://files.pythonhosted.org/packages
+_wheels=(
+  "sherpa_onnx_core-$_sherpa-py3-none-manylinux2014_$CARCH.whl"
+  "sherpa_onnx-$_sherpa-cp314-cp314-manylinux2014_$CARCH.manylinux_2_17_$CARCH.whl"
+  "sherpa_onnx-$_sherpa-cp315-cp315-manylinux2014_$CARCH.manylinux_2_17_$CARCH.whl"
+)
+_ort=1.28.2  # the ONNX Runtime inside sherpa-onnx 2.0.1
+source=(
+  "$pkgname::git+$url.git#tag=v$pkgver"
+  "$url/releases/download/models-v4/nowcaption-fastconformer-en-80ms-cc-by-v4.tar.bz2"
+  'https://github.com/k2-fsa/sherpa-onnx/releases/download/punctuation-models/sherpa-onnx-online-punct-en-2024-08-06.tar.bz2'
+  "$url/releases/download/models-sound-v1/nowcaption-sound-ced-tiny-v1.tar.bz2"
+  "onnxruntime-$_ort-LICENSE::https://raw.githubusercontent.com/microsoft/onnxruntime/v$_ort/LICENSE"
+  "onnxruntime-$_ort-ThirdPartyNotices.txt::https://raw.githubusercontent.com/microsoft/onnxruntime/v$_ort/ThirdPartyNotices.txt"
+  'nowcaption.sh'
+  'smoke-test.py'
+)
+source_x86_64=(
+  "$_pypi/py3/s/sherpa-onnx-core/${_wheels[0]}"
+  "$_pypi/cp314/s/sherpa-onnx/${_wheels[1]}"
+  "$_pypi/cp315/s/sherpa-onnx/${_wheels[2]}"
+)
+noextract=("${_wheels[@]}")
+# The tag is checked by the workflow (it must be the commit the workflow was given); everything
+# else is pinned. The models' sums are those in io.github.Techlm77.NowCaption.yml and
+# tools/fetch-models.sh, the wheels' PyPI's (https://pypi.org/pypi/sherpa-onnx/2.0.1/json).
+sha256sums=('SKIP'
+            'caad3a84b9547a4ec4143b668cd1d17acf769ada00fa964d80781c124d1598ef'
+            '9f5e5a72c7d2829635bd074fce92b6bbd5b78da8a52e7ad8ed1be933f366b99d'
+            'c5b1da63b5f3432310598cba93acccadffea2f82b23460c813f1d36423f14ac7'
+            '2f07c72751aed99790b8a4869cf2311df85a860b22ded05fa22803587a48922c'
+            '0e07b95f3a8d6230037707c5c4a2b554d12c4cb67369669ac255635528ffcee2'
+            '69c609ce1fde071dcb08ffef1ef13e73200204908184a89b108ffde34a5162de'
+            '8f45339d63fbeb892a569aeaed0b193386d18806f07d9ab05d26182b67057839')
+sha256sums_x86_64=('f4ee0ab91c4ae596e0e49d7de32522a946295e038a652f1c1884d89014ee4ec2'
+                   '634b9dbdc7f789efa4a3273f8fb94ab0480c9cd5e5be0ca2d9a7f0f090c7da3d'
+                   '12e5bbe8d724de633f9475e882cdb471515c74ea5a88ee7b299ee9080e72da09')
+
+prepare() {
+  # sherpa-onnx's wheels, unpacked together into one private folder (the bindings for each Python
+  # differ only in their file names), without what the Python binding does not use: the wheels'
+  # metadata (it would describe one wheel, not the folder), the sherpa-onnx-cli tool (it needs
+  # Python modules that are not installed), and the C and C++ API with its headers and helpers
+  rm -rf vendor && mkdir vendor
+  local wheel
+  for wheel in "${_wheels[@]}"; do
+    bsdtar -xf "$wheel" -C vendor
+  done
+  rm -rf vendor/*.dist-info vendor/sherpa_onnx/{include,cli.py,__main__.py,_info.py} \
+    vendor/sherpa_onnx/lib/libsherpa-onnx-c{,xx}-api.so
+  local py
+  for py in "${_pythons[@]}"; do
+    [[ -f vendor/sherpa_onnx/lib/_sherpa_onnx.cpython-$py-$CARCH-linux-gnu.so ]] ||
+      { echo "No sherpa-onnx binding for CPython $py in _wheels" >&2; return 1; }
+  done
+}
+
+check() {
+  cd "$pkgname"
+  # NowCaption's core tests: the engine, the app's logic and its scripts, without a display,
+  # audio or the network
+  PYTHONDONTWRITEBYTECODE=1 python tests/run.py
+  # The app, its sherpa-onnx and the models together, with this Python: captions two clips
+  PYTHONDONTWRITEBYTECODE=1 PYTHONSAFEPATH=1 PYTHONPATH="$PWD/src:$srcdir/vendor" \
+    NOWCAPTION_MODELS="$srcdir" python "$srcdir/smoke-test.py" tests/fixtures --version "$pkgver" \
+    --app src --vendor "$srcdir/vendor" --models "$srcdir"
+}
+
+package() {
+  cd "$pkgname"
+  local share="$pkgdir/usr/share/nowcaption" vendor="$pkgdir/usr/lib/nowcaption/vendor"
+
+  install -d "$share" "$vendor"
+  cp -R src/nowcaption "$share/"
+  cp -R "$srcdir"/vendor/. "$vendor/"
+  find "$share" "$vendor" -name __pycache__ -prune -exec rm -rf {} +
+  find "$share" "$vendor" -type d -exec chmod 755 {} +
+  find "$share" "$vendor" -type f -exec chmod 644 {} +
+  find "$vendor" -type f -name '*.so*' -exec chmod 755 {} +
+  # Bytecode for this Python, as the paths it is installed at (checked by hash: makepkg sets
+  # SOURCE_DATE_EPOCH)
+  python -m compileall -q -s "$pkgdir" -p / "$share/nowcaption" "$vendor/sherpa_onnx"
+
+  # The models, the files the app loads and their notices, as in the Flatpak
+  local models="$share/models" model
+  model=nowcaption-fastconformer-en-80ms-cc-by-v4
+  install -Dm644 -t "$models/$model" \
+    "$srcdir/$model"/{tokens.txt,{encoder,decoder,joiner}.int8.onnx,README.md}
+  model=sherpa-onnx-online-punct-en-2024-08-06
+  install -Dm644 -t "$models/$model" "$srcdir/$model"/{model.int8.onnx,bpe.vocab,README.md}
+  model=nowcaption-sound-ced-tiny-v1
+  install -Dm644 -t "$models/$model" \
+    "$srcdir/$model"/{model.int8.onnx,class_labels_indices.csv,LICENSE,LABELS-LICENSE.md,README.md}
+  install -Dm644 -t "$share/fonts" data/fonts/NowCaptionSansSC.ttf data/fonts/OFL.txt
+
+  install -Dm755 "$srcdir/nowcaption.sh" "$pkgdir/usr/bin/nowcaption"
+  install -Dm644 -t "$pkgdir/usr/share/applications" data/io.github.Techlm77.NowCaption.desktop
+  install -Dm644 -t "$pkgdir/usr/share/metainfo" data/io.github.Techlm77.NowCaption.metainfo.xml
+  install -Dm644 -t "$pkgdir/usr/share/icons/hicolor/scalable/apps" \
+    data/icons/io.github.Techlm77.NowCaption.svg
+
+  local licenses="$pkgdir/usr/share/licenses/$pkgname"
+  install -Dm644 -t "$licenses" LICENSE MODEL-LICENSES.md
+  install -Dm644 data/fonts/OFL.txt "$licenses/NowCaptionSansSC-OFL.txt"
+  install -Dm644 "$srcdir/onnxruntime-$_ort-LICENSE" "$licenses/onnxruntime-LICENSE"
+  install -Dm644 "$srcdir/onnxruntime-$_ort-ThirdPartyNotices.txt" \
+    "$licenses/onnxruntime-ThirdPartyNotices.txt"
+  model=nowcaption-sound-ced-tiny-v1
+  install -Dm644 "$srcdir/$model/LICENSE" "$licenses/sound-model-LICENSE"
+  install -Dm644 "$srcdir/$model/LABELS-LICENSE.md" "$licenses/sound-names-LICENSE.md"
+}

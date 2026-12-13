@@ -36,6 +36,24 @@ To uninstall: `flatpak uninstall io.github.Techlm77.NowCaption`.
 Debian 12 and anything newer: on systems older than 2024 it brings its own C library.
 Gear Lever or AppImageUpdate can keep it up to date.
 
+### Arch Linux, CachyOS, EndeavourOS, Manjaro
+
+NowCaption has its own pacman repository: not an official Arch Linux one, and not the AUR. It is
+signed with the same key as NowCaption's Flatpak repository. Add it once and install:
+
+```sh
+curl -fsSL https://github.com/Techlm77/NowCaption/releases/download/arch-repo/nowcaption.asc | sudo pacman-key --add -
+sudo pacman-key --lsign-key 04FF7B3C2EDD17A3822799E34A42F3B1159445C2
+printf '\n[nowcaption]\nSigLevel = Required\nServer = https://github.com/Techlm77/NowCaption/releases/download/arch-repo\n' | sudo tee -a /etc/pacman.conf
+sudo pacman -Syu nowcaption
+```
+
+The second line trusts only NowCaption's key, `04FF 7B3C 2EDD 17A3 8227 99E3 4A42 F3B1 1594 45C2`
+([packaging/arch/nowcaption.asc](packaging/arch/nowcaption.asc)), and pacman then installs nothing
+from this repository that the key did not sign. Updates come with the rest of the system:
+`sudo pacman -Syu`. To uninstall: `sudo pacman -R nowcaption`. For x86_64; how the package is
+built and published is in [packaging/arch](packaging/arch/).
+
 ## In a web browser
 
 Not on Linux? [web.nowcaption.co.uk](https://web.nowcaption.co.uk/) runs the same speech models in

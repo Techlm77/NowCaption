@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""The version is written in three places; a release must update all of them together.
+"""The version is written in four places; a release must update all of them together.
 
 The release workflow names the .flatpak files from pyproject.toml, the About dialog shows
-__init__.py, and software centres show the newest <release> in the metainfo file.
+__init__.py, software centres show the newest <release> in the metainfo file, and the pacman
+package's PKGBUILD has it too (its workflow builds each tag as that tag's version, and a build
+from a checkout as this one).
 """
 import re
 import unittest
@@ -21,6 +23,8 @@ class VersionTests(unittest.TestCase):
                              (ROOT / 'data/io.github.Techlm77.NowCaption.metainfo.xml').read_text())[1]
         self.assertEqual(package, pyproject, '__init__.py and pyproject.toml disagree')
         self.assertEqual(metainfo, pyproject, 'the newest <release> in the metainfo is not this version')
+        pkgver = re.search(r'^pkgver=(.+)$', (ROOT / 'packaging/arch/PKGBUILD').read_text(), re.M)[1]
+        self.assertEqual(pkgver, pyproject, 'packaging/arch/PKGBUILD\'s pkgver is not this version')
 
 
 if __name__ == '__main__':

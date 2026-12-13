@@ -19,8 +19,8 @@ jobs:
           python-version: ${{ matrix.python }}
       - run: python -m pip install 'numpy>=2'
       - run: python tests/run.py
-      - run: python -m compileall -q src tests benchmark tools
-      - run: for script in tools/*.sh tests/*.sh flatpak/*.sh; do sh -n "$script"; done
+      - run: python -m compileall -q src tests benchmark tools packaging
+      - run: for script in tools/*.sh tests/*.sh flatpak/*.sh packaging/*/*.sh; do sh -n "$script"; done
 
   app:
     # The GUI tests (tests/run.py --gui): the real application, and its windows under Xvfb, with
@@ -46,4 +46,4 @@ jobs:
         with:
           python-version: '3.14'
       - run: python -m pip install ruff==0.17.4
-      - run: ruff check --output-format=github src benchmark tools tests
+      - run: ruff check --output-format=github src benchmark tools tests packaging

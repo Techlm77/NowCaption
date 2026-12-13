@@ -52,7 +52,7 @@ class ModelV4Tests(unittest.TestCase):
             self.assertEqual(set(re.findall(r'cc-by-v\d+', text)), {'cc-by-v4'}, name)
 
     def test_nothing_that_builds_or_runs_the_app_names_an_older_model(self):
-        files = subprocess.run(['git', 'ls-files', 'src', 'tools', 'flatpak', '.github', MANIFEST.name],
+        files = subprocess.run(['git', 'ls-files', 'src', 'tools', 'flatpak', 'packaging', '.github', MANIFEST.name],
                                cwd=ROOT, capture_output=True, text=True, check=True).stdout.split()
         self.assertTrue(files)
         for name in files:
