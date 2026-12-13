@@ -25,6 +25,7 @@ from .desktop import (
     Autostart,
     FullscreenWatch,
     GlobalShortcuts,
+    KeyboardReturn,
     PanelFloat,
     add_own_fonts,
     in_flatpak,
@@ -53,6 +54,7 @@ class NowCaption(Adw.Application):
         self.transcript = None  # the transcript window, while it is open
         self.options = None  # the More options window, while it is open
         self.fullscreen_watch = FullscreenWatch(APP_ID)
+        self.keyboard_return = KeyboardReturn(self.fullscreen_watch)  # KDE: after the captions' menu
         self.panel_float = PanelFloat(self.settings)
         self.hidden = False  # the captions were hidden (toggle_captions); they keep captioning
         self.word_list = words.load_words()  # [(heard, write)], edited under More options

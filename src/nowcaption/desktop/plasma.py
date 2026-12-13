@@ -119,6 +119,73 @@ class FullscreenWatch:
             self.call('unloadScript', ('(s)', (self.NAME,)), sync=sync)
 
 
+
+# On KDE Plasma (Wayland), KWin gives the keyboard to the captions while their right-click menu is
+# open, as NowCaption asks, but keeps it there after the menu closes and NowCaption gives it back:
+# the next keys typed go nowhere until the user clicks a window. So once the menu has closed, a
+# one-off KWin script gives the keyboard to the window that had it: the top one on this desktop,
+# as clicking a window raises it. Only while the keyboard is still on the captions (a layer
+# surface, which has no title and no app ID): a window the menu opened, such as More options,
+# keeps it. KWin 6 has activeWindow and window lists of desktops; KWin 5.27 has activeClient and
+# one desktop number per window.
+KEYBOARD_SCRIPT = """// NowCaption: give the keyboard back after the captions' menu closed.
+(function () {
+    var six = workspace.activeWindow !== undefined;
+    var active = six ? workspace.activeWindow : workspace.activeClient;
+    if (!active || active.caption || active.desktopFileName) {
+        return;  // nothing has it, or a window has it: leave it there
+    }
+    function here(w) {
+        if (!w.onAllDesktops) {
+            if (w.desktops !== undefined) {
+                if (w.desktops.indexOf(workspace.currentDesktop) < 0) return false;
+            } else if (w.desktop !== workspace.currentDesktop) {
+                return false;
+            }
+        }
+        return !w.activities || w.activities.length === 0
+            || w.activities.indexOf(workspace.currentActivity) >= 0;
+    }
+    var order = workspace.stackingOrder || [];
+    for (var i = order.length - 1; i >= 0; i--) {
+        var w = order[i];
+        if (w === active || !w.caption || w.deleted || w.minimized || w.keepAbove || w.specialWindow
+                || !(w.normalWindow || w.dialog) || !here(w)) {
+            continue;
+        }
+        if (six) {
+            workspace.activeWindow = w;
+        } else {
+            workspace.activeClient = w;
+        }
+        return;
+    }
+})();
+"""
+
+
+class KeyboardReturn:
+    """Runs KEYBOARD_SCRIPT once, through FullscreenWatch's D-Bus calls to KWin's scripting.
+    Nothing happens where KWin is not running: the calls just fail."""
+    NAME = 'nowcaption-keyboard'
+
+    def __init__(self, kwin: FullscreenWatch) -> None:
+        self.kwin = kwin
+
+    def give_back(self) -> None:
+        """Give the keyboard back to the window that had it before the captions' menu opened.
+        The script from last time is unloaded first: KWin starts only scripts not yet running."""
+        path = Path(GLib.get_user_data_dir()) / 'nowcaption' / 'kwin-keyboard.js'
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(KEYBOARD_SCRIPT)
+        except OSError as e:
+            LOG.warning('Could not write the KWin script: %s', e)
+            return
+        kwin = self.kwin
+        kwin.call('unloadScript', ('(s)', (self.NAME,)), lambda: kwin.call(
+            'loadScript', ('(ss)', (str(path), self.NAME)), lambda: kwin.call('start', None)))
+
 # On KDE Plasma a floating panel stops floating while a window touches it, but Plasma only counts
 # app windows. Docked on the panel's edge, the captions touch it and maximised windows end at the
 # captions instead, so the panel would float on as if nothing touched it. While the captions are

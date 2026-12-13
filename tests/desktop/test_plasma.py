@@ -193,5 +193,100 @@ class PanelsScriptTests(unittest.TestCase):
         self.assertEqual(now, [])
 
 
+
+class FakeKWin:
+    """FullscreenWatch's KWin calls: records each one and answers at once."""
+    def __init__(self):
+        self.calls = []
+
+    def call(self, method, args, done=None, sync=False):
+        self.calls.append((method, args))
+        if done:
+            done()
+
+
+class KeyboardReturnTests(unittest.TestCase):
+    def test_the_script_is_reloaded_and_started_each_time(self):
+        kwin = FakeKWin()
+        keyboard = plasma.KeyboardReturn(kwin)
+        keyboard.give_back()
+        keyboard.give_back()
+        methods = [method for method, _ in kwin.calls]
+        self.assertEqual(methods, ['unloadScript', 'loadScript', 'start'] * 2)
+        path, name = kwin.calls[1][1][1]
+        self.assertEqual(name, plasma.KeyboardReturn.NAME)
+        with open(path) as f:
+            self.assertEqual(f.read(), plasma.KEYBOARD_SCRIPT)
+
+
+@unittest.skipUnless(shutil.which('node'), 'Node.js runs the KWin script')
+class KeyboardScriptTests(unittest.TestCase):
+    """KEYBOARD_SCRIPT in Node.js, against a workspace as KWin 6 (or 5.27) has it."""
+    CAPTIONS = {'id': 'captions', 'caption': '', 'desktopFileName': '', 'normalWindow': True}
+
+    def run_script(self, windows, active='captions', kwin5=False, desktop='d1', activity='a1'):
+        """windows: bottom to top. Returns the id of the active window afterwards."""
+        script = plasma.KEYBOARD_SCRIPT
+        harness = (
+            f'const KWIN5 = {json.dumps(kwin5)};\n'
+            f'const list = {json.dumps(windows)};\n'
+            'const byId = {};\n'
+            'list.forEach(function (w) {\n'
+            '  if (KWIN5) {\n'
+            '    w.desktop = w.desktops ? (w.desktops.length ? w.desktops[0] : -1) : 1;\n'
+            '    delete w.desktops;\n'
+            '  }\n'
+            '  byId[w.id] = w;\n'
+            '});\n'
+            f'let current = byId[{json.dumps(active)}] || null;\n'
+            'const workspace = {stackingOrder: list, currentActivity: '
+            f'{json.dumps(activity)}, currentDesktop: KWIN5 ? 1 : {json.dumps(desktop)}}};\n'
+            'Object.defineProperty(workspace, KWIN5 ? "activeClient" : "activeWindow", '
+            '{get: () => current, set: w => { current = w; }});\n'
+            + script
+            + '\nconsole.log(JSON.stringify(current ? current.id : null));\n')
+        out = subprocess.run(['node', '-e', harness], capture_output=True, text=True, check=True).stdout
+        return json.loads(out)
+
+    def window(self, id, **kw):
+        w = {'id': id, 'caption': id + ' - app', 'desktopFileName': 'org.example.' + id, 'normalWindow': True,
+             'desktops': ['d1'], 'activities': []}
+        w.update(kw)
+        return w
+
+    def test_the_keyboard_goes_back_to_the_top_window(self):
+        windows = [self.window('below'), self.window('editor'), dict(self.CAPTIONS)]
+        self.assertEqual(self.run_script(windows), 'editor')
+
+    def test_a_window_that_has_the_keyboard_keeps_it(self):
+        windows = [self.window('editor'), self.window('options'), dict(self.CAPTIONS)]
+        self.assertEqual(self.run_script(windows, active='options'), 'options')
+
+    def test_panels_minimised_kept_above_and_other_desktops_are_passed_over(self):
+        windows = [self.window('editor'),
+                   self.window('elsewhere', desktops=['d2']),
+                   self.window('other-activity', activities=['a2']),
+                   self.window('minimised', minimized=True),
+                   self.window('picture-in-picture', keepAbove=True),
+                   self.window('panel', specialWindow=True, normalWindow=False),
+                   self.window('menu', normalWindow=False),
+                   dict(self.CAPTIONS)]
+        self.assertEqual(self.run_script(windows), 'editor')
+
+    def test_a_dialog_and_a_window_on_every_desktop_count(self):
+        self.assertEqual(self.run_script([self.window('editor'), self.window('ask', normalWindow=False, dialog=True),
+                                          dict(self.CAPTIONS)]), 'ask')
+        self.assertEqual(self.run_script([self.window('editor'), self.window('sticky', desktops=[], onAllDesktops=True),
+                                          dict(self.CAPTIONS)]), 'sticky')
+
+    def test_nothing_to_give_it_to_changes_nothing(self):
+        self.assertEqual(self.run_script([self.window('elsewhere', desktops=['d2']), dict(self.CAPTIONS)]),
+                         'captions')
+        self.assertIsNone(self.run_script([self.window('editor')], active=None))
+
+    def test_kwin_5_has_clients_and_desktop_numbers(self):
+        windows = [self.window('editor', desktops=[1]), self.window('elsewhere', desktops=[2]), dict(self.CAPTIONS)]
+        self.assertEqual(self.run_script(windows, kwin5=True), 'editor')
+
 if __name__ == '__main__':
     unittest.main(verbosity=2)

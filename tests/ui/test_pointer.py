@@ -110,6 +110,38 @@ class LongPressTests(unittest.TestCase):
         self.assertFalse(w.menu.popover.get_visible())
         self.assertEqual(self.shell.modes[-1], FakeLayerShell.KeyboardMode.NONE)
 
+    def keyboard_returns(self):
+        """Count the times the captions ask KWin to give the keyboard back (desktop.KeyboardReturn)."""
+        asked = []
+        before = self.app.keyboard_return
+        self.app.keyboard_return = NS(give_back=lambda: asked.append(True))
+        self.addCleanup(setattr, self.app, 'keyboard_return', before)
+        return asked
+
+    def test_after_the_menu_closes_the_keyboard_goes_back_to_the_window_that_had_it(self):
+        """KWin keeps the keyboard on the captions after their menu closes (see KEYBOARD_SCRIPT)."""
+        asked, w = self.keyboard_returns(), self.window
+        w.place(100, 50)
+        w.menu.on_menu(None, 1, w.x + 50, w.y + 20)
+        self.settle(0.3)
+        self.assertTrue(w.menu.popover.get_visible())
+        w.menu.popover.popdown()
+        self.assertEqual(asked, [])  # not before KWin has settled after the menu
+        self.settle(0.4)
+        self.assertEqual(asked, [True])
+
+    def test_a_window_the_menu_opened_keeps_the_keyboard(self):
+        asked, w = self.keyboard_returns(), self.window
+        w.place(100, 50)
+        w.menu.on_menu(None, 1, w.x + 50, w.y + 20)
+        self.settle(0.3)
+        opened = nc.Gtk.Window(application=self.app, title='More options')  # as a menu item would
+        self.addCleanup(opened.destroy)
+        opened.present()
+        w.menu.popover.popdown()
+        self.settle(0.4)
+        self.assertEqual(asked, [])
+
     def test_a_long_press_on_a_docked_strip_opens_the_menu_away_from_its_edge(self):
         w = self.window
         self.app.activate_action('position', nc.GLib.Variant('s', 'bottom'))

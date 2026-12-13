@@ -22,6 +22,7 @@ if TYPE_CHECKING:  # for annotations only
     from .window import CaptionWindow
 
 SCREEN_MARGIN = 8  # px the menu keeps from the screen's edges
+KEYBOARD_BACK_MS = 150  # after the menu closes, before the keyboard goes back (KDE)
 
 
 class CaptionMenu:
@@ -30,6 +31,7 @@ class CaptionMenu:
 
     def __init__(self, window: CaptionWindow) -> None:
         self.window = window
+        self.shown_before: set = set()  # NowCaption's other windows on screen when the menu opened
         # NESTED: a submenu opens beside the menu, as a popover of its own, instead of sliding
         # into the menu's place, so the menu stays in view while Appearance's buttons are pressed
         self.popover = Gtk.PopoverMenu.new_from_model_full(Gio.Menu(), Gtk.PopoverMenuFlags.NESTED)
@@ -170,6 +172,7 @@ class CaptionMenu:
             shell = layer_shell.LayerShell
             shell.set_keyboard_mode(win, shell.KeyboardMode.EXCLUSIVE)
             win.docking.hold(True)
+            self.shown_before = self.shown_windows()
         self.point_menu(x, y)
         if win.layer:  # let the compositor apply the keyboard mode first, or KWin closes the menu at once
             GLib.timeout_add(60, self.popup_held)
@@ -192,3 +195,19 @@ class CaptionMenu:
             shell = layer_shell.LayerShell
             shell.set_keyboard_mode(win, shell.KeyboardMode.NONE)
             win.docking.hold(False)
+            # KWin keeps the keyboard on the captions all the same (see desktop.KeyboardReturn); once
+            # it has settled after the menu, hand it to the window that had it
+            GLib.timeout_add(KEYBOARD_BACK_MS, self.keyboard_back)
+
+    def shown_windows(self) -> set:
+        """NowCaption's windows on screen now, other than the captions."""
+        return {w for w in self.window.app.get_windows() if w is not self.window and w.get_visible()}
+
+    def keyboard_back(self) -> bool:
+        """After the menu closed, give the keyboard back to the window that had it, unless the menu
+        opened one of NowCaption's own windows (More options, the transcript), which keeps it."""
+        if not self.shown_windows() - self.shown_before:
+            keyboard_return = getattr(self.window.app, 'keyboard_return', None)
+            if keyboard_return:
+                keyboard_return.give_back()
+        return False
