@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING
 import gi
 
 gi.require_version('Gtk', '4.0')
-from gi.repository import Gdk, Gio, GLib, Gtk
+from gi.repository import Gdk, GLib, Gtk
 
 from ...style import COLOURS, POSITIONS, STEPPERS
 from . import layer_shell
@@ -32,19 +32,30 @@ class CaptionMenu:
     def __init__(self, window: CaptionWindow) -> None:
         self.window = window
         self.shown_before: set = set()  # NowCaption's other windows on screen when the menu opened
-        # NESTED: a submenu opens beside the menu, as a popover of its own, instead of sliding
-        # into the menu's place, so the menu stays in view while Appearance's buttons are pressed
-        self.popover = Gtk.PopoverMenu.new_from_model_full(Gio.Menu(), Gtk.PopoverMenuFlags.NESTED)
+        self.popover: Gtk.PopoverMenu | None = None
         self.update_menu(window.layer and window.monitor_count() > 1)
-        self.popover.set_parent(window.box)
-        self.popover.set_has_arrow(False)
-        self.popover.set_position(Gtk.PositionType.BOTTOM)
-        self.popover.connect('closed', self.on_closed)
 
     def update_menu(self, several_screens: bool) -> None:
         """Set the menu, with the text size, background, text colour and position rows as buttons
-        that keep it open, in the submenus that hold them."""
-        self.popover.set_menu_model(self.window.app.build_menu(several_screens, self.window.layer))
+        that keep it open, in the submenus that hold them.
+
+        A new menu each time, never a new model in the same one: GTK 4.14 (Ubuntu 24.04, and so the
+        AppImage, built there) leaves the old model's menu listening to the popover's position after
+        it is freed, so the next menu opening above instead of below (or beside) used freed memory
+        and could crash NowCaption."""
+        old = self.popover
+        # NESTED: a submenu opens beside the menu, as a popover of its own, instead of sliding
+        # into the menu's place, so the menu stays in view while Appearance's buttons are pressed
+        self.popover = Gtk.PopoverMenu.new_from_model_full(
+            self.window.app.build_menu(several_screens, self.window.layer), Gtk.PopoverMenuFlags.NESTED)
+        self.popover.set_parent(self.window.box)
+        self.popover.set_has_arrow(False)
+        self.popover.set_position(old.get_position() if old else Gtk.PositionType.BOTTOM)
+        self.popover.connect('closed', self.on_closed)
+        if old:
+            if old.get_visible():
+                old.popdown()  # closed: gives the keyboard back
+            old.unparent()
         rows = {name: stepper_row(title, buttons) for name, (title, *buttons) in STEPPERS.items()}
         rows['text-colour'] = colour_row()
         if self.window.layer:  # elsewhere the window manager places the window

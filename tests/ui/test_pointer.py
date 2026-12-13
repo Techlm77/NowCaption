@@ -110,6 +110,26 @@ class LongPressTests(unittest.TestCase):
         self.assertFalse(w.menu.popover.get_visible())
         self.assertEqual(self.shell.modes[-1], FakeLayerShell.KeyboardMode.NONE)
 
+    def test_a_rebuilt_menu_is_a_new_one_and_can_open_above_and_below(self):
+        """GTK 4.14 (Ubuntu 24.04, the AppImage) crashed when a menu given a new model then opened on
+        another side: the menu is built anew instead, and the old one goes."""
+        w = self.window
+        w.place(100, 50)
+        first = w.menu.popover
+        for _ in range(5):  # as Pause captions / Resume captions do
+            w.menu.refresh_menu()
+        self.assertIsNot(w.menu.popover, first)
+        self.assertIsNone(first.get_parent())
+        child, menus = w.box.get_first_child(), []
+        while child:
+            if isinstance(child, nc.Gtk.PopoverMenu):
+                menus.append(child)
+            child = child.get_next_sibling()
+        self.assertEqual(menus, [w.menu.popover])
+        for side in [nc.Gtk.PositionType.TOP, nc.Gtk.PositionType.BOTTOM] * 10:
+            w.menu.popover.set_position(side)
+        self.settle()
+
     def keyboard_returns(self):
         """Count the times the captions ask KWin to give the keyboard back (desktop.KeyboardReturn)."""
         asked = []
