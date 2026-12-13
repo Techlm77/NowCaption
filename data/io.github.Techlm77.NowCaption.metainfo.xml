@@ -65,6 +65,17 @@
     <color type="primary" scheme_preference="dark">#7a5214</color>
   </branding>
   <releases>
+    <release version="1.2.11" date="2026-12-13">
+      <description>
+        <p>
+          Sound labels in Croatian and Slovak.
+        </p>
+        <ul>
+          <li>Sound labels such as [Smijeh] or [Zvonček pri dverách] are written in Croatian and
+            Slovak too, so every caption language has its own names for the sounds</li>
+        </ul>
+      </description>
+    </release>
     <release version="1.2.10" date="2026-12-13">
       <description>
         <p>
