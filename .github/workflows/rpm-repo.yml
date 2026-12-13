@@ -122,6 +122,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
   pythons:
+    name: python3 of ${{ matrix.distro }}
     # Only on the weekly run: the newest Fedora and Tumbleweed, not pinned on purpose
     needs: plan
     if: github.event_name == 'schedule'
@@ -208,6 +209,7 @@ jobs:
           retention-days: 7
 
   build:
+    name: build (${{ matrix.distro }}, ${{ matrix.arch }})
     needs: [plan, sources]
     strategy:
       fail-fast: false
@@ -283,6 +285,7 @@ jobs:
           retention-days: 7
 
   test:
+    name: test (${{ matrix.target }}, ${{ matrix.arch }})
     # Each package installed on every release it is for, then checked and removed
     needs: [plan, build]
     if: ${{ !cancelled() && needs.plan.outputs.build == 'true' }}
@@ -356,6 +359,7 @@ jobs:
           retention-days: 7
 
   sign:
+    name: sign (${{ matrix.distro }})
     needs: [plan, test]
     if: ${{ !cancelled() && needs.plan.outputs.build == 'true' }}
     strategy:
@@ -453,6 +457,7 @@ jobs:
           retention-days: 7
 
   publish:
+    name: publish (${{ matrix.distro }})
     needs: [plan, sign]
     if: ${{ !cancelled() && needs.plan.outputs.publish == 'true' }}
     strategy:
@@ -535,6 +540,7 @@ jobs:
           esac
 
   verify:
+    name: verify (${{ matrix.target }})
     # As a user would: add the repository as its README says, install from it with every signature
     # check on, run the checks and remove it, on each release
     needs: [plan, publish]
@@ -543,11 +549,14 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - distro: fedora
+          - target: fedora44
+            distro: fedora
             image: fedora:44@sha256:15da97ed9aa94dd3d92c3925eb89520f6c80e07ea7ee24cba848d1f8b6912b3e
-          - distro: fedora
+          - target: fedora45
+            distro: fedora
             image: fedora:45@sha256:a7d72ba2745b100a3351087472e5ee7b2450af7cf331e7673007e3817612839c
-          - distro: opensuse
+          - target: tumbleweed
+            distro: opensuse
             image: opensuse/tumbleweed@sha256:db1bb244ccae8f833e5c7b97cce0e910e6dd4a535c530eeebfc0414a13ba7bd0
     runs-on: ubuntu-24.04
     timeout-minutes: 30
