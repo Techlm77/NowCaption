@@ -159,3 +159,5 @@ The version is written in three places that must agree (`tests/test_version.py` 
 `pyproject.toml`, `src/nowcaption/__init__.py` and the newest `<release>` in
 `data/io.github.Techlm77.NowCaption.metainfo.xml`. Push `main` and wait for CI to pass before
 pushing the `v*` tag; the tag builds the Flatpak and AppImage release files.
+The Debian package ([packaging/debian](packaging/debian/)) has no version of its own to change: its
+workflow takes it from the tag.

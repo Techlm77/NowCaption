@@ -1,16 +1,18 @@
 #!/usr/bin/env python3
 """Checks a NowCaption package without a display, audio devices or the network: run by the
 PKGBUILD's check() on the files about to be packaged, and on the installed package by
-.github/workflows/arch-repo.yml.
+.github/workflows/arch-repo.yml; the Debian package (packaging/debian) uses it in the same way.
 
     smoke-test.py FIXTURES [--version V] [--app DIR] [--vendor DIR] [--models DIR]
+                  [--layer-shell-optional]
 
 FIXTURES is tests/fixtures of NowCaption's source (two LibriSpeech clips and their words). With
 PYTHONPATH and NOWCAPTION_MODELS as the launcher (or check()) sets them, it checks that the app,
 its own sherpa-onnx and the models are the ones given, captions the clips through the app's
 caption pipeline and fails above 15% of words wrong, runs the sound model, finds NowCaption's
 Chinese font, and loads every typelib, GStreamer element and library NowCaption uses. Nothing
-is played or recorded.
+is played or recorded. With --layer-shell-optional, gtk4-layer-shell is checked only if it is
+installed (Ubuntu 24.04 has no package of it, and NowCaption then floats its captions).
 """
 import argparse
 import ctypes
@@ -59,6 +61,8 @@ def main():
     parser.add_argument('--app', help='the folder nowcaption must be imported from')
     parser.add_argument('--vendor', help='the folder sherpa_onnx must be imported from')
     parser.add_argument('--models', help='the folder the models must be found in')
+    parser.add_argument('--layer-shell-optional', action='store_true',
+                        help='check gtk4-layer-shell only if it is installed')
     args = parser.parse_args()
 
     import numpy as np
@@ -105,9 +109,20 @@ def main():
     check(len(found) == len(fonts.FONTS), f'Chinese font: {", ".join(map(str, found))}')
 
     import gi
-    for namespace, version in (('Gtk', '4.0'), ('Adw', '1'), ('Gst', '1.0'), ('GstApp', '1.0'),
-                               ('Gtk4LayerShell', '1.0'), ('Pango', '1.0'), ('PangoCairo', '1.0'),
-                               ('GLibUnix', '2.0')):
+    layer_shell = True
+    if args.layer_shell_optional:
+        try:
+            gi.require_version('Gtk4LayerShell', '1.0')
+        except ValueError:
+            layer_shell = False
+            print('skip  gtk4-layer-shell is not installed: captions float')
+    namespaces = [('Gtk', '4.0'), ('Adw', '1'), ('Gst', '1.0'), ('GstApp', '1.0'), ('Pango', '1.0'),
+                  ('PangoCairo', '1.0'), ('Graphene', '1.0'), ('GLibUnix', '2.0')]
+    libraries = ['libpulse.so.0', 'libfontconfig.so.1']
+    if layer_shell:
+        namespaces.append(('Gtk4LayerShell', '1.0'))
+        libraries.append('libgtk4-layer-shell.so.0')
+    for namespace, version in namespaces:
         gi.require_version(namespace, version)
         __import__('gi.repository', fromlist=[namespace])
     import cairo  # noqa: F401 - the caption box draws with it
@@ -116,9 +131,9 @@ def main():
     elements = re.findall(r'(?:^|! )([\w-]+)(?=\s|$)', engine.capture.PIPELINE)  # not the caps
     missing = [e for e in elements if Gst.ElementFactory.find(e) is None]
     check(not missing, f'GStreamer elements {", ".join(elements)}' + (f' (missing {missing})' if missing else ''))
-    for library in ('libpulse.so.0', 'libfontconfig.so.1', 'libgtk4-layer-shell.so.0'):
+    for library in libraries:
         ctypes.CDLL(library)
-    check(True, 'typelibs, PyCairo, libpulse, fontconfig and gtk4-layer-shell load')
+    check(True, 'typelibs, PyCairo, libpulse, fontconfig' + (' and gtk4-layer-shell' if layer_shell else '') + ' load')
     print('PASS')
 
 

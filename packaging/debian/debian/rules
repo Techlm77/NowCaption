@@ -1,0 +1,96 @@
+#!/usr/bin/make -f
+# NowCaption's own Debian package (packaging/debian/README.md). packaging/debian/build.sh puts
+# NowCaption's release source here, and in debian/downloads the models and sherpa-onnx's wheels
+# for this architecture, each checked against its sha256 (packaging/debian/downloads.txt).
+
+include /usr/share/dpkg/pkg-info.mk
+
+export PYTHONDONTWRITEBYTECODE = 1
+export LC_ALL = C.UTF-8
+
+DL = debian/downloads
+PKG = debian/nowcaption
+SHARE = $(PKG)/usr/share/nowcaption
+VENDOR = $(PKG)/usr/lib/nowcaption/vendor
+# The CPython versions sherpa-onnx's binding is included for: debian/control's python3 range, so
+# the package works with the Python of Debian 13, Ubuntu 24.04 and 26.04, and of their next releases
+PYTHONS = 312 313 314 315
+ASR = nowcaption-fastconformer-en-80ms-cc-by-v4
+PUNCT = sherpa-onnx-online-punct-en-2024-08-06
+SOUND = nowcaption-sound-ced-tiny-v1
+
+%:
+	dh $@
+
+override_dh_auto_configure:
+
+# sherpa-onnx's wheels, unpacked together into one private folder (the bindings for each Python
+# differ only in their file names), without what NowCaption does not use: the wheels' metadata,
+# the sherpa-onnx-cli tool, and the C and C++ API with its headers. Each binding's own copy of
+# alsa-lib (only sherpa-onnx's microphone examples use it) is replaced by the system's.
+override_dh_auto_build:
+	rm -rf debian/vendor debian/models
+	mkdir -p debian/vendor debian/models
+	set -e; for wheel in $(DL)/*.whl; do python3 -m zipfile -e "$$wheel" debian/vendor; done
+	cd debian/vendor && rm -rf *.dist-info sherpa_onnx/include sherpa_onnx/cli.py \
+	  sherpa_onnx/__main__.py sherpa_onnx/_info.py sherpa_onnx/lib/libsherpa-onnx-c-api.so \
+	  sherpa_onnx/lib/libsherpa-onnx-cxx-api.so
+	# Stripped as dh_strip would, but before patchelf: strip can break a file patchelf changed
+	strip --strip-unneeded --remove-section=.comment --remove-section=.note \
+	  debian/vendor/sherpa_onnx/lib/*.so
+	set -e; for py in $(PYTHONS); do \
+	  binding=$$(ls debian/vendor/sherpa_onnx/lib/_sherpa_onnx.cpython-$$py-*-linux-gnu.so) || \
+	    { echo "No sherpa-onnx binding for CPython $$py in $(DL)" >&2; exit 1; }; \
+	  bundled=$$(patchelf --print-needed "$$binding" | grep '^libasound-'); \
+	  patchelf --replace-needed "$$bundled" libasound.so.2 "$$binding"; \
+	done
+	cd debian/vendor && rm -rf sherpa_onnx.libs
+	set -e; for model in $(ASR) $(PUNCT) $(SOUND); do tar -xjf $(DL)/$$model.tar.bz2 -C debian/models; done
+
+# NowCaption's core tests (the engine, the app's logic and its scripts, without a display, audio
+# or the network), then the app, its sherpa-onnx and the models together: captions two clips
+override_dh_auto_test:
+ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
+	python3 tests/run.py
+	PYTHONSAFEPATH=1 PYTHONPATH=$(CURDIR)/src:$(CURDIR)/debian/vendor \
+	  NOWCAPTION_MODELS=$(CURDIR)/debian/models python3 debian/smoke-test.py tests/fixtures \
+	  --version $(DEB_VERSION_UPSTREAM) --app src --vendor debian/vendor --models debian/models \
+	  --layer-shell-optional
+endif
+
+override_dh_auto_install:
+	install -d $(SHARE) $(VENDOR)
+	cp -R src/nowcaption $(SHARE)/
+	cp -R debian/vendor/. $(VENDOR)/
+	find $(SHARE) $(VENDOR) -name __pycache__ -prune -exec rm -rf {} +
+	# The models, the files the app loads and their notices, as in the Flatpak
+	install -Dm644 -t $(SHARE)/models/$(ASR) $(addprefix debian/models/$(ASR)/,tokens.txt \
+	  encoder.int8.onnx decoder.int8.onnx joiner.int8.onnx README.md)
+	install -Dm644 -t $(SHARE)/models/$(PUNCT) \
+	  $(addprefix debian/models/$(PUNCT)/,model.int8.onnx bpe.vocab README.md)
+	install -Dm644 -t $(SHARE)/models/$(SOUND) $(addprefix debian/models/$(SOUND)/,model.int8.onnx \
+	  class_labels_indices.csv LICENSE LABELS-LICENSE.md README.md)
+	install -Dm644 -t $(SHARE)/fonts data/fonts/NowCaptionSansSC.ttf data/fonts/OFL.txt
+	install -Dm644 $(DL)/ThirdPartyNotices.txt \
+	  $(PKG)/usr/share/doc/nowcaption/onnxruntime-ThirdPartyNotices.txt
+	install -Dm755 debian/nowcaption.sh $(PKG)/usr/bin/nowcaption
+	install -Dm644 -t $(PKG)/usr/share/applications data/io.github.Techlm77.NowCaption.desktop
+	install -Dm644 -t $(PKG)/usr/share/metainfo data/io.github.Techlm77.NowCaption.metainfo.xml
+	install -Dm644 -t $(PKG)/usr/share/icons/hicolor/scalable/apps \
+	  data/icons/io.github.Techlm77.NowCaption.svg
+
+# The app's bytecode is made when the package is installed, for the Python installed, and again
+# when that Python changes (dh_python3's postinst and rtupdate scripts). Not sherpa-onnx's six
+# Python files: dh_python3 would tie them to the build's Python (python3.12), and Python compiles
+# them in 7 ms when NowCaption starts.
+override_dh_python3:
+	dh_python3 /usr/share/nowcaption
+
+# sherpa-onnx's libraries were stripped above; there are no debug symbols to keep
+override_dh_strip override_dh_dwz:
+
+override_dh_shlibdeps:
+	dh_shlibdeps -l$(CURDIR)/$(VENDOR)/sherpa_onnx/lib
+
+override_dh_builddeb:
+	dh_builddeb -- -Zxz

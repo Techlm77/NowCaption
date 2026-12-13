@@ -54,6 +54,37 @@ from this repository that the key did not sign. Updates come with the rest of th
 `sudo pacman -Syu`. To uninstall: `sudo pacman -R nowcaption`. For x86_64; how the package is
 built and published is in [packaging/arch](packaging/arch/).
 
+### Debian, Ubuntu, Linux Mint, Pop!_OS, Zorin OS
+
+NowCaption has its own apt repository for Debian 13, Ubuntu 24.04 and 26.04, and the systems built
+on them, such as Linux Mint 22, Pop!_OS 24.04 and Zorin OS 18 (amd64 and arm64). It is not part of
+Debian or Ubuntu, and it is signed with the same key as NowCaption's Flatpak repository. Add it
+once and install:
+
+```sh
+sudo wget -qO /etc/apt/keyrings/nowcaption.asc https://github.com/Techlm77/NowCaption/releases/download/apt-repo/nowcaption.asc
+printf 'Types: deb\nURIs: https://github.com/Techlm77/NowCaption/releases/download/apt-repo/\nSuites: ./\nSigned-By: /etc/apt/keyrings/nowcaption.asc 04FF7B3C2EDD17A3822799E34A42F3B1159445C2\n' | sudo tee /etc/apt/sources.list.d/nowcaption.sources
+printf 'Package: *\nPin: origin github.com\nPin-Priority: 100\n' | sudo tee /etc/apt/preferences.d/nowcaption
+sudo apt update
+sudo apt install nowcaption
+```
+
+The second line trusts only NowCaption's key, `04FF 7B3C 2EDD 17A3 8227 99E3 4A42 F3B1 1594 45C2`
+([packaging/debian/nowcaption.asc](packaging/debian/nowcaption.asc)), so apt installs nothing from
+this repository that the key did not sign. The third keeps the repository from ever replacing one
+of your system's own packages. Updates come with the rest of the system. To uninstall:
+`sudo apt remove nowcaption`; to take the repository out as well:
+
+```sh
+sudo rm /etc/apt/sources.list.d/nowcaption.sources /etc/apt/preferences.d/nowcaption /etc/apt/keyrings/nowcaption.asc
+sudo apt update
+```
+
+Debian 12, Ubuntu 22.04 and Linux Mint 21 are too old for it (their GTK and libadwaita): the
+Flatpak and the AppImage work there. Ubuntu 24.04 has no gtk4-layer-shell, so on it and the systems
+built on it the captions float everywhere; the AppImage docks on Pop!_OS's COSMIC and on KDE
+Plasma. How the package is built and published is in [packaging/debian](packaging/debian/).
+
 ## In a web browser
 
 Not on Linux? [web.nowcaption.co.uk](https://web.nowcaption.co.uk/) runs the same speech models in

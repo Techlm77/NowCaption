@@ -1,0 +1,433 @@
+name: Debian and Ubuntu repository
+# Builds NowCaption's Debian package (packaging/debian) for amd64 and arm64 from a release tag,
+# tests it on every release it is for, and publishes it, signed, in NowCaption's own apt
+# repository: the GitHub release "apt-repo", which stays and is never marked Latest. People add
+# the repository once (README.md, Install) and get updates with the rest of their system;
+# packaging/debian/README.md explains how it works. Needs the FLATPAK_GPG_PRIVATE_KEY secret: the
+# key that signs the Flatpak repository signs this one too.
+#
+#   a v* tag is pushed   build that version, test it and publish it
+#   run by hand          build a tag (the newest v* if none is given); publish only if asked
+#   every Monday         install the published package as a user would, on each release and
+#                        architecture, so a change in Debian or Ubuntu that breaks it is seen
+#
+# The jobs keep the key apart from the build: "build" and "test" run the source without the key,
+# "sign" only signs (and runs nothing from the source), "publish" alone may write to the release,
+# and "verify" installs the published package as a user would.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: App release tag to build, such as v1.2.12 (empty for the newest)
+        type: string
+        default: ''
+      revision:
+        description: Debian revision (empty for 1 on a new version, else one more than published)
+        type: string
+        default: ''
+      publish:
+        description: Publish it in the apt-repo release
+        type: boolean
+        default: false
+  schedule:
+    - cron: '17 7 * * 1'
+permissions:
+  contents: read
+concurrency:
+  group: apt-repo
+  cancel-in-progress: false
+env:
+  # The key that signs the package lists: packaging/debian/nowcaption.asc
+  KEY_FINGERPRINT: 04FF7B3C2EDD17A3822799E34A42F3B1159445C2
+  RELEASE_TAG: apt-repo
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      build: ${{ steps.plan.outputs.build }}
+      publish: ${{ steps.plan.outputs.publish }}
+      version: ${{ steps.plan.outputs.version }}
+      revision: ${{ steps.plan.outputs.revision }}
+      commit: ${{ steps.plan.outputs.commit }}
+    steps:
+      - name: Decide what to build
+        id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_TAG: ${{ inputs.tag }}
+          INPUT_REVISION: ${{ inputs.revision }}
+          INPUT_PUBLISH: ${{ inputs.publish }}
+          REPO: ${{ github.repository }}
+        run: |
+          fail() { echo "::error::$*"; exit 1; }
+          # The published package's version (both architectures always have the same one)
+          base=https://github.com/$REPO/releases/download/$RELEASE_TAG
+          published=$({ curl -fsSL "$base/Packages" || true; } |
+                      awk -F': ' '$1 == "Package" {p = $2} $1 == "Version" && p == "nowcaption" {print $2; exit}')
+          case $EVENT in
+            push) tag=$REF_NAME publish=true revision='' ;;
+            workflow_dispatch) tag=$INPUT_TAG publish=$INPUT_PUBLISH revision=$INPUT_REVISION ;;
+            schedule)
+              # Nothing to build: "verify" installs what is published
+              [ -n "$published" ] || fail "Nothing is published in $RELEASE_TAG"
+              {
+                echo "build=false" "publish=false" "version=${published%-*}" "revision=${published##*-}" "commit=" | tr ' ' '\n'
+              } >> "$GITHUB_OUTPUT"
+              echo "### Debian package: checking the published $published" >> "$GITHUB_STEP_SUMMARY"
+              exit 0 ;;
+            *) fail "Unexpected event $EVENT" ;;
+          esac
+          # Versions are numbers and dots only (no epoch, letters, '~' or '+'): every file name then
+          # stays one GitHub keeps as it is, and sort -V orders them as dpkg does.
+          refs=$(git ls-remote --tags "https://github.com/$REPO.git")
+          if [ -z "$tag" ]; then
+            tag=$(awk '{print $2}' <<< "$refs" | sed -n 's|^refs/tags/\(v[0-9.]*\)$|\1|p' |
+                  grep -E '^v[0-9]+(\.[0-9]+)*$' | sort -V | tail -n 1)
+          fi
+          [[ $tag =~ ^v[0-9]+(\.[0-9]+)*$ ]] || fail "Tag '$tag' is not v and a version of numbers and dots"
+          # The commit (an annotated tag's ^{} line, else the tag's own)
+          commit=$(awk -v ref="refs/tags/$tag^{}" '$2 == ref {print $1}' <<< "$refs")
+          [ -n "$commit" ] || commit=$(awk -v ref="refs/tags/$tag" '$2 == ref {print $1}' <<< "$refs")
+          [[ $commit =~ ^[0-9a-f]{40}$ ]] || fail "No tag $tag"
+          version=${tag#v}
+          if [ -z "$revision" ]; then
+            if [ "${published%-*}" = "$version" ]; then revision=$(( ${published##*-} + 1 )); else revision=1; fi
+          fi
+          [[ $revision =~ ^[1-9][0-9]*$ ]] || fail "Revision '$revision' is not a whole number from 1"
+          # apt only updates to a newer version: never publish an older or the same one
+          if [ "$publish" = true ] && [ -n "$published" ]; then
+            dpkg --compare-versions "$version-$revision" gt "$published" ||
+              fail "$version-$revision is not newer than the published $published (set revision higher)"
+          fi
+          {
+            echo "build=true" "publish=$publish" "version=$version" "revision=$revision" "commit=$commit" | tr ' ' '\n'
+          } >> "$GITHUB_OUTPUT"
+          {
+            echo "### Debian package"
+            echo "- Tag: $tag ($commit)"
+            echo "- Published: ${published:-nothing}"
+            echo "- Build: $version-$revision; publish: $publish"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  build:
+    needs: plan
+    if: needs.plan.outputs.build == 'true'
+    strategy:
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    container:
+      # The oldest release the package is for, so the versions dpkg-shlibdeps asks for are there
+      # everywhere. A pinned starting point (it is brought up to date below).
+      image: ubuntu:24.04@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+      REVISION: ${{ needs.plan.outputs.revision }}
+      COMMIT: ${{ needs.plan.outputs.commit }}
+      REPO: ${{ github.repository }}
+      DEBIAN_FRONTEND: noninteractive
+    steps:
+      - name: Bring the system up to date
+        run: |
+          apt-get update -qq
+          apt-get upgrade -y -qq
+          apt-get install -y -qq --no-install-recommends ca-certificates curl git lintian dpkg-dev
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the package
+        shell: bash
+        run: |
+          set -euo pipefail
+          # The build runs as a user of its own; root installs what debian/control asks for
+          apt-get build-dep -y -qq ./packaging/debian
+          useradd -m builder
+          install -d -o builder build
+          src=build/nowcaption-$VERSION
+          runuser -u builder -- git -c advice.detachedHead=false clone -q --depth 1 --branch "v$VERSION" \
+            "https://github.com/$REPO.git" "$src"
+          built=$(runuser -u builder -- git -C "$src" rev-parse HEAD)
+          [ "$built" = "$COMMIT" ] || { echo "::error::Built $built, not $COMMIT (v$VERSION)"; exit 1; }
+          runuser -u builder -- packaging/debian/build.sh "$src" "$VERSION" "$REVISION"
+          ls -l build/*.deb
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7.0.1
+        with:
+          name: deb-${{ matrix.arch }}
+          path: build/nowcaption_*.deb
+          if-no-files-found: error
+          retention-days: 7
+
+  test:
+    # Each package installed with apt on each release it is for, checked and purged
+    needs: [plan, build]
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [amd64, arm64]
+        image:
+          - debian:13@sha256:3cda3ca472ce45507a5109c6a3907093e24d9ae67d55954c9a07a45665dafba2
+          - ubuntu:24.04@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391
+          - ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
+    timeout-minutes: 30
+    container:
+      image: ${{ matrix.image }}
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+      REVISION: ${{ needs.plan.outputs.revision }}
+      DEBIAN_FRONTEND: noninteractive
+    steps:
+      - name: Bring the system up to date
+        run: |
+          apt-get update -qq
+          apt-get upgrade -y -qq
+          apt-get install -y -qq --no-install-recommends ca-certificates
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c  # v8.0.1
+        with:
+          name: deb-${{ matrix.arch }}
+          path: deb
+      - name: Install it, test it and purge it
+        shell: bash
+        run: |
+          set -euo pipefail
+          # As a user would install it: with the packages it recommends
+          apt-get install -y ./deb/nowcaption_*.deb
+          [ "$(dpkg-query -W -f '${Version}' nowcaption)" = "$VERSION-$REVISION" ]
+          packaging/debian/check-installed.sh "$GITHUB_WORKSPACE"
+          apt-get purge -y nowcaption
+          ! ls -d /usr/share/nowcaption /usr/lib/nowcaption /usr/bin/nowcaption 2>/dev/null
+
+  sign:
+    needs: [plan, test]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    container:
+      # Pinned: it gets the signing key. Only Debian's own tools run here (gpg, apt-ftparchive, apt).
+      image: debian:13@sha256:3cda3ca472ce45507a5109c6a3907093e24d9ae67d55954c9a07a45665dafba2
+    env:
+      DEBIAN_FRONTEND: noninteractive
+    steps:
+      - name: Install the tools
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends apt-utils gnupg gpgv xz-utils ca-certificates
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c  # v8.0.1
+        with:
+          pattern: deb-*
+          merge-multiple: true
+          path: repo
+      - name: Import the signing key
+        env:
+          KEY: ${{ secrets.FLATPAK_GPG_PRIVATE_KEY }}
+        run: |
+          test -n "$KEY" || { echo "::error::FLATPAK_GPG_PRIVATE_KEY secret is not set"; exit 1; }
+          printf '%s\n' "$KEY" | gpg --batch --quiet --import
+          fpr=$(gpg --list-secret-keys --with-colons | awk -F: '/^fpr/{print $10; exit}')
+          [ "$fpr" = "$KEY_FINGERPRINT" ] ||
+            { echo "::error::The secret key is $fpr, not $KEY_FINGERPRINT (packaging/debian/nowcaption.asc)"; exit 1; }
+      - name: Make the signed repository
+        working-directory: repo
+        shell: bash
+        run: |
+          set -euo pipefail
+          debs=(nowcaption_*.deb)
+          [ ${#debs[@]} = 2 ] || { echo "::error::Expected two packages, got ${debs[*]}"; exit 1; }
+          # A flat repository (GitHub release files cannot be in folders): the package list, with
+          # each package's path relative to the repository, as written in the .sources file
+          apt-ftparchive packages . | sed 's|^Filename: \./|Filename: |' > Packages
+          gzip -9nk Packages
+          xz -9k Packages
+          # Release names the lists with their sums; no Acquire-By-Hash (it needs folders)
+          apt-ftparchive -o APT::FTPArchive::Release::Origin=NowCaption \
+            -o APT::FTPArchive::Release::Label=NowCaption \
+            -o APT::FTPArchive::Release::Suite=nowcaption \
+            -o APT::FTPArchive::Release::Codename=nowcaption \
+            -o APT::FTPArchive::Release::Architectures='amd64 arm64' \
+            -o APT::FTPArchive::Release::Description="NowCaption's own repository: https://github.com/Techlm77/NowCaption" \
+            release . > ../Release
+          mv ../Release Release
+          gpg --batch --yes --local-user "$KEY_FINGERPRINT" --digest-algo SHA512 --clearsign -o InRelease Release
+          gpg --batch --yes --local-user "$KEY_FINGERPRINT" --digest-algo SHA512 --armor --detach-sign -o Release.gpg Release
+          cp ../packaging/debian/nowcaption.asc .
+          cat Release
+          ls -l
+      - name: Check it as apt will, with the published key alone
+        shell: bash
+        run: |
+          set -euo pipefail
+          # apt itself (sqv on Debian 13) with the .sources lines the README gives, from a copy of
+          # the repository that apt's own user (_apt) can read
+          state=$(mktemp -d)
+          mkdir -p "$state/sources" "$state/lists/partial" "$state/cache"
+          cp -R repo "$state/repo"
+          printf 'Types: deb\nURIs: file:%s/repo/\nSuites: ./\nSigned-By: %s/repo/nowcaption.asc %s\n' \
+            "$state" "$state" "$KEY_FINGERPRINT" > "$state/sources/nowcaption.sources"
+          chmod -R a+rX "$state"
+          apt=(-o Dir::Etc::SourceList=/dev/null -o Dir::Etc::SourceParts="$state/sources"
+               -o Dir::State::Lists="$state/lists" -o Dir::Cache="$state/cache"
+               -o APT::Architectures::=amd64 -o APT::Architectures::=arm64)
+          apt-get "${apt[@]}" update 2>&1 | tee "$state/update.log"
+          # apt 3 writes Warning: and Error: where apt 2 wrote W: and E:
+          if grep -E '^(W|E|Warning|Error):' "$state/update.log"; then echo "::error::apt warned"; exit 1; fi
+          apt-cache "${apt[@]}" policy nowcaption:amd64 nowcaption:arm64 | tee "$state/policy.log"
+          [ "$(grep -c 'Candidate: [0-9]' "$state/policy.log")" = 2 ]
+          # Every signature by the key in the release, as gpgv sees it too
+          gpg --dearmor < repo/nowcaption.asc > "$state/key.gpg"
+          for signed in repo/InRelease "repo/Release.gpg repo/Release"; do
+            # shellcheck disable=SC2086 # two words: the signature and the file
+            status=$(gpgv --keyring "$state/key.gpg" --status-fd 1 $signed 2>/dev/null || true)
+            grep -q "^\[GNUPG:\] VALIDSIG $KEY_FINGERPRINT " <<< "$status" ||
+              { echo "::error::$signed is not signed by $KEY_FINGERPRINT"; exit 1; }
+          done
+          rm -rf "$state"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7.0.1
+        with:
+          name: apt-repo
+          path: repo/
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: [plan, sign]
+    if: needs.plan.outputs.publish == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c  # v8.0.1
+        with:
+          name: apt-repo
+          path: repo
+      - name: Check the files
+        run: |
+          # GitHub renames a file whose name has other characters, and apt would not find it
+          for f in repo/*; do
+            [[ ${f#repo/} =~ ^[A-Za-z0-9_-][A-Za-z0-9._-]*[A-Za-z0-9_-]$ ]] ||
+              { echo "::error::GitHub would rename ${f#repo/}"; exit 1; }
+          done
+          GNUPGHOME=$(mktemp -d)
+          export GNUPGHOME
+          gpg --batch --quiet --import packaging/debian/nowcaption.asc
+          for signed in repo/InRelease "repo/Release.gpg repo/Release"; do
+            # shellcheck disable=SC2086 # two words: the signature and the file
+            status=$(gpg --batch --status-fd 1 --verify $signed 2>/dev/null || true)
+            grep -q "^\[GNUPG:\] VALIDSIG $KEY_FINGERPRINT " <<< "$status" ||
+              { echo "::error::$signed is not signed by $KEY_FINGERPRINT"; exit 1; }
+          done
+      - name: Publish in the apt-repo release
+        run: |
+          cd repo
+          debs=(nowcaption_*.deb)
+          title='Debian and Ubuntu repository (apt)'
+          notes=../packaging/debian/release-notes.md
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release edit "$RELEASE_TAG" --title "$title" --notes-file "$notes"
+          else
+            # A release of its own that is never Latest: the app's releases stay Latest
+            gh release create "$RELEASE_TAG" --title "$title" --notes-file "$notes" --latest=false \
+              --target "$GITHUB_SHA"
+          fi
+          # The packages before the lists that name them, the lists before Release, InRelease last
+          # (apt reads it first), and older packages only after the new lists
+          gh release upload "$RELEASE_TAG" "${debs[@]}" nowcaption.asc --clobber
+          gh release upload "$RELEASE_TAG" Packages Packages.gz Packages.xz --clobber
+          gh release upload "$RELEASE_TAG" Release Release.gpg --clobber
+          gh release upload "$RELEASE_TAG" InRelease --clobber
+          assets=$(gh release view "$RELEASE_TAG" --json assets --jq '.assets[].name')
+          old=$(grep -E '^nowcaption_.+\.deb$' <<< "$assets" | grep -vxF -f <(printf '%s\n' "${debs[@]}") || true)
+          for name in $old; do gh release delete-asset "$RELEASE_TAG" "$name" --yes; done
+          [ "$(gh release view "$RELEASE_TAG" --json assets --jq '.assets[].name' | sort)" = "$(printf '%s\n' * | sort)" ] ||
+            { echo "::error::The release does not hold exactly the new files"; exit 1; }
+      - name: Keep the newest app release Latest
+        run: |
+          latest=$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)
+          case $latest in
+            v[0-9]*) echo "Latest: $latest" ;;
+            *) app=$(gh release list --exclude-drafts --exclude-pre-releases --limit 200 --json tagName \
+                       --jq '.[].tagName' | grep '^v[0-9]' | sort -V | tail -n 1)
+               gh release edit "$app" --latest ;;
+          esac
+
+  verify:
+    # As a user would: add the repository as its README says, install from it with apt's
+    # signature checks, run the checks, purge it and take the repository out again, on a fresh
+    # system of each release and architecture. After each publish, and every Monday.
+    needs: [plan, publish]
+    if: always() && (needs.publish.result == 'success' || github.event_name == 'schedule')
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [amd64, arm64]
+        image:
+          - debian:13@sha256:3cda3ca472ce45507a5109c6a3907093e24d9ae67d55954c9a07a45665dafba2
+          - ubuntu:24.04@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391
+          - ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
+    timeout-minutes: 30
+    container:
+      image: ${{ matrix.image }}
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+      REVISION: ${{ needs.plan.outputs.revision }}
+      DEBIAN_FRONTEND: noninteractive
+    steps:
+      - name: Bring the system up to date
+        run: |
+          apt-get update -qq
+          apt-get upgrade -y -qq
+          # wget is on every desktop install of these systems; a container has to get it
+          apt-get install -y -qq --no-install-recommends ca-certificates wget
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Add the repository and install NowCaption, as the README says
+        shell: bash
+        run: |
+          set -euo pipefail
+          # The README's commands exactly (root needs no sudo; apt is told not to ask)
+          sudo() { "$@"; }
+          echo 'APT::Get::Assume-Yes "true";' > /etc/apt/apt.conf.d/90verify-assume-yes
+          # shellcheck disable=SC2016 # the backticks are the Markdown's
+          commands=$(awk '/^```sh$/ {n++; inside = 1; next} /^```$/ {inside = 0} inside && n == 1' \
+            packaging/debian/release-notes.md)
+          echo "$commands"
+          eval "$commands"
+          [ "$(dpkg-query -W -f '${Version}' nowcaption)" = "$VERSION-$REVISION" ]
+          apt-cache policy nowcaption
+      - name: Test it, remove it and take the repository out, as the README says
+        shell: bash
+        run: |
+          set -euo pipefail
+          packaging/debian/check-installed.sh "$GITHUB_WORKSPACE"
+          sudo() { "$@"; }
+          sudo apt remove nowcaption
+          if ls -d /usr/share/nowcaption /usr/lib/nowcaption /usr/bin/nowcaption 2>/dev/null; then exit 1; fi
+          # shellcheck disable=SC2016 # the backticks are the Markdown's
+          commands=$(awk '/^```sh$/ {n++; inside = 1; next} /^```$/ {inside = 0} inside && n == 2' \
+            packaging/debian/release-notes.md)
+          echo "$commands"
+          eval "$commands"
+          if apt-cache policy nowcaption | grep -q 'Candidate: [0-9]'; then exit 1; fi
+          rm /etc/apt/apt.conf.d/90verify-assume-yes

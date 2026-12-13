@@ -1,0 +1,57 @@
+.TH NOWCAPTION 1 "December 2026" "NowCaption" "User Commands"
+.SH NAME
+nowcaption \- live captions for desktop audio, one app or the microphone
+.SH SYNOPSIS
+.B nowcaption
+.RB [ \-\-transcript | \-\-options | \-\-toggle | \-\-pause | \-\-quit ]
+.SH DESCRIPTION
+.B nowcaption
+shows what is being said in videos, calls, streams and games, or into the
+microphone, in a small window that floats over the desktop or docks along an
+edge of the screen.
+Captions are made on the computer, offline; audio never leaves it.
+.PP
+Started again while it is running, it hands its option to the NowCaption
+already running.
+Everything else is set in the captions' menu and in
+.BR "More options" .
+.SH OPTIONS
+.TP
+.B \-\-transcript
+Open the transcript.
+.TP
+.B \-\-options
+Open More options.
+.TP
+.B \-\-toggle
+Show or hide the captions of a NowCaption already running.
+.TP
+.B \-\-pause
+Pause or resume the captions of a NowCaption already running.
+.TP
+.B \-\-quit
+Quit NowCaption if it is running.
+.TP
+.BR \-h ", " \-\-help
+Show the options.
+.SH ENVIRONMENT
+.TP
+.B NOWCAPTION_LOG
+How much is logged to standard error: DEBUG, INFO, WARNING (the default) or ERROR.
+.SH FILES
+.TP
+.I ~/.config/nowcaption/
+Settings and the word list.
+.TP
+.I ~/.local/share/nowcaption/models/
+Languages downloaded under More options.
+.TP
+.I ~/.local/share/nowcaption/history/
+Saved captions, kept for the number of days set in More options.
+.TP
+.I /usr/share/nowcaption/
+The app, its English speech model, punctuation and sound models, and its Chinese font.
+.PP
+Removing the package leaves the files in your home folder.
+.SH SEE ALSO
+https://github.com/Techlm77/NowCaption

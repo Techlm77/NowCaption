@@ -1,0 +1,21 @@
+# NowCaption's own repository, not Debian's archive: there is no ITP bug to close
+nowcaption: initial-upload-closes-no-bugs *
+
+# One package for each architecture keeps the repository simple; the models are most of it
+nowcaption: arch-dep-package-has-big-usr-share *
+
+# sherpa-onnx and ONNX Runtime are upstream's builds from PyPI, the same as in the Flatpak and the
+# AppImage: their build flags and messages are upstream's
+nowcaption: hardening-no-bindnow [usr/lib/nowcaption/vendor/sherpa_onnx/lib/*]
+nowcaption: hardening-no-fortify-functions [usr/lib/nowcaption/vendor/sherpa_onnx/lib/*]
+nowcaption: spelling-error-in-binary * [usr/lib/nowcaption/vendor/sherpa_onnx/lib/*]
+
+# NowCaption's own Chinese font, which it adds for itself so Chinese captions show on systems
+# without one; it is not for other programs
+nowcaption: font-in-non-font-package [usr/share/nowcaption/fonts/NowCaptionSansSC.ttf]
+nowcaption: font-outside-font-dir [usr/share/nowcaption/fonts/NowCaptionSansSC.ttf]
+
+# Each model and the font keep their notices beside them, as in the Flatpak (debian/copyright has
+# them too); tokens.txt is the speech model's vocabulary, which the app loads
+nowcaption: extra-license-file [usr/share/nowcaption/models/nowcaption-sound-ced-tiny-v1/LICENSE]
+nowcaption: package-contains-documentation-outside-usr-share-doc [usr/share/nowcaption/*]

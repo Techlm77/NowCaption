@@ -1,0 +1,77 @@
+Source: nowcaption
+Section: sound
+Priority: optional
+Maintainer: Techlm77 <69091432+Techlm77@users.noreply.github.com>
+# The tests in the build (debian/rules: override_dh_auto_test) run the app's code with the
+# system's GTK, GStreamer and Python, so those are here too
+Build-Depends: debhelper-compat (= 13),
+               dh-sequence-python3,
+               bzip2,
+               patchelf,
+               python3,
+               python3-numpy,
+               python3-gi,
+               python3-gi-cairo,
+               python3-cairo,
+               gir1.2-glib-2.0,
+               gir1.2-gtk-4.0 (>= 4.12),
+               gir1.2-adw-1 (>= 1.5),
+               gir1.2-pango-1.0,
+               gir1.2-graphene-1.0,
+               gir1.2-gstreamer-1.0,
+               gir1.2-gst-plugins-base-1.0,
+               gstreamer1.0-plugins-base,
+               gstreamer1.0-pulseaudio,
+               libasound2t64,
+               libpulse0,
+               libfontconfig1,
+Standards-Version: 4.7.2
+Homepage: https://nowcaption.co.uk/
+Vcs-Browser: https://github.com/Techlm77/NowCaption
+Vcs-Git: https://github.com/Techlm77/NowCaption.git
+Rules-Requires-Root: no
+
+Package: nowcaption
+# sherpa-onnx's wheels exist for these two (and 32-bit ARM, whose systems are too old here)
+Architecture: amd64 arm64
+# python3: sherpa-onnx's binding is included for CPython 3.12 to 3.15 (debian/rules: PYTHONS).
+# GTK 4.12 and libadwaita 1.5 are the oldest NowCaption starts with.
+Depends: ${misc:Depends},
+         ${shlibs:Depends},
+         ${python3:Depends},
+         python3 (>= 3.12~),
+         python3 (<< 3.16),
+         python3-numpy,
+         python3-gi,
+         python3-gi-cairo,
+         python3-cairo,
+         gir1.2-glib-2.0,
+         gir1.2-gtk-4.0 (>= 4.12),
+         gir1.2-adw-1 (>= 1.5),
+         gir1.2-pango-1.0,
+         gir1.2-graphene-1.0,
+         gir1.2-gstreamer-1.0,
+         gir1.2-gst-plugins-base-1.0,
+         gstreamer1.0-plugins-base,
+         gstreamer1.0-pulseaudio,
+         libpulse0,
+         libfontconfig1,
+         hicolor-icon-theme,
+# gtk4-layer-shell docks the captions on KDE Plasma, COSMIC, Hyprland, Sway and other desktops that
+# have layer shell (Ubuntu 24.04 has no package of it: there the captions float). The sound server
+# is what captions are made from.
+Recommends: gir1.2-gtk4layershell-1.0,
+            libgtk4-layer-shell0,
+            pipewire-pulse | pulseaudio,
+Description: on-device live captions for desktop audio, apps or the microphone
+ NowCaption shows what is being said in videos, calls, streams and games, or
+ into the microphone, in a small window that floats over the desktop or docks
+ along an edge of the screen. It is made for people who are deaf or hard of
+ hearing.
+ .
+ Captions are made on the computer, offline, by NowCaption's own speech
+ model, with punctuation, capital letters and sound labels such as
+ [Laughter]. There is no account, and audio never leaves the computer.
+ English comes with the package; more languages can be downloaded in the app.
+ .
+ This is NowCaption's own package, not part of Debian or Ubuntu.

@@ -1,0 +1,26 @@
+# What packaging/debian/build.sh downloads besides NowCaption's source, one file per line:
+#   <architecture: all, amd64 or arm64> <sha256> <URL>
+# Each is saved in debian/downloads under the last part of its URL and checked against its sha256
+# before anything uses it. The models' sums are those in io.github.Techlm77.NowCaption.yml and
+# tools/fetch-models.sh; the wheels' are PyPI's (https://pypi.org/pypi/sherpa-onnx/2.0.1/json),
+# from PyPI's stable addresses (packages/<Python tag>/<letter>/<project>/<file>).
+
+# The models, as in the Flatpak
+all caad3a84b9547a4ec4143b668cd1d17acf769ada00fa964d80781c124d1598ef https://github.com/Techlm77/NowCaption/releases/download/models-v4/nowcaption-fastconformer-en-80ms-cc-by-v4.tar.bz2
+all 9f5e5a72c7d2829635bd074fce92b6bbd5b78da8a52e7ad8ed1be933f366b99d https://github.com/k2-fsa/sherpa-onnx/releases/download/punctuation-models/sherpa-onnx-online-punct-en-2024-08-06.tar.bz2
+all c5b1da63b5f3432310598cba93acccadffea2f82b23460c813f1d36423f14ac7 https://github.com/Techlm77/NowCaption/releases/download/models-sound-v1/nowcaption-sound-ced-tiny-v1.tar.bz2
+# ONNX Runtime 1.28.2 (inside sherpa-onnx 2.0.1): the notices for the code it contains
+all 0e07b95f3a8d6230037707c5c4a2b554d12c4cb67369669ac255635528ffcee2 https://raw.githubusercontent.com/microsoft/onnxruntime/v1.28.2/ThirdPartyNotices.txt
+
+# sherpa-onnx 2.0.1: the core (ONNX Runtime inside) and the binding for each CPython from 3.12
+# to 3.15 (debian/rules: PYTHONS; debian/control: the python3 range)
+amd64 c7780d8af6921c18e8e920376b32d7707294e5cd3838f4762cf746ab919bcc40 https://files.pythonhosted.org/packages/cp312/s/sherpa-onnx/sherpa_onnx-2.0.1-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl
+amd64 a52606059a84495374bbd752c8de2b36d3f018cd715eddac559686b4e6868789 https://files.pythonhosted.org/packages/cp313/s/sherpa-onnx/sherpa_onnx-2.0.1-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.whl
+amd64 634b9dbdc7f789efa4a3273f8fb94ab0480c9cd5e5be0ca2d9a7f0f090c7da3d https://files.pythonhosted.org/packages/cp314/s/sherpa-onnx/sherpa_onnx-2.0.1-cp314-cp314-manylinux2014_x86_64.manylinux_2_17_x86_64.whl
+amd64 12e5bbe8d724de633f9475e882cdb471515c74ea5a88ee7b299ee9080e72da09 https://files.pythonhosted.org/packages/cp315/s/sherpa-onnx/sherpa_onnx-2.0.1-cp315-cp315-manylinux2014_x86_64.manylinux_2_17_x86_64.whl
+amd64 f4ee0ab91c4ae596e0e49d7de32522a946295e038a652f1c1884d89014ee4ec2 https://files.pythonhosted.org/packages/py3/s/sherpa-onnx-core/sherpa_onnx_core-2.0.1-py3-none-manylinux2014_x86_64.whl
+arm64 929f926f9ae1b44263392b4bcfee3fa1e4c7643ee460d93c860e2113260722e9 https://files.pythonhosted.org/packages/cp312/s/sherpa-onnx/sherpa_onnx-2.0.1-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.whl
+arm64 dae9c8972e2dfe1fcaccdc48f7465f0db2e4220f1f7b299b4c0970a5f46c66e2 https://files.pythonhosted.org/packages/cp313/s/sherpa-onnx/sherpa_onnx-2.0.1-cp313-cp313-manylinux2014_aarch64.manylinux_2_17_aarch64.whl
+arm64 3518c926609c2dea384cb0e032f5fc831c69528b7b5cff813487a9b917e9d0a7 https://files.pythonhosted.org/packages/cp314/s/sherpa-onnx/sherpa_onnx-2.0.1-cp314-cp314-manylinux2014_aarch64.manylinux_2_17_aarch64.whl
+arm64 10e8c97afcfbeb99170618052d8e970f7ee4c103cba5a595c53e746a3faa6c5b https://files.pythonhosted.org/packages/cp315/s/sherpa-onnx/sherpa_onnx-2.0.1-cp315-cp315-manylinux2014_aarch64.manylinux_2_17_aarch64.whl
+arm64 4a855a5c89c89885111e4e9c570e5da1aed63373c031b757d8046792d95fe8fe https://files.pythonhosted.org/packages/py3/s/sherpa-onnx-core/sherpa_onnx_core-2.0.1-py3-none-manylinux2014_aarch64.whl
