@@ -100,7 +100,7 @@ done
 for f in model.int8.onnx bpe.vocab README.md; do
     install -Dm644 "models/sherpa-onnx-online-punct-en-2024-08-06/$f" -t "$M/sherpa-onnx-online-punct-en-2024-08-06"
 done
-# The sound model (sound labels), from ./models, or else fetched (dist/'s archive until it is on a release)
+# The sound model (sound labels), from ./models, or else fetched
 [ -s models/nowcaption-sound-ced-tiny-v1/model.int8.onnx ] || tools/fetch-models.sh
 for f in model.int8.onnx class_labels_indices.csv LICENSE LABELS-LICENSE.md README.md; do
     install -Dm644 "models/nowcaption-sound-ced-tiny-v1/$f" -t "$M/nowcaption-sound-ced-tiny-v1"
