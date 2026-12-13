@@ -9,7 +9,8 @@ PKGBUILD's check() on the files about to be packaged, and on the installed packa
 FIXTURES is tests/fixtures of NowCaption's source (two LibriSpeech clips and their words). With
 PYTHONPATH and NOWCAPTION_MODELS as the launcher (or check()) sets them, it checks that the app,
 its own sherpa-onnx and the models are the ones given, captions the clips through the app's
-caption pipeline and fails above 15% of words wrong, runs the sound model, finds NowCaption's
+caption pipeline and again through its recognition thread, failing above 15% of words wrong
+either way, runs the sound model, finds NowCaption's
 Chinese font, and loads every typelib, GStreamer element and library NowCaption uses. Nothing
 is played or recorded. With --layer-shell-optional, gtk4-layer-shell is checked only if it is
 installed (Ubuntu 24.04 has no package of it, and NowCaption then floats its captions).
@@ -17,8 +18,10 @@ installed (Ubuntu 24.04 has no package of it, and NowCaption then floats its cap
 import argparse
 import ctypes
 import json
+import queue
 import re
 import sys
+import time
 import wave
 from pathlib import Path
 
@@ -97,8 +100,48 @@ def main():
     captioner.flush()
     transcript = captioner.transcript()
     print(transcript)
-    score = wer([w for ref in refs for w in words(ref['text'])], words(transcript))
+    reference = [w for ref in refs for w in words(ref['text'])]
+    score = wer(reference, words(transcript))
     check(score <= MAX_WER, f'captions: {score:.1%} of words wrong (at most {MAX_WER:.0%})')
+
+    # The same clips through the app's own recognition thread, as the app sends it audio and
+    # commands: this Python can break that thread where the captioner alone still works (1.2.13
+    # on Python 3.13, whose Thread has a _handle of its own)
+    events = queue.Queue()
+    worker = engine.RecognitionWorker(lambda kind, value: events.put((kind, value)))
+    worker.start()
+
+    def wait_for(kinds, seconds):
+        seen = []
+        deadline = time.monotonic() + seconds
+        while time.monotonic() < deadline:
+            try:
+                kind, value = events.get(timeout=0.5)
+            except queue.Empty:
+                continue
+            seen.append((kind, value))
+            if kind in kinds:
+                return kind, value, seen
+        return None, None, seen
+
+    kind, value, seen = wait_for(('ready', 'load-error'), 120)
+    check(kind == 'ready', f'recognition thread loads the models ({kind}: {value})')
+    worker.set_source(1)
+    for ref in refs:
+        with wave.open(str(args.fixtures / ref['audio'])) as clip:
+            pcm = clip.readframes(clip.getnframes()) + pause
+        for i in range(0, len(pcm) - BLOCK + 1, BLOCK):
+            while worker.backlog >= worker.MAX_BACKLOG // 2:  # as fast as it recognises, never dropped
+                time.sleep(0.005)
+            worker.feed(1, pcm[i:i + BLOCK])
+    worker.snapshot(None)
+    kind, value, more = wait_for(('snapshot', 'snapshot-error', 'error'), 300)
+    worker.stop()
+    problems = [(k, v) for k, v in seen + more if k in ('error', 'load-error', 'overload', 'snapshot-error')]
+    check(kind == 'snapshot' and not problems, f'recognition thread answers ({kind}; {problems or "no errors"})')
+    text = value[1] if isinstance(value[1], str) else '\n'.join(map(str, value[1]))
+    score = wer(reference, words(text))
+    check(score <= MAX_WER, f'captions from the recognition thread: {score:.1%} of words wrong')
 
     sound_dir = engine.sound_model_dir()
     check(sound_dir is not None and inside(sound_dir, args.models), f'sound model in {sound_dir}')

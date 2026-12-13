@@ -13,7 +13,7 @@ Ubuntu. How people add it is in the top-level
 | [build.sh](build.sh) | Builds the package from a release's source: downloads and checks what [downloads.txt](downloads.txt) lists, writes `debian/changelog` for the version, runs `dpkg-buildpackage` (with the tests) and lintian. |
 | [downloads.txt](downloads.txt) | The models and sherpa-onnx's wheels for each architecture, each with its sha256. |
 | [nowcaption.sh](nowcaption.sh) | `/usr/bin/nowcaption`. |
-| [check-installed.sh](check-installed.sh) | Checks an installed package: [the pacman package's smoke test](../arch/smoke-test.py) with the launcher's paths, `--help`, `dpkg --verify`, the bytecode, the libraries. |
+| [check-installed.sh](check-installed.sh) | Checks an installed package: [the pacman package's smoke test](../arch/smoke-test.py) with the launcher's paths (two clips captioned through the captioner and through the app's recognition thread), `--help`, `dpkg --verify`, the bytecode, the libraries. |
 | [nowcaption.asc](nowcaption.asc) | The public key. Fingerprint `04FF7B3C2EDD17A3822799E34A42F3B1159445C2`, the key that signs the Flatpak repository and the pacman repository too. |
 | [release-notes.md](release-notes.md) | The text of the `apt-repo` release. |
 
