@@ -3,7 +3,7 @@
 NowCaption's own apt repository for Debian 13, Ubuntu 24.04 and 26.04, and the systems built on them
 (Linux Mint 22, Pop!_OS 24.04, Zorin OS 18, ...), for amd64 and arm64. It is not part of Debian or
 Ubuntu. How people add it is in the top-level
-[README](../../README.md#debian-ubuntu-linux-mint-popos-zorin-os) and in the
+[README](../../README.md#debian-ubuntu-linux-mint-pop_os-zorin-os) and in the
 [`apt-repo` release](https://github.com/Techlm77/NowCaption/releases/tag/apt-repo), whose text is
 [release-notes.md](release-notes.md). Both must give the same commands: the tests check that.
 
@@ -140,8 +140,8 @@ in Debian 13, the Debian wiki, Debian Policy and the tools' manuals) and tested 
   ASCII-armored key must end in `.asc`. The key is that file as published, so nothing is needed to
   convert it (the Debian wiki still asks for a binary keyring, from before apt read `.asc` files;
   apt 2.8, 3.0 and 3.2 all read it, and sqv in Debian 13 accepts the key: RSA 4096, self-signed
-  with SHA-512). `wget` writes it: every desktop install of these systems has wget, and not always
-  curl.
+  with SHA-512). `wget` writes it: fresh desktop installs of Debian 13, Ubuntu 24.04, Linux Mint
+  22.3 and Pop!_OS 24.04 all have wget, while Debian and Ubuntu have no curl.
 - The key could also be put in the `.sources` file itself (apt 2.4 and newer, which apt-secure(8)
   suggests), but then a user could not easily see which key it is; a separate file and its
   fingerprint in the `.sources` file are as safe and easy to check.
@@ -200,6 +200,17 @@ in Debian 13, the Debian wiki, Debian Policy and the tools' manuals) and tested 
   then installs the package with apt on Debian 13, Ubuntu 24.04 and 26.04, on both architectures,
   and runs [check-installed.sh](check-installed.sh) before anything is signed. `SOURCE_DATE_EPOCH`
   is the release commit's date.
+
+**Tested on desktops** on 13 December 2026, in fresh, fully updated VMs, with the README's commands
+as written against the live repository (1.2.14-1): Debian 13 (GNOME 48), Ubuntu 24.04 (GNOME 46),
+Linux Mint 22.3 (Cinnamon 6.6, with i386 enabled) and Pop!_OS 24.04 (COSMIC 1.12). On each: no
+warning from `apt update`, the app found in the desktop's own launcher, 93 to 95 words in 100 right
+on the test clips (from the desktop's sound), the launch options, More options, sound labels on
+screen and in the history, a language downloaded into `~/.local/share/nowcaption/models`, and
+`apt remove` plus the repository's removal leaving nothing behind. The captions float on all four:
+GNOME and Cinnamon (X11) have no layer shell, and on Pop!_OS's COSMIC, which has it, the package has
+no gtk4-layer-shell to use (Ubuntu 24.04 has none). Docking with this package is therefore untested
+on a desktop; Debian 13 and Ubuntu 26.04 with KDE Plasma, Sway or Hyprland would be the ones to try.
 
 **GitHub Actions** follows GitHub's [security hardening guide](https://docs.github.com/en/actions/security-for-github-actions/security-guides/security-hardening-for-github-actions),
 as the pacman workflow does: actions pinned by commit, containers by digest; read-only permissions

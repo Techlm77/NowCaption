@@ -83,7 +83,8 @@ sudo apt update
 Debian 12, Ubuntu 22.04 and Linux Mint 21 are too old for it (their GTK and libadwaita): the
 Flatpak and the AppImage work there. Ubuntu 24.04 has no gtk4-layer-shell, so on it and the systems
 built on it the captions float everywhere; the AppImage docks on Pop!_OS's COSMIC and on KDE
-Plasma. How the package is built and published is in [packaging/debian](packaging/debian/).
+Plasma. Tested with these commands on Debian 13, Ubuntu 24.04, Linux Mint 22.3 and Pop!_OS 24.04
+on 13 December 2026. How the package is built and published is in [packaging/debian](packaging/debian/).
 
 ### Fedora
 
