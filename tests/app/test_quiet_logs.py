@@ -1,5 +1,6 @@
 """launch.quiet_logs: notices from the graphics stack that need nothing done stay out of a terminal,
 and every other message still shows."""
+import importlib.util
 import os
 import subprocess
 import sys
@@ -11,6 +12,7 @@ import support.sandbox  # noqa: F401 - private XDG folders and a quiet log for t
 from nowcaption import launch
 
 SRC = Path(__file__).resolve().parents[2] / 'src'
+HAVE_GI = importlib.util.find_spec('gi') is not None
 
 
 class QuietTests(unittest.TestCase):
@@ -43,6 +45,7 @@ class QuietTests(unittest.TestCase):
                    PYTHONPATH=str(SRC), **env)
         return subprocess.run([sys.executable, '-c', script], env=env, capture_output=True, text=True, timeout=60)
 
+    @unittest.skipUnless(HAVE_GI, 'PyGObject logs the messages')
     def test_the_listed_warnings_are_left_out_and_the_rest_still_shows(self):
         out = self.run_logging({})
         self.assertEqual(out.returncode, 0, out.stderr)
@@ -51,6 +54,7 @@ class QuietTests(unittest.TestCase):
         self.assertIn('A Gdk warning that matters', out.stderr)
         self.assertIn('A Gtk critical that matters', out.stderr)
 
+    @unittest.skipUnless(HAVE_GI, 'PyGObject logs the messages')
     def test_nowcaption_debug_keeps_everything(self):
         out = self.run_logging({'NOWCAPTION_DEBUG': '1'})
         self.assertEqual(out.returncode, 0, out.stderr)
@@ -58,6 +62,7 @@ class QuietTests(unittest.TestCase):
         self.assertEqual(out.stderr.count('gdk_frame_timings_presented'), 2)
         self.assertIn('A Gdk warning that matters', out.stderr)
 
+    @unittest.skipUnless(HAVE_GI, 'PyGObject logs the messages')
     def test_a_mesa_setting_of_the_users_own_is_kept(self):
         out = self.run_logging({'MESA_VK_IGNORE_CONFORMANCE_WARNING': '0'})
         self.assertIn('MESA 0', out.stdout)
