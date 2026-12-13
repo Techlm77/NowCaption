@@ -245,17 +245,17 @@ class RecognitionWorker(threading.Thread):
                 if loaded:
                     self._recognise(*value, discontinuity)
             elif kind == 'clear':
-                self._safely(self._handle, kind, value)  # generations apply even when loading failed
+                self._safely(self._command, kind, value)  # generations apply even when loading failed
             elif kind == 'language':
                 loaded = self._switch_language(value, loaded)
                 with self.lock:
                     if not any(k == 'language' for k, _ in self.inbox):  # unless a newer choice is to come
                         self.switching = False
             elif kind in ('snapshot', 'history', 'words'):
-                self._safely(self._handle, kind, value)
+                self._safely(self._command, kind, value)
             elif loaded:
                 if kind != 'source' or value == self.source_gen:
-                    self._safely(self._handle, kind, value)
+                    self._safely(self._command, kind, value)
             elif kind in ('restart', 'source'):  # loading failed earlier: try again
                 loaded = self._load()
         if loaded and self.captioner:  # finish() needs no native stream, so a failed one does not matter
@@ -363,7 +363,8 @@ class RecognitionWorker(threading.Thread):
         if old:
             self._caption(new.caption_text())
 
-    def _handle(self, kind, value):
+    def _command(self, kind, value):
+        # Not _handle: Python 3.13's Thread keeps its own _handle, set in Thread.__init__ over a method of that name
         if kind == 'words':
             self.fixes = value
             if self.captioner:

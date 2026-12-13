@@ -350,12 +350,12 @@ class WorkerCommandTests(unittest.TestCase):
 
     def test_an_unexpected_command_error_is_reported_and_worker_can_recover(self):
         worker, events = self.start_worker()
-        handle = worker._handle
+        handle = worker._command
         def fail(kind, value):
             if kind == 'restart':
                 raise RuntimeError('command failed')
             handle(kind, value)
-        with patch.object(worker, '_handle', side_effect=fail):
+        with patch.object(worker, '_command', side_effect=fail):
             worker.restart()
             self.assertIn('command failed', events.wait('error')[2])
         self.assertTrue(worker.is_alive())
