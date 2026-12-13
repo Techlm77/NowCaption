@@ -65,6 +65,17 @@
     <color type="primary" scheme_preference="dark">#7a5214</color>
   </branding>
   <releases>
+    <release version="1.2.12" date="2026-12-13">
+      <description>
+        <p>
+          A fix for the keyboard on KDE Plasma.
+        </p>
+        <ul>
+          <li>On KDE Plasma, typing goes straight back to the window you were using after More
+            options or the transcript closes, without clicking it first</li>
+        </ul>
+      </description>
+    </release>
     <release version="1.2.11" date="2026-12-13">
       <description>
         <p>
