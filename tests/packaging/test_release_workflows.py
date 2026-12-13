@@ -127,7 +127,8 @@ class ReleaseWorkflowTests(unittest.TestCase):
                    '"release create") touch "$STATE/exists" ;;\n'
                    '"release upload") for f in "${@:4}"; do [ "$f" = --clobber ] || basename "$f"; done |\n'
                    '  sort -u - "$STATE/assets" -o "$STATE/assets" ;;\n'
-                   '"release delete-asset") grep -vxF "$4" "$STATE/assets" > "$STATE/a"; mv "$STATE/a" "$STATE/assets" ;;\n'
+                   '"release delete-asset") grep -vxF "$4" "$STATE/assets" > "$STATE/a"\n'
+                   '  mv "$STATE/a" "$STATE/assets" ;;\n'
                    'esac\n')
         new = ['nowcaption-1.2.12-1-x86_64.pkg.tar.zst', 'nowcaption-1.2.12-1-x86_64.pkg.tar.zst.sig',
                'nowcaption.asc', 'nowcaption.db', 'nowcaption.db.sig', 'nowcaption.files', 'nowcaption.files.sig']
@@ -139,8 +140,8 @@ class ReleaseWorkflowTests(unittest.TestCase):
         env = dict(os.environ, PATH=f'{root / "bin"}:{os.environ["PATH"]}', STATE=str(root),
                    RELEASE_TAG='arch-repo', GITHUB_SHA='abc')
         for first in (True, False):
-            old = [] if first else ['nowcaption-1.2.11-1-x86_64.pkg.tar.zst', 'nowcaption-1.2.11-1-x86_64.pkg.tar.zst.sig',
-                                    'nowcaption.db', 'nowcaption.asc', 'NowCaption-1.2.11-x86_64.AppImage']
+            old = [] if first else ['nowcaption-1.2.11-1-x86_64.pkg.tar.zst', 'nowcaption.db', 'nowcaption.asc',
+                                    'nowcaption-1.2.11-1-x86_64.pkg.tar.zst.sig', 'NowCaption-1.2.11-x86_64.AppImage']
             (root / 'assets').write_text(''.join(f'{name}\n' for name in sorted(old)))
             (root / 'log').write_text('')
             if not first:
