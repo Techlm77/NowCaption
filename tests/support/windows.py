@@ -61,7 +61,7 @@ class FakeLayerShell:
         TOP, BOTTOM, LEFT, RIGHT = 'top', 'bottom', 'left', 'right'
 
     class KeyboardMode:
-        NONE, ON_DEMAND = 0, 1
+        NONE, EXCLUSIVE, ON_DEMAND = 0, 1, 2  # as gtk4-layer-shell numbers them
 
     class Layer:
         TOP, OVERLAY = 2, 3

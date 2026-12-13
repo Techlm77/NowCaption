@@ -163,15 +163,27 @@ class CaptionMenu:
         """A right-click, or a long press (Pointer.on_long_press): open the menu at x, y. A docked
         strip keeps its room from other windows while the menu is open (Docking.reserve)."""
         win = self.window
-        if win.layer:  # let the menu take keyboard input while it is open
+        if win.layer:  # the menu takes the keyboard while it is open, so Esc and the arrow keys reach it
+            # Exclusive, not on demand: Sway and Mango give an on-demand layer the keyboard only when
+            # it is clicked, and the click that opened the menu came before the mode changed, so Esc
+            # went to the window behind. on_closed gives the keyboard back whichever way it closes.
             shell = layer_shell.LayerShell
-            shell.set_keyboard_mode(win, shell.KeyboardMode.ON_DEMAND)
+            shell.set_keyboard_mode(win, shell.KeyboardMode.EXCLUSIVE)
             win.docking.hold(True)
         self.point_menu(x, y)
         if win.layer:  # let the compositor apply the keyboard mode first, or KWin closes the menu at once
-            GLib.timeout_add(60, lambda: self.popover.popup() and False)
+            GLib.timeout_add(60, self.popup_held)
         else:
             self.popover.popup()
+
+    def popup_held(self) -> bool:
+        """Open the menu that on_menu readied. If the captions were hidden meanwhile it cannot open,
+        and no 'closed' would come to give the keyboard back, so give it back now."""
+        if self.window.get_mapped():
+            self.popover.popup()
+        else:
+            self.on_closed(self.popover)
+        return False
 
     def on_closed(self, popover):
         """The menu closed: give the keyboard back, and let a docked strip's room follow its size again."""

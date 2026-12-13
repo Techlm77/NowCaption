@@ -89,13 +89,26 @@ class LongPressTests(unittest.TestCase):
         w.pointer.on_long_press(hold, x, y)
         self.assertEqual(hold.states, [nc.Gtk.EventSequenceState.CLAIMED])
         self.assertEqual(self.menu(), right_click)
-        self.assertEqual(self.shell.modes, [FakeLayerShell.KeyboardMode.ON_DEMAND])  # its items take keys
+        self.assertEqual(self.shell.modes, [FakeLayerShell.KeyboardMode.EXCLUSIVE])  # Esc and its items take keys
         self.settle(0.3)
         self.assertTrue(w.menu.popover.get_visible())
         w.menu.popover.popdown()
         self.assertEqual(self.shell.modes[-1], FakeLayerShell.KeyboardMode.NONE)
         w.pointer.on_drag_end(None, 0, 0)  # as GTK ends the denied drag
         self.assertEqual((self.app.settings.get('x'), self.app.settings.get('y')), (100, 50))
+
+    def test_the_keyboard_comes_back_when_the_captions_hide_before_the_menu_opens(self):
+        """The menu takes the keyboard whole while it is open (Esc must reach it on Sway and
+        Mango), so a menu that never opens must not keep it: hidden in the 60 ms before it
+        opens, the captions give the keyboard back at once."""
+        w = self.window
+        w.place(100, 50)
+        w.menu.on_menu(None, 1, w.x + 50, w.y + 20)
+        self.assertEqual(self.shell.modes, [FakeLayerShell.KeyboardMode.EXCLUSIVE])
+        w.hide()
+        self.settle(0.3)
+        self.assertFalse(w.menu.popover.get_visible())
+        self.assertEqual(self.shell.modes[-1], FakeLayerShell.KeyboardMode.NONE)
 
     def test_a_long_press_on_a_docked_strip_opens_the_menu_away_from_its_edge(self):
         w = self.window
