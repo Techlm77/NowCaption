@@ -1,6 +1,6 @@
 """More options' Captions page: what to listen to (the desktop's sound, the microphone, or one app
-picked from those playing sound), the language spoken, and starting to listen again. Live
-translation adds its row here too (captions_language_row)."""
+picked from those playing sound), the language spoken, sound labels, and starting to listen again.
+Live translation adds its row here too (captions_language_row)."""
 from __future__ import annotations
 
 import gi
@@ -19,18 +19,21 @@ SOURCES = (('desktop', 'Desktop audio', 'Everything your computer plays'),
            ('app', 'One app', 'Just the app you choose, such as Discord or a web browser'))
 APPS_EVERY_S = 2  # while the apps are listed, they are looked at again this often
 NO_ICON = 'audio-x-generic-symbolic'
+SOUNDS_NOTE = 'Sounds such as [Laughter], [Music] or [Doorbell], in the captions as they happen'
 APPS_NOTE = 'Apps with sound now. Captions follow the app you choose, even when its sound stops and starts again.'
 NO_APPS = ('No app is playing sound right now. Start the sound in the app you want, such as a call or a '
            'video, and it shows here.')
 
 
 class CaptionsPage(OptionsPage):
-    """Captions: Listen to (desktop audio, the microphone or one app), the app, and Language
-    spoken, choices that wait for Apply, and Start again, which listens again at once."""
+    """Captions: Listen to (desktop audio, the microphone or one app), the app, Language spoken
+    and Sound labels, choices that wait for Apply, and Start again, which listens again at once.
+    Sound labels show only where the sound model is (see engine.sound_model_dir)."""
 
     NAME, TITLE = 'captions', 'Captions'
     # The app comes before the source: Apply then starts listening to the app chosen with it once.
-    SETTINGS = {'source-app': 'source_app', 'source': 'source', 'language': 'language'}
+    SETTINGS = {'source-app': 'source_app', 'source': 'source', 'language': 'language',
+                'sound-labels': 'sound_labels'}
 
     def __init__(self, app, chosen, on_change) -> None:
         """See OptionsPage."""
@@ -52,6 +55,9 @@ class CaptionsPage(OptionsPage):
         if shown:
             self.language.add(shown)
         self.add(self.language)
+        self.sounds_row = None
+        if engine.sound_model_dir() is not None:
+            self.add(self.sounds_group())
         self.add(self.again_group())
         self.show_spoken()
 
@@ -147,6 +153,30 @@ class CaptionsPage(OptionsPage):
         self.show_spoken()
         if code in {c for c, _, _ in self.spoken_items}:
             self.chosen.lookup_action('language').activate(GLib.Variant('s', code))
+
+    # --- Sound labels -------------------------------------------------------------------------
+
+    def sounds_group(self) -> Adw.PreferencesGroup:
+        """Sound labels: a switch for the choice 'sound-labels' ('True' or 'False')."""
+        self.sounds_row = Adw.SwitchRow(title='Sound labels', subtitle=SOUNDS_NOTE)
+        self.sounds_row.set_active(self.choice('sound-labels') == 'True')
+        self.sounds_row.connect('notify::active', weakly(self.on_sounds_switch))
+        self.chosen.lookup_action('sound-labels').connect('notify::state', weakly(self.on_sounds_state))
+        group = Adw.PreferencesGroup(title='Sounds')
+        group.add(self.sounds_row)
+        return group
+
+    def on_sounds_switch(self, row, pspec):
+        """The switch turned: choose it, so Apply uses it."""
+        value = str(row.get_active())
+        if value != self.choice('sound-labels'):
+            self.chosen.lookup_action('sound-labels').activate(GLib.Variant('s', value))
+
+    def on_sounds_state(self, action, pspec):
+        """The choice changed (here, or applied): the switch shows it."""
+        on = action.get_state().get_string() == 'True'
+        if self.sounds_row.get_active() != on:
+            self.sounds_row.set_active(on)
 
     # --- Start again --------------------------------------------------------------------------
 

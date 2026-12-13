@@ -56,6 +56,7 @@ class Listening:
             self.worker.set_history(history)
         if word_list:
             self.worker.set_words(words.WordFixes(word_list))
+        self.worker.set_sounds(self.app.settings.get('sound_labels'))
         self.worker.start()
 
     def on_source(self, action, value):
@@ -82,6 +83,17 @@ class Listening:
         self.app.settings.set('source_app', value.get_string())
         if self.ready and self.app.settings.get('source') == 'app':
             self.start_capture()
+
+    def on_sound_labels(self, action, value):
+        """Sound labels in the captions ("[Laughter]"), on ('True') or off ('False'), as More options
+        applies them."""
+        if self.app.closing or self.app.quitting.quit_requested:
+            return
+        on = value.get_string() == 'True'
+        action.set_state(GLib.Variant('s', str(on)))
+        self.app.settings.set('sound_labels', on)
+        if self.worker:
+            self.worker.set_sounds(on)
 
     def restart_listening(self) -> None:
         """Choose the same sound source again, which starts capture again, or loads the speech

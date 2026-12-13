@@ -196,6 +196,13 @@ class NowCaption(Adw.Application):
                                 'Parakeet TDT 0.6B v2 (CC-BY-4.0), then exported to ONNX and quantized to int8. '
                                 'https://huggingface.co/nvidia/stt_en_fastconformer_hybrid_large_streaming_multi')
         about.add_legal_section('Punctuation model', 'Edge-Punct-Casing by frankyoujian', Gtk.License.APACHE_2_0, None)
+        if engine.sound_model_dir() is not None:  # sound labels
+            about.add_legal_section('Sound model', 'CED-Tiny by Heinrich Dinkel, Yongqing Wang, Zhiyong Yan, Junbo '
+                                    'Zhang, Yujun Wang (Xiaomi); converted to ONNX by NowCaption',
+                                    Gtk.License.APACHE_2_0, None)
+            about.add_legal_section('Sound names', 'AudioSet ontology by Google', Gtk.License.CUSTOM,
+                                    'Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0), '
+                                    'and so are their translations. https://research.google.com/audioset/ontology/')
         for pack in sorted(self.languages.installed.values(), key=lambda p: p.name):  # the languages downloaded
             by, terms = engine.pack_credit(pack)
             about.add_legal_section(f'{pack.name} speech model', GLib.markup_escape_text(by), Gtk.License.CUSTOM,

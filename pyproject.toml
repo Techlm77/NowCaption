@@ -19,8 +19,9 @@ nowcaption = "nowcaption.launch:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-# The list of languages that can be downloaded, as it was when this version was released.
-"nowcaption.engine" = ["languages.json"]
+# The list of languages that can be downloaded, as it was when this version was released, and the
+# names of the sounds labelled in captions (CC BY-SA 4.0, see sounds.json).
+"nowcaption.engine" = ["languages.json", "sounds.json"]
 
 [tool.ruff]
 # The code wraps at about 120 characters (99% of lines are under 114); no formatter is used.
