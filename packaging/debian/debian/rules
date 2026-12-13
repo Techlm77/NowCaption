@@ -4,7 +4,10 @@
 # for this architecture, each checked against its sha256 (packaging/debian/downloads.txt).
 
 include /usr/share/dpkg/pkg-info.mk
+include /usr/share/dpkg/architecture.mk
 
+# Every hardening flag for what is compiled here (gtk4-layer-shell), BIND_NOW too
+export DEB_BUILD_MAINT_OPTIONS = hardening=+all
 export PYTHONDONTWRITEBYTECODE = 1
 export LC_ALL = C.UTF-8
 
@@ -18,6 +21,8 @@ PYTHONS = 312 313 314 315
 ASR = nowcaption-fastconformer-en-80ms-cc-by-v4
 PUNCT = sherpa-onnx-online-punct-en-2024-08-06
 SOUND = nowcaption-sound-ced-tiny-v1
+GLS = gtk4-layer-shell-1.3.0
+LAYER_SHELL = $(PKG)/usr/lib/nowcaption/gtk4-layer-shell
 
 %:
 	dh $@
@@ -46,16 +51,34 @@ override_dh_auto_build:
 	done
 	cd debian/vendor && rm -rf sherpa_onnx.libs
 	set -e; for model in $(ASR) $(PUNCT) $(SOUND); do tar -xjf $(DL)/$$model.tar.bz2 -C debian/models; done
+	# gtk4-layer-shell, NowCaption's own copy for systems that have none (the launcher prefers the
+	# system's): the library and its typelib, built with the AppImage's options and Debian's flags
+	rm -rf debian/gtk4-layer-shell debian/gls-build debian/gls debian/layer-shell
+	mkdir -p debian/gtk4-layer-shell debian/layer-shell/girepository-1.0
+	tar -xzf $(DL)/$(GLS).tar.gz -C debian/gtk4-layer-shell --strip-components=1
+	dh_auto_configure --buildsystem=meson --sourcedirectory=debian/gtk4-layer-shell \
+	  --builddirectory=debian/gls-build -- -Dexamples=false -Ddocs=false -Dtests=false \
+	  -Dsmoke-tests=false -Dintrospection=true -Dvapi=false
+	dh_auto_build --buildsystem=meson --sourcedirectory=debian/gtk4-layer-shell --builddirectory=debian/gls-build
+	dh_auto_install --buildsystem=meson --sourcedirectory=debian/gtk4-layer-shell \
+	  --builddirectory=debian/gls-build --destdir=debian/gls
+	cp -L debian/gls/usr/lib/$(DEB_HOST_MULTIARCH)/libgtk4-layer-shell.so.0 debian/layer-shell/
+	cp debian/gls/usr/lib/$(DEB_HOST_MULTIARCH)/girepository-1.0/Gtk4LayerShell-1.0.typelib \
+	  debian/layer-shell/girepository-1.0/
+	strip --strip-unneeded --remove-section=.comment --remove-section=.note \
+	  debian/layer-shell/libgtk4-layer-shell.so.0
 
 # NowCaption's core tests (the engine, the app's logic and its scripts, without a display, audio
-# or the network), then the app, its sherpa-onnx and the models together: captions two clips
+# or the network), then the app, its sherpa-onnx, the models and the gtk4-layer-shell just built
+# together (preloaded as the launcher does where the system has none): captions two clips
 override_dh_auto_test:
 ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
 	python3 tests/run.py
-	PYTHONSAFEPATH=1 PYTHONPATH=$(CURDIR)/src:$(CURDIR)/debian/vendor \
+	LD_PRELOAD=$(CURDIR)/debian/layer-shell/libgtk4-layer-shell.so.0 \
+	  GI_TYPELIB_PATH=$(CURDIR)/debian/layer-shell/girepository-1.0 \
+	  PYTHONSAFEPATH=1 PYTHONPATH=$(CURDIR)/src:$(CURDIR)/debian/vendor \
 	  NOWCAPTION_MODELS=$(CURDIR)/debian/models python3 debian/smoke-test.py tests/fixtures \
-	  --version $(DEB_VERSION_UPSTREAM) --app src --vendor debian/vendor --models debian/models \
-	  --layer-shell-optional
+	  --version $(DEB_VERSION_UPSTREAM) --app src --vendor debian/vendor --models debian/models
 endif
 
 override_dh_auto_install:
@@ -73,6 +96,8 @@ override_dh_auto_install:
 	install -Dm644 -t $(SHARE)/fonts data/fonts/NowCaptionSansSC.ttf data/fonts/OFL.txt
 	install -Dm644 $(DL)/ThirdPartyNotices.txt \
 	  $(PKG)/usr/share/doc/nowcaption/onnxruntime-ThirdPartyNotices.txt
+	install -Dm644 -t $(LAYER_SHELL) debian/layer-shell/libgtk4-layer-shell.so.0
+	install -Dm644 -t $(LAYER_SHELL)/girepository-1.0 debian/layer-shell/girepository-1.0/Gtk4LayerShell-1.0.typelib
 	install -Dm755 debian/nowcaption.sh $(PKG)/usr/bin/nowcaption
 	install -Dm644 -t $(PKG)/usr/share/applications data/io.github.Techlm77.NowCaption.desktop
 	install -Dm644 -t $(PKG)/usr/share/metainfo data/io.github.Techlm77.NowCaption.metainfo.xml
@@ -88,6 +113,10 @@ override_dh_python3:
 
 # sherpa-onnx's libraries were stripped above; there are no debug symbols to keep
 override_dh_strip override_dh_dwz:
+
+# The private gtk4-layer-shell is no library for other packages: no shlibs file, no ldconfig trigger
+override_dh_makeshlibs:
+	dh_makeshlibs -X/usr/lib/nowcaption/
 
 override_dh_shlibdeps:
 	dh_shlibdeps -l$(CURDIR)/$(VENDOR)/sherpa_onnx/lib

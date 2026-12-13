@@ -35,12 +35,13 @@ ARCHES = {'amd64': 'x86_64', 'arm64': 'aarch64'}
 
 
 def downloads():
-    """downloads.txt as (architecture, sha256, url) lines."""
+    """downloads.txt as (architecture, sha256, url, file name) lines; the name is the URL's last part
+    unless a fourth field gives it."""
     lines = [line.split() for line in (DEB / 'downloads.txt').read_text().splitlines()
              if line.strip() and not line.startswith('#')]
     for fields in lines:
-        assert len(fields) == 3, fields
-    return [tuple(fields) for fields in lines]
+        assert len(fields) in (3, 4), fields
+    return [(f[0], f[1], f[2], f[3] if len(f) == 4 else f[2].rsplit('/', 1)[1]) for f in lines]
 
 
 def rules_var(name):
@@ -54,17 +55,16 @@ def sh_blocks(text):
 class DebianPackageTests(unittest.TestCase):
     def test_every_download_is_pinned_and_saved_under_its_own_name(self):
         lines = downloads()
-        names = [url.rsplit('/', 1)[1] for _, _, url in lines]
-        for arch, sha, url in lines:
+        for arch, sha, url, _ in lines:
             self.assertIn(arch, ('all', *ARCHES), url)
             self.assertRegex(sha, r'^[0-9a-f]{64}$', url)
             self.assertTrue(url.startswith('https://'), url)
         for arch in ARCHES:  # build.sh puts one architecture's files (and 'all') in one folder
-            mine = [name for (a, _, _), name in zip(lines, names) if a in ('all', arch)]
+            mine = [name for a, _, _, name in lines if a in ('all', arch)]
             self.assertEqual(len(mine), len(set(mine)), arch)
 
     def test_models_are_the_flatpaks(self):
-        models = {url: sha for arch, sha, url in downloads() if url.endswith('.tar.bz2')}
+        models = {url: sha for arch, sha, url, _ in downloads() if url.endswith('.tar.bz2')}
         self.assertEqual(len(models), 3)
         for url, sha in models.items():
             self.assertEqual(sha, manifest_sha(url), url)
@@ -77,7 +77,7 @@ class DebianPackageTests(unittest.TestCase):
         pythons = rules_var('PYTHONS')
         arch_sums = dict(zip(pkgbuild()['source_x86_64'], pkgbuild()['sha256sums_x86_64']))
         for arch, machine in ARCHES.items():
-            wheels = {url.rsplit('/', 1)[1]: (sha, url) for a, sha, url in downloads()
+            wheels = {name: (sha, url) for a, sha, url, name in downloads()
                       if a == arch and url.endswith('.whl')}
             self.assertEqual(len(wheels), len(pythons) + 1, arch)
             self.assertIn(f'sherpa_onnx_core-{pinned}-py3-none-manylinux2014_{machine}.whl', wheels)
@@ -201,9 +201,88 @@ class DebianPackageTests(unittest.TestCase):
         self.assertIn('lintian --fail-on error', build)
         rules = (DEB / 'debian/rules').read_text()
         self.assertIn('python3 debian/smoke-test.py tests/fixtures', rules)
-        self.assertIn('--layer-shell-optional', rules)  # Ubuntu 24.04 has no gtk4-layer-shell
+        # the smoke test loads the gtk4-layer-shell just built, preloaded as the launcher does
+        self.assertNotIn('--layer-shell-optional', rules)
+        self.assertIn('LD_PRELOAD=$(CURDIR)/debian/layer-shell/libgtk4-layer-shell.so.0', rules)
+        self.assertIn('GI_TYPELIB_PATH=$(CURDIR)/debian/layer-shell/girepository-1.0', rules)
         check = (DEB / 'check-installed.sh').read_text()
         self.assertIn('$src/packaging/arch/smoke-test.py', check)
+        self.assertIn('$src/packaging/debian/check-layer-shell.py', check)
+        # check-installed.sh runs them through the launcher with its last line swapped: that line must be this
+        self.assertTrue((DEB / 'nowcaption.sh').read_text().endswith('\nexec /usr/bin/python3 -m nowcaption "$@"\n'))
+
+    def test_gtk4_layer_shell_is_the_appimages_and_installed_where_the_launcher_looks(self):
+        [(arch, _, url, name)] = [line for line in downloads() if 'gtk4-layer-shell' in line[2]]
+        self.assertEqual(arch, 'all')
+        tag = re.fullmatch(r'https://github\.com/wmww/gtk4-layer-shell/archive/refs/tags/(v[\d.]+)\.tar\.gz', url)[1]
+        appimage = (ROOT / 'tools/build-appimage.sh').read_text()
+        self.assertIn(f'--branch {tag} ', appimage.replace('\\\n', ' '))  # the same version as the AppImage
+        commit = re.search(r'rev-parse HEAD\)" = ([0-9a-f]{40}) ', appimage)[1]
+        self.assertIn(commit, (DEB / 'downloads.txt').read_text())
+        self.assertEqual(name, f'gtk4-layer-shell-{tag[1:]}.tar.gz')
+        self.assertEqual(rules_var('GLS'), [name.removesuffix('.tar.gz')])
+        self.assertEqual(rules_var('LAYER_SHELL'), ['$(PKG)/usr/lib/nowcaption/gtk4-layer-shell'])
+        rules = (DEB / 'debian/rules').read_text()
+        self.assertIn('install -Dm644 -t $(LAYER_SHELL) debian/layer-shell/libgtk4-layer-shell.so.0', rules)
+        self.assertIn('install -Dm644 -t $(LAYER_SHELL)/girepository-1.0 '
+                      'debian/layer-shell/girepository-1.0/Gtk4LayerShell-1.0.typelib', rules)
+        self.assertIn('own=/usr/lib/nowcaption/gtk4-layer-shell\n', (DEB / 'nowcaption.sh').read_text())
+        copyright_ = (DEB / 'debian/copyright').read_text()
+        self.assertIn('Files: debian/gtk4-layer-shell/*\nCopyright: 2023 Sophie Winter\nLicense: MIT\n', copyright_)
+
+    def test_launcher_prefers_the_systems_gtk4_layer_shell_and_falls_back_to_its_own(self):
+        root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, root)
+        python3 = root / 'python3'
+        python3.write_text('#!/bin/sh\nenv -0 > "$FAKE_OUT"\n')
+        python3.chmod(0o755)
+        ldconfig = root / 'ldconfig'  # ldconfig -p: what the fake system's cache lists
+        ldconfig.write_text('#!/bin/sh\ncat "$FAKE_CACHE" 2>/dev/null\n')
+        ldconfig.chmod(0o755)
+        own, system = root / 'own', root / 'system'
+        (own / 'girepository-1.0').mkdir(parents=True)
+        (own / 'libgtk4-layer-shell.so.0').touch()
+        system.mkdir()
+        text = (DEB / 'nowcaption.sh').read_text()
+        dirs = '/usr/lib /usr/local/lib /usr/lib64 /usr/lib/x86_64-linux-gnu /usr/lib/aarch64-linux-gnu'
+        for part in ('/usr/bin/python3', '/sbin/ldconfig', 'own=/usr/lib/nowcaption/gtk4-layer-shell', dirs):
+            self.assertEqual(text.count(part), 1, part)
+        launcher = root / 'nowcaption'
+        launcher.write_text(text.replace('/usr/bin/python3', str(python3))
+                            .replace('/sbin/ldconfig', str(ldconfig))
+                            .replace('own=/usr/lib/nowcaption/gtk4-layer-shell', f'own={own}')
+                            .replace(dirs, str(system)))
+        lib = f'{own}/libgtk4-layer-shell.so.0'
+
+        def launch(wayland=True, system_lib=False, cache=False, **env):
+            (system / 'libgtk4-layer-shell.so.0').unlink(missing_ok=True)
+            if system_lib:
+                (system / 'libgtk4-layer-shell.so.0').touch()
+            listed = '\tlibgtk4-layer-shell.so.0 (libc6,x86-64) => /usr/lib/x.so.0\n'
+            (root / 'cache').write_text(listed if cache else '')
+            base = {k: v for k, v in os.environ.items() if k not in (
+                'WAYLAND_DISPLAY', 'LD_PRELOAD', 'GI_TYPELIB_PATH', 'NOWCAPTION_REEXEC', 'NOWCAPTION_HOST_LD_PRELOAD')}
+            base.update(FAKE_OUT=str(root / 'env'), FAKE_CACHE=str(root / 'cache'), **env)
+            if wayland:
+                base['WAYLAND_DISPLAY'] = 'wayland-1'
+            subprocess.run(['sh', str(launcher)], env=base, check=True, timeout=10)
+            return dict(item.split('=', 1) for item in (root / 'env').read_text().split('\0') if item)
+
+        # no system copy, on Wayland: NowCaption's own, preloaded, its typelib first, launch.py told
+        seen = launch()
+        self.assertEqual((seen['LD_PRELOAD'], seen['NOWCAPTION_REEXEC'], seen['NOWCAPTION_HOST_LD_PRELOAD']),
+                         (lib, '1', ''))
+        self.assertEqual(seen['GI_TYPELIB_PATH'], f'{own}/girepository-1.0')
+        seen = launch(LD_PRELOAD='/x/libmine.so', GI_TYPELIB_PATH='/x/typelibs')
+        self.assertEqual((seen['LD_PRELOAD'], seen['NOWCAPTION_HOST_LD_PRELOAD']),
+                         (f'{lib} /x/libmine.so', '/x/libmine.so'))
+        self.assertEqual(seen['GI_TYPELIB_PATH'], f'{own}/girepository-1.0:/x/typelibs')
+        # the system's copy, in its folders or in ldconfig's cache, X11, or one preloaded already: launch.py decides
+        for case in ({'system_lib': True}, {'cache': True}, {'wayland': False},
+                     {'LD_PRELOAD': '/elsewhere/libgtk4-layer-shell.so.0'}):
+            seen = launch(**case)
+            self.assertNotIn('NOWCAPTION_REEXEC', seen, case)
+            self.assertNotIn(str(own), seen.get('LD_PRELOAD', '') + seen.get('GI_TYPELIB_PATH', ''), case)
 
 
 if __name__ == '__main__':

@@ -3,11 +3,20 @@ Section: sound
 Priority: optional
 Maintainer: Techlm77 <69091432+Techlm77@users.noreply.github.com>
 # The tests in the build (debian/rules: override_dh_auto_test) run the app's code with the
-# system's GTK, GStreamer and Python, so those are here too
+# system's GTK, GStreamer and Python, so those are here too; meson to libgirepository1.0-dev build
+# NowCaption's own gtk4-layer-shell, as the AppImage builds it
 Build-Depends: debhelper-compat (= 13),
                dh-sequence-python3,
                bzip2,
                patchelf,
+               meson,
+               ninja-build,
+               pkgconf,
+               libgtk-4-dev,
+               libwayland-dev,
+               wayland-protocols,
+               gobject-introspection,
+               libgirepository1.0-dev,
                python3,
                python3-numpy,
                python3-gi,
@@ -58,7 +67,8 @@ Depends: ${misc:Depends},
          libfontconfig1,
          hicolor-icon-theme,
 # gtk4-layer-shell docks the captions on KDE Plasma, COSMIC, Hyprland, Sway and other desktops that
-# have layer shell (Ubuntu 24.04 has no package of it: there the captions float). The sound server
+# have layer shell: the system's copy is preferred where there is one, and NowCaption's own in
+# /usr/lib/nowcaption/gtk4-layer-shell is used where there is none (Ubuntu 24.04). The sound server
 # is what captions are made from.
 Recommends: gir1.2-gtk4layershell-1.0,
             libgtk4-layer-shell0,

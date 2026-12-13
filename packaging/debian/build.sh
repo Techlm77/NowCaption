@@ -25,8 +25,8 @@ cp -R "$here/debian" "$src/debian"
 cp "$here/nowcaption.sh" "$src/debian/nowcaption.sh"
 cp "$here/../arch/smoke-test.py" "$src/debian/smoke-test.py"
 mkdir "$src/debian/downloads"
-grep -E "^(all|$arch) " "$here/downloads.txt" | while read -r _ sha url; do
-    name=${url##*/}
+grep -E "^(all|$arch) " "$here/downloads.txt" | while read -r _ sha url name; do
+    name=${name:-${url##*/}}
     file=$src/debian/downloads/$name
     if [ -n "${CACHE:-}" ] && [ -f "$CACHE/$name" ]; then cp "$CACHE/$name" "$file"; fi
     if ! echo "$sha  $file" | sha256sum -c --quiet - 2>/dev/null; then

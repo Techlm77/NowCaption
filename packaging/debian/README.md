@@ -13,6 +13,7 @@ Ubuntu. How people add it is in the top-level
 | [build.sh](build.sh) | Builds the package from a release's source: downloads and checks what [downloads.txt](downloads.txt) lists, writes `debian/changelog` for the version, runs `dpkg-buildpackage` (with the tests) and lintian. |
 | [downloads.txt](downloads.txt) | The models and sherpa-onnx's wheels for each architecture, each with its sha256. |
 | [nowcaption.sh](nowcaption.sh) | `/usr/bin/nowcaption`. |
+| [check-layer-shell.py](check-layer-shell.py) | Run by check-installed.sh: which gtk4-layer-shell loads, the system's or NowCaption's own. |
 | [check-installed.sh](check-installed.sh) | Checks an installed package: [the pacman package's smoke test](../arch/smoke-test.py) with the launcher's paths (two clips captioned through the captioner and through the app's recognition thread), `--help`, `dpkg --verify`, the bytecode, the libraries. |
 | [nowcaption.asc](nowcaption.asc) | The public key. Fingerprint `04FF7B3C2EDD17A3822799E34A42F3B1159445C2`, the key that signs the Flatpak repository and the pacman repository too. |
 | [release-notes.md](release-notes.md) | The text of the `apt-repo` release. |
@@ -30,16 +31,30 @@ release's own archive in December 2026:
 |---|---|---|---|---|---|
 | Debian 13 | 4.18.6 | 1.7.6 | 3.13.5 | 1.0.4 | yes |
 | Ubuntu 26.04 | 4.22.4 | 1.9.1 | 3.14.3 | 1.3.0 | yes |
-| Ubuntu 24.04 (Linux Mint 22, Pop!_OS 24.04, Zorin OS 18) | 4.14.5 | 1.5.0 | 3.12.3 | none | yes: the captions float |
+| Ubuntu 24.04 (Linux Mint 22, Pop!_OS 24.04, Zorin OS 18) | 4.14.5 | 1.5.0 | 3.12.3 | none | yes, with NowCaption's own gtk4-layer-shell |
 | Debian 12 | 4.8.3 | 1.2.2 | 3.11.2 | none | no |
 | Ubuntu 22.04 (Linux Mint 21) | 4.6.9 | 1.1.7 | 3.10.6 | none | no |
 
 Debian 12 and Ubuntu 22.04 would need newer GTK and libadwaita than they have, so they are left
 out: the Flatpak (with its own runtime) and the AppImage (which brings GTK, libadwaita and, before
-glibc 2.39, its own C library) work there. Ubuntu 24.04 has no gtk4-layer-shell package, so the
-package only recommends it: there the captions are an ordinary window on every desktop. On GNOME,
-Cinnamon and X11 they float anyway; on Pop!_OS's COSMIC and on KDE Plasma the AppImage, which
-brings its own gtk4-layer-shell, docks.
+glibc 2.39, its own C library) work there.
+
+**gtk4-layer-shell**, which docks the captions on desktops with layer shell (KDE Plasma, COSMIC,
+Sway, Hyprland, ...): the system's copy wherever there is one (Debian 13: 1.0.4, Ubuntu 26.04:
+1.3.0; the package recommends it), else NowCaption's own. Ubuntu 24.04 has no package of it, so the
+package brings gtk4-layer-shell 1.3.0, built from its tag's source (sha256 in
+[downloads.txt](downloads.txt)) with the AppImage's options, in `/usr/lib/nowcaption/gtk4-layer-shell`
+(the library and its typelib). [nowcaption.sh](nowcaption.sh) chooses: on Wayland, when neither
+ldconfig's cache nor the folders launch.py searches have a `libgtk4-layer-shell.so.0`, it preloads
+NowCaption's own and puts its typelib first on `GI_TYPELIB_PATH`, as the AppImage's AppRun does,
+and sets `NOWCAPTION_REEXEC` and `NOWCAPTION_HOST_LD_PRELOAD`, which launch.py already reads: it
+then does not preload again, and takes the library out of `LD_PRELOAD` for programs NowCaption
+starts (a browser opened from About). Elsewhere it changes nothing and launch.py finds the system's
+copy as in every other package. launch.py itself is unchanged, so the Flatpak, the AppImage and the
+pacman and RPM packages behave as before. `GI_TYPELIB_PATH` stays set for programs NowCaption starts;
+it only adds a folder with this one typelib. Tested in containers ([check-layer-shell.py](check-layer-shell.py),
+run by check-installed.sh through the installed launcher): Ubuntu 24.04 loads NowCaption's 1.3.0,
+Debian 13 the system's 1.0.4, Ubuntu 26.04 the system's 1.3.0, one copy each time.
 
 amd64 and arm64 both: sherpa-onnx has wheels for both, and GitHub has runners for both, so each
 package is built and tested on its own architecture. 32-bit ARM (armhf) is left out for now:
@@ -52,6 +67,7 @@ the package on.
 |---|---|
 | `/usr/bin/nowcaption` | Sets `PYTHONPATH` to the next two folders, for NowCaption alone, and runs `python3 -m nowcaption`. |
 | `/usr/share/nowcaption/nowcaption` | The app, as in the Flatpak's `/app/share/nowcaption`. Its bytecode is made when the package is installed, for the system's Python, and again when that Python changes. |
+| `/usr/lib/nowcaption/gtk4-layer-shell` | NowCaption's own gtk4-layer-shell 1.3.0 and its typelib, used only where the system has none (see above). |
 | `/usr/lib/nowcaption/vendor` | NowCaption's own copy of sherpa-onnx 2.0.1 (ONNX Runtime 1.28.2 inside): upstream's wheels, unpacked, with the binding for CPython 3.12, 3.13, 3.14 and 3.15. Never in Python's own folders. |
 | `/usr/share/nowcaption/models`, `/usr/share/nowcaption/fonts` | The speech, punctuation and sound models, and the Chinese font: the same as in the Flatpak. |
 | `/usr/share/applications`, `metainfo`, `icons`, `man/man1` | The desktop file, metainfo and icon from `data/`, and a man page. |
@@ -179,15 +195,17 @@ in Debian 13, the Debian wiki, Debian Policy and the tools' manuals) and tested 
   asks for the system's libraries instead of copies, and it leaves no LGPL library copy in the package.
 - **One package for all three releases**, built on the oldest (Ubuntu 24.04), so the versions
   `dh_shlibdeps` asks for are in all of them. Every name in `Depends` is in all three archives
-  (checked); the tests install it on each with apt. gtk4-layer-shell is `Recommends`, since Ubuntu
-  24.04 has none and apt skips a recommendation it cannot find; the sound server
+  (checked); the tests install it on each with apt. The system's gtk4-layer-shell is `Recommends`,
+  since Ubuntu 24.04 has none and apt skips a recommendation it cannot find (the package's own copy
+  is used there); the sound server
   (`pipewire-pulse | pulseaudio`) too, as Debian Policy 7.2 suggests for what all but unusual
   installations have. Compressed with xz.
 - [debian/copyright](debian/copyright) is in the
   [machine-readable format](https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/),
   with each model, the font, sherpa-onnx (and what its binding contains: kaldi-native-fbank,
   kaldi-decoder, OpenFst, simple-sentencepiece, pybind11, nlohmann/json, utf8proc, fastcluster, as
-  its `CMakeLists.txt` builds them) and ONNX Runtime. Licence texts are included in full except
+  its `CMakeLists.txt` builds them), ONNX Runtime and gtk4-layer-shell (with the layer shell
+  protocol's HPND licence). Licence texts are included in full except
   Apache-2.0, which every one of these systems has in `/usr/share/common-licenses` (Debian 13 has
   the CC ones too, Ubuntu does not). sherpa-onnx 2.0 no longer contains espeak-ng (GPL).
 - [lintian](https://lintian.debian.org/) 2.117 (Ubuntu 24.04), 2.122 (Debian 13) and 2.129 (Ubuntu
