@@ -98,7 +98,7 @@ Is your language missing? [Ask for it on GitHub](https://github.com/Techlm77/Now
 ## Tested on
 
 Every system below was installed fresh in a virtual machine, fully updated, and then tested
-in November 2026 with both the Flatpak and the AppImage: installing them as above, captioning
+in November and December 2026 with both the Flatpak and the AppImage: installing them as above, captioning
 speech played on the desktop (90–94% of words right on the test clips everywhere), the launch
 options, the windows, and docking. All passed. **Docks** means the captions can dock along an
 edge like a panel (see **Position** below); **Floats** means they are an ordinary window that
@@ -121,6 +121,7 @@ session).
 | Arch Linux | GNOME 51 | Mutter 51 | Wayland | Floats | Floats | – |
 | Arch Linux | – | Hyprland 0.57 | Wayland | Floats (see below) | Docks | Install Flatpak (see below) |
 | Arch Linux | – | Sway 1.12 | Wayland | Floats (see below) | Docks | Install Flatpak (see below) |
+| Arch Linux | – | Mango 0.19 | Wayland | Docks | Docks | Install Flatpak (see below) |
 | CachyOS | KDE Plasma 6.8 | KWin 6.8 | Wayland | Docks | Docks | Install Flatpak (see below) |
 | EndeavourOS | KDE Plasma 6.8 | KWin 6.8 | Wayland | Docks | Docks | Install Flatpak (see below) |
 | Manjaro 26.1 | KDE Plasma 6.7 | KWin 6.7 | Wayland | Docks | Docks | – |
@@ -140,7 +141,8 @@ Debian, or `sudo pacman -S flatpak` on Arch, CachyOS and EndeavourOS; then log o
 AppImage, `programs.appimage = { enable = true; binfmt = true; };`. Then run
 `sudo nixos-rebuild switch`.
 
-Rolling distros were tested as they were on 16 November 2026.
+Rolling distros were tested as they were on 16 November 2026; Hyprland, Sway and Mango again
+on 13 December 2026, with NowCaption 1.2.9.
 
 ## Use
 
@@ -260,6 +262,19 @@ the screen and type into other windows: run
 `flatpak override --user --nosocket=wayland --filesystem=xdg-run/$WAYLAND_DISPLAY io.github.Techlm77.NowCaption`,
 then log out and back in. `flatpak override --user --reset io.github.Techlm77.NowCaption`
 undoes it, along with any other override you made for NowCaption, such as the KWin one below.
+
+**Mango.** The Flatpak docks there too. If you turned on blur for layers (`blur_layer=1`),
+Mango may fill the caption box with a blurred copy of your wallpaper instead of the windows
+behind it, so it looks like a hole that follows the captions around. To turn blur, shadow
+and animations off for the captions only, add this line to `~/.config/mango/config.conf`
+and restart NowCaption:
+
+```
+layer_rule=no_animation:1,no_shadow:1,no_blur:1,layer_name:nowcaption
+```
+
+Add it to the config you already have: a config file of your own replaces Mango's default
+one, rather than adding to it.
 
 **KWin permission.** On KDE Plasma, the Flatpak may talk to KWin, so docked captions can
 float over fullscreen apps. That lets it load a KWin script: NowCaption loads a small one
