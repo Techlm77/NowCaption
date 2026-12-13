@@ -144,6 +144,11 @@ projects that run their own pacman repositories.
   redirect (as with ArchZFS's repository).
 - GitHub renames release files whose names have characters other than letters, digits, `.`, `_`
   and `-`; the workflow refuses to publish such a name.
+- The repository's files are replaced in place on each update, so the `arch-repo` release must stay
+  editable: if GitHub's immutable releases are ever turned on for this repository, updates to it
+  would fail.
+- `workflow_dispatch` only works for a workflow that is on the default branch, so a change to the
+  workflow is tried out by running it from `main` with `publish` off.
 - The workflow follows GitHub's [security hardening for GitHub Actions](https://docs.github.com/en/actions/security-for-github-actions/security-guides/security-hardening-for-github-actions):
   actions pinned by commit, containers by digest; read-only permissions except the publishing job;
   inputs reach scripts only through environment variables (no `${{ }}` in scripts); checkouts keep
