@@ -47,6 +47,10 @@ jobs:
           echo "GPG_KEY=$(gpg --list-secret-keys --with-colons | awk -F: '/^fpr/{print $10; exit}')" >> "$GITHUB_ENV"
       - name: Build and sign
         run: |
+          # A fresh installation outside the container's own layers: updating the SDK the image
+          # comes with fails there ("Invalid cross-device link", then flatpak-builder crashes)
+          # whenever Flathub has a newer SDK than the image.
+          export FLATPAK_SYSTEM_DIR="$RUNNER_TEMP/flatpak"
           flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
           flatpak-builder --disable-rofiles-fuse --install-deps-from=flathub --force-clean \
             --gpg-sign="$GPG_KEY" --repo=repo build-dir $APP_ID.yml
