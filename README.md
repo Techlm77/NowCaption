@@ -119,6 +119,46 @@ from this repository that the key did not sign. Updates come with the rest of th
 `sudo zypper dup`. To uninstall: `sudo zypper remove nowcaption`. For x86_64 and aarch64; the same
 [packaging/rpm](packaging/rpm/).
 
+### NixOS
+
+NowCaption is a Nix flake, built from this repository with the same speech engine (sherpa-onnx
+2.0.1) and models as the packages above; it is not part of nixpkgs. Its commands need flakes, which
+NixOS has but leaves off: add `nix.settings.experimental-features = [ "nix-command" "flakes" ];` to
+`/etc/nixos/configuration.nix` and run `sudo nixos-rebuild switch` once. Then install it for your
+user, with its entry in the app menu:
+
+```sh
+nix profile add github:Techlm77/NowCaption
+```
+
+`nix run github:Techlm77/NowCaption` starts it without installing it. Updates:
+`nix profile upgrade NowCaption`. To uninstall: `nix profile remove NowCaption` (your settings and
+downloaded languages stay in your home folder).
+
+For the whole system, in a configuration that is a flake:
+
+```nix
+# flake.nix
+inputs.nowcaption = {
+  url = "github:Techlm77/NowCaption";
+  inputs.nixpkgs.follows = "nixpkgs";
+};
+# your configuration (inputs passed in specialArgs)
+environment.systemPackages = [ inputs.nowcaption.packages.${pkgs.stdenv.hostPlatform.system}.default ];
+```
+
+(or `nixpkgs.overlays = [ inputs.nowcaption.overlays.default ];` and `pkgs.nowcaption`). Without
+flakes, a `configuration.nix` can build it from the source:
+
+```nix
+environment.systemPackages = [
+  (pkgs.callPackage "${builtins.fetchTarball "https://github.com/Techlm77/NowCaption/archive/main.tar.gz"}/packaging/nix/package.nix" { })
+];
+```
+
+Then `sudo nixos-rebuild switch`. For x86_64 and aarch64; the package is
+[packaging/nix/package.nix](packaging/nix/package.nix).
+
 ## In a web browser
 
 Not on Linux? [web.nowcaption.co.uk](https://web.nowcaption.co.uk/) runs the same speech models in
@@ -220,9 +260,10 @@ command (see **Hyprland, Sway and COSMIC** below).
 **Installing Flatpak.** Only needed for the Flatpak: `sudo apt install flatpak` on Ubuntu and
 Debian, or `sudo pacman -S flatpak` on Arch, CachyOS and EndeavourOS; then log out and back in.
 
-**NixOS.** For the Flatpak, add `services.flatpak.enable = true;` to your configuration; for the
-AppImage, `programs.appimage = { enable = true; binfmt = true; };`. Then run
-`sudo nixos-rebuild switch`.
+**NixOS.** NowCaption's own flake needs neither: with flakes on,
+`nix profile add github:Techlm77/NowCaption` installs it (see [NixOS](#nixos) above). For the
+Flatpak, add `services.flatpak.enable = true;` to your configuration; for the AppImage,
+`programs.appimage = { enable = true; binfmt = true; };`. Then run `sudo nixos-rebuild switch`.
 
 Rolling distros were tested as they were on 16 November 2026; Hyprland, Sway and Mango again
 on 13 December 2026, with NowCaption 1.2.9.

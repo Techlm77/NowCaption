@@ -1,0 +1,35 @@
+name: Nix flake
+# Builds NowCaption's flake (flake.nix, packaging/nix/package.nix) as `nix run
+# github:Techlm77/NowCaption` would, on x86_64 and aarch64: the package with its own checks
+# (NowCaption's core tests, then the installed package's smoke test, which captions two clips),
+# `nix flake check`, and the launcher's --help. It only builds: nothing is published, tagged or
+# cached anywhere, and it needs no secrets. The Nix it installs is the one this action's commit
+# pins, checked by its SHA-256.
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: nix-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877  # v32.1.0
+      - name: Check the flake
+        run: nix flake check --print-build-logs
+      - name: Build the package
+        run: nix build --print-build-logs
+      - name: Run the launcher
+        run: ./result/bin/nowcaption --help | tee help.txt && grep -q -- --transcript help.txt
