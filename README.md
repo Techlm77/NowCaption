@@ -125,15 +125,15 @@ NowCaption is a Nix flake, built from this repository with the same speech engin
 2.0.1) and models as the packages above; it is not part of nixpkgs. Its commands need flakes, which
 NixOS has but leaves off: add `nix.settings.experimental-features = [ "nix-command" "flakes" ];` to
 `/etc/nixos/configuration.nix` and run `sudo nixos-rebuild switch` once. Then install it for your
-user, with its entry in the app menu:
+user, with its entry in the app menu (listed there from your next login):
 
 ```sh
 nix profile add github:Techlm77/NowCaption
 ```
 
 `nix run github:Techlm77/NowCaption` starts it without installing it. Updates:
-`nix profile upgrade NowCaption`. To uninstall: `nix profile remove NowCaption` (your settings and
-downloaded languages stay in your home folder).
+`nix profile upgrade NowCaption`. To uninstall: `nix profile remove NowCaption` (the menu entry goes
+at your next login; your settings and downloaded languages stay in your home folder).
 
 For the whole system, in a configuration that is a flake:
 
@@ -157,7 +157,8 @@ environment.systemPackages = [
 ```
 
 Then `sudo nixos-rebuild switch`. For x86_64 and aarch64; the package is
-[packaging/nix/package.nix](packaging/nix/package.nix).
+[packaging/nix/package.nix](packaging/nix/package.nix). Tested with these commands on NixOS 26.05
+(GNOME) on 13 December 2026.
 
 ## In a web browser
 
