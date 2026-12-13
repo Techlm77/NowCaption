@@ -104,8 +104,12 @@ class LabelTests(unittest.TestCase):
     def test_chinese_has_full_width_brackets(self):
         self.assertEqual(sounds.label('music', 'zh'), '［音乐］')
 
+    def test_croatian_and_slovak_have_names_too(self):
+        self.assertEqual(sounds.label('laughter', 'hr'), '[Smijeh]')
+        self.assertEqual(sounds.label('doorbell', 'sk'), '[Zvonček pri dverách]')
+
     def test_a_language_without_names_falls_back_to_english(self):
-        for language in ('sk', 'hr', 'xx', ''):
+        for language in ('xx', ''):
             self.assertEqual(sounds.label('doorbell', language), '[Doorbell]')
 
     def test_an_unknown_sound_is_an_error(self):
