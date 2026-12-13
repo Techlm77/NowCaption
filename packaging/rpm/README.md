@@ -75,7 +75,7 @@ To build it yourself in a clean container (no signing, nothing installed on the 
 ```sh
 docker run --rm -it -v "$PWD/packaging/rpm:/src:ro" fedora:44 bash -c '
   dnf -y install @buildsys-build rpmdevtools rpmlint "dnf5-command(builddep)" && useradd -m b &&
-  runuser -u b -- rpmdev-setuptree && cp /src/* /home/b/rpmbuild/SOURCES/ && chown -R b /home/b/rpmbuild &&
+  runuser -u b -- rpmdev-setuptree && cp /src/nowcaption.{spec,sh,rpmlintrc} /home/b/rpmbuild/SOURCES/ && chown -R b /home/b/rpmbuild &&
   cd /home/b/rpmbuild/SOURCES && runuser -u b -- spectool -g nowcaption.spec && dnf -y builddep nowcaption.spec &&
   runuser -u b -- rpmbuild -ba --define "dist %{nil}" nowcaption.spec &&
   rpmlint -r nowcaption.rpmlintrc nowcaption.spec ../RPMS/*/*.rpm'
