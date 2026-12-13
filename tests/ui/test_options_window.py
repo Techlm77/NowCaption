@@ -4,7 +4,8 @@ listens again at once, and a closed window is freed. On the test display.
 
 OptionsWindowTests come from the first window tests, OptionsWindowFixTests from 1.1.16,
 OptionsWindowScreenTests from the distro test lab's 1366x768 laptop screen, OptionsLanguagesTests
-and OptionsSidebarTests from 1.2.5, and OptionsAppTests (One app under Listen to) from 1.2.9.
+and OptionsSidebarTests from 1.2.5, OptionsAppTests (One app under Listen to) from 1.2.9 and
+OptionsSoundLabelsTests from the sound labels.
 """
 import gc
 import shutil
@@ -57,6 +58,10 @@ class OptionsCase(unittest.TestCase):
 
     def setUp(self):
         self.app = shared_app()
+        # The sound model is there, as in the Flatpak and the AppImage (a checkout may not have it)
+        model = patch.object(captions.engine, 'sound_model_dir', lambda: Path('/sound-model'))
+        model.start()
+        self.addCleanup(model.stop)
         self.app.open_options()
         self.window = self.app.options
         self.addCleanup(lambda: self.app.options and self.app.options.close())
@@ -273,9 +278,9 @@ class OptionsSidebarTests(OptionsCase):
 
     def test_each_page_holds_its_options(self):
         self.assertEqual(self.page_rows('captions'), [['Desktop audio', 'Microphone', 'One app'], [],
-                                                      ['Language spoken'], ['Start again']])
+                                                      ['Language spoken'], ['Sound labels'], ['Start again']])
         groups = list(find(self.window.pages['captions'], nc.Adw.PreferencesGroup))
-        self.assertEqual([group.get_title() for group in groups], ['Listen to', 'App', 'Language', ''])
+        self.assertEqual([group.get_title() for group in groups], ['Listen to', 'App', 'Language', 'Sounds', ''])
         self.assertFalse(groups[1].get_visible())  # the apps show only while One app is chosen
         self.assertEqual(self.page_rows('look'), [[], ['Caption font'], ['Effect', 'Speed'], []])
         look = list(find(self.window.pages['look'], nc.Adw.PreferencesGroup))
@@ -358,6 +363,61 @@ class OptionsSidebarTests(OptionsCase):
             self.app.open_options()
         self.window = self.app.options
         self.assertEqual(self.page_rows('captions')[2], ['Language spoken', 'Show captions in'])
+
+
+@unittest.skipIf(nc is None, SKIP)
+class OptionsSoundLabelsTests(OptionsCase):
+    """Sound labels ("[Laughter]") on the Captions page: a switch, on by default, that waits for
+    Apply like the other choices; without the sound model it is not there."""
+
+    def setUp(self):
+        super().setUp()
+        self.calls = []
+        worker, self.app.listening.worker = self.app.listening.worker, nc.engine.RecognitionWorker(lambda *a: None)
+        self.app.listening.worker.set_sounds = self.calls.append
+        self.addCleanup(setattr, self.app.listening, 'worker', worker)
+        self.addCleanup(self.app.lookup_action('sound-labels').change_state, nc.GLib.Variant('s', 'True'))
+        self.addCleanup(self.app.settings.set, 'sound_labels', True)
+        self.page = self.window.pages['captions']
+
+    def test_on_by_default(self):
+        self.assertIs(settings.DEFAULTS['sound_labels'], True)
+        self.assertTrue(self.page.sounds_row.get_active())
+        self.assertIn('[Laughter]', self.page.sounds_row.get_subtitle())
+
+    def test_the_switch_waits_for_apply_then_turns_them_off_and_on(self):
+        self.page.sounds_row.set_active(False)
+        self.assertEqual(self.app.settings.get('sound_labels'), True)  # not yet
+        self.assertEqual(self.calls, [])
+        self.assertTrue(self.window.apply_button.get_sensitive())
+        self.window.apply_button.emit('clicked')
+        self.assertIs(self.app.settings.get('sound_labels'), False)
+        self.assertEqual(self.app.lookup_action('sound-labels').get_state().get_string(), 'False')
+        self.assertEqual(self.calls, [False])
+        self.assertFalse(self.window.apply_button.get_sensitive())
+        self.page.sounds_row.set_active(True)
+        self.window.apply_button.emit('clicked')
+        self.assertEqual(self.calls, [False, True])
+        self.assertIs(self.app.settings.get('sound_labels'), True)
+
+    def test_closing_without_apply_keeps_them_as_they_were(self):
+        self.page.sounds_row.set_active(False)
+        self.window.close()
+        self.app.open_options()
+        self.window = self.app.options
+        self.assertTrue(self.window.pages['captions'].sounds_row.get_active())
+        self.assertEqual(self.calls, [])
+
+    def test_without_the_sound_model_there_is_no_switch(self):
+        self.window.close()
+        with patch.object(captions.engine, 'sound_model_dir', lambda: None):
+            self.app.open_options()
+        self.window = self.app.options
+        page = self.window.pages['captions']
+        self.assertIsNone(page.sounds_row)
+        titles = [row.get_title() for row in find(page, nc.Adw.PreferencesRow)]
+        self.assertNotIn('Sound labels', titles)
+        self.assertIn('Language spoken', titles)
 
 
 @unittest.skipIf(nc is None, SKIP)

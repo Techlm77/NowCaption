@@ -155,7 +155,7 @@ move, drag an edge to resize. **Right-click** for the menu:
 - **Position:** floating, or docked along an edge of the screen; reset the position and size
 - **History:** keep history, or clear this session
 - **More options…:** a window with a page for each kind of setting: **Captions** (desktop
-  audio, your microphone or one app, and the language spoken), **Languages** (download, update or
+  audio, your microphone or one app, the language spoken, and sound labels), **Languages** (download, update or
   remove languages), **Look** (the caption font and how new words appear), **Word fixes**,
   **Transcripts** (how long they are kept) and **Start and shortcuts** (starting when you
   log in, keyboard shortcuts). Changes show in the sample first; **Apply** uses them
@@ -189,6 +189,15 @@ not one stream of it: when a call ends and another starts, or a new video plays,
 again by itself. While the app is quiet or closed, the captions say they are waiting for it and
 listen to nothing else. Nothing is moved or rerouted: the app plays where it always does. This
 works with PipeWire and PulseAudio, in the Flatpak and the AppImage alike.
+
+**Sound labels.** Sounds that are not speech show in the captions in square brackets, as
+subtitles show them: **[Laughter]**, **[Applause]**, **[Music]**, **[Doorbell]**, **[Phone ringing]**,
+**[Dog barking]**, **[Siren]**, **[Smoke alarm]** and about 20 more. Each shows once, a second or a
+few after it starts, after the words heard so far, and has a line of its own in the transcript and
+the subtitles. Music under speech shows once, not on every line. The names are in the caption
+language where NowCaption has them (17 languages besides English), else in English. A small sound
+model (CED-Tiny, 6 MB) hears the same audio, on this computer, at a lower priority than the speech
+model. Turn them off under **More options…**, **Captions**, **Sound labels**.
 
 **Pause.** **Pause captions** in the menu stops listening altogether: nothing is
 captured, captioned or kept until you press **Resume captions**. The words already heard stay in the
@@ -323,6 +332,8 @@ Tests: `python3 tests/run.py` (fast, no models; `--gui` for the GTK tests under 
 |---|---|---|
 | Speech recognition | NowCaption's own, fine-tuned from NVIDIA's [FastConformer streaming](https://huggingface.co/nvidia/stt_en_fastconformer_hybrid_large_streaming_multi) | CC-BY-4.0 |
 | Punctuation and capital letters | [Edge-Punct-Casing](https://github.com/frankyoujian/Edge-Punct-Casing) by frankyoujian | Apache-2.0 |
+| Sound labels (such as [Laughter]) | CED-Tiny by Heinrich Dinkel, Yongqing Wang, Zhiyong Yan, Junbo Zhang, Yujun Wang (Xiaomi), [mispeech/ced-tiny](https://huggingface.co/mispeech/ced-tiny), converted to ONNX by NowCaption | Apache-2.0 |
+| Sound names | AudioSet ontology by Google | CC BY-SA 4.0 |
 | Other languages (downloaded) | NowCaption's own, one per language, trained from the same NVIDIA model; each writes its own punctuation and capital letters | CC-BY-4.0 |
 
 NowCaption's own code is MIT licensed. Everything else it ships with, and the speech its model

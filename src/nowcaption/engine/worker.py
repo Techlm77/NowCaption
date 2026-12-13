@@ -1,6 +1,8 @@
 """RecognitionWorker: the one thread that touches the speech models. Other threads send it
 audio and commands; it answers through on_event, on its own thread (the app hands events on to
-GTK). Depends on captioner.py, memory.py, models.py and words.py (a language pack is only named in
+GTK). Its SoundTagger (sounds.py), while sound labels are on, hears the same audio on a thread of its
+own and hands the sounds it hears back to this one, which adds them to the captions. Depends on
+captioner.py, memory.py, models.py, sounds.py and words.py (a language pack is only named in
 annotations).
 """
 from __future__ import annotations
@@ -15,6 +17,7 @@ from ..words import WordFixes
 from .captioner import RATE, Captioner
 from .memory import release_free_memory
 from .models import load_models
+from .sounds import SoundTagger, label, sound_model_dir
 
 if TYPE_CHECKING:  # for annotations only
     from pathlib import Path
@@ -55,6 +58,7 @@ class RecognitionWorker(threading.Thread):
                                  captions now
       ('language-error', (pack, message)) a pack's model could not be loaded: the language before it
                                  carries on (at start, English)
+    Sound labels (set_sounds) come as captions too; if the sound model cannot load, a 'warning'.
     Audio is tagged with a source generation; blocks from an older source are ignored, so a
     capture thread that is still shutting down can never feed the new source's captions.
     Pending audio is bounded at enqueue time; commands are never dropped for lack of space.
@@ -63,10 +67,12 @@ class RecognitionWorker(threading.Thread):
     MAX_BACKLOG = 50  # at most 2 s of pending 40 ms capture blocks, excluding one in-flight call
 
     def __init__(self, on_event: Callable[[str, object], None], load: Callable[[], tuple] | None = None,
-                 on_trace: Callable[[str], None] | None = None, pack: Pack | None = None) -> None:
+                 on_trace: Callable[[str], None] | None = None, pack: Pack | None = None,
+                 tagger: Callable[..., SoundTagger] | None = None) -> None:
         """load() returns (recognizer, punctuation or None) for the language in self.pack; by default
         models.load_models. on_trace(text), for benchmarks only, receives the complete raw text
-        after each caption. pack: the language pack to caption with, None for English."""
+        after each caption. pack: the language pack to caption with, None for English. tagger:
+        makes the SoundTagger for sound labels (tests pass a fake), given on_sounds and on_failed."""
         super().__init__(name='nowcaption-recognition', daemon=True)
         self.on_event = on_event
         self.on_trace = on_trace  # optional complete-text trace, used only by benchmarks
@@ -85,6 +91,8 @@ class RecognitionWorker(threading.Thread):
         self.history = None  # the session's history file, or None while history is off
         self.fixes = WordFixes()  # the user's word list
         self.confirmed = False
+        self.make_tagger = tagger or SoundTagger
+        self.tagger = None  # the SoundTagger while sound labels are on (see set_sounds)
 
     # --- called from any thread -------------------------------------------------------------
 
@@ -92,7 +100,11 @@ class RecognitionWorker(threading.Thread):
         """Queue a block of audio from capture generation gen; older generations are ignored."""
         dropped = 0
         with self.lock:
-            if self.stopping or gen != self.source_gen or self.switching:
+            if self.stopping or gen != self.source_gen:
+                return
+            if self.tagger:  # it keeps its own copy of the last few seconds, so it never waits for this one
+                self.tagger.feed(pcm)
+            if self.switching:
                 return
             if self.backlog >= self.MAX_BACKLOG:
                 # Recognition is slower than real time. Skip all pending audio at once (commands
@@ -126,6 +138,8 @@ class RecognitionWorker(threading.Thread):
                 return
             self.source_gen = gen
             self._discard_audio()
+            if self.tagger:  # a new sound source: what was heard before no longer counts
+                self.tagger.reset()
             self.inbox.append(('source', gen))
             self.lock.notify()
 
@@ -136,6 +150,8 @@ class RecognitionWorker(threading.Thread):
             if self.stopping:
                 return
             self._discard_audio()
+            if self.tagger:
+                self.tagger.reset()
             self.inbox.append(('clear', ui_gen))
             self.lock.notify()
 
@@ -157,6 +173,34 @@ class RecognitionWorker(threading.Thread):
     def set_words(self, fixes: WordFixes) -> None:
         """Use this word list (a WordFixes) from now on."""
         self._put('words', fixes)
+
+    def set_sounds(self, on: bool) -> bool:
+        """Label sounds in the captions from now on ("[Laughter]", see sounds.py), or stop. The
+        sound model loads on a thread of its own, and goes when they stop. Returns whether sound
+        labels are on: never without the sound model's files."""
+        start, stop = None, None
+        with self.lock:
+            if on and not self.stopping and self.tagger is None and sound_model_dir() is not None:
+                self.tagger = start = self.make_tagger(self._sounds_heard, on_failed=self._sounds_failed)
+            elif not on and self.tagger is not None:
+                stop, self.tagger = self.tagger, None
+            running = self.tagger is not None
+        if stop:
+            stop.stop()
+        if start:
+            start.start()
+        return running
+
+    def _sounds_heard(self, keys: list[str]) -> None:
+        """The SoundTagger's thread: these sounds start now. They join the captions in order, after
+        the audio queued so far."""
+        self._put('sound', keys)
+
+    def _sounds_failed(self, message: str) -> None:
+        """The SoundTagger's thread: the sound model could not load, so there are no sound labels."""
+        with self.lock:
+            self.tagger = None
+        self.on_event('warning', message)
 
     def set_language(self, pack: Pack | None) -> None:
         """Caption with this language pack from now on (None: English). The words being spoken are
@@ -183,6 +227,9 @@ class RecognitionWorker(threading.Thread):
             self.inbox.clear()
             self.backlog = 0
             self.lock.notify()
+            tagger, self.tagger = self.tagger, None
+        if tagger:
+            tagger.stop()
 
     # --- the worker thread ------------------------------------------------------------------
 
@@ -349,6 +396,11 @@ class RecognitionWorker(threading.Thread):
                 self.on_event('snapshot-error', (on_error, str(e)))
             else:
                 self.on_event('snapshot', (callback, text))
+        elif kind == 'sound':
+            if self.captioner and not self.broken and self.tagger:  # not if they were turned off meanwhile
+                language = self.pack.language if self.pack is not None else 'en'
+                for key in value:
+                    self.captioner.add_sound(label(key, language))
         elif kind == 'restart':
             self._safely(self._new_captioner)
         elif kind == 'recover' and self.broken and (value is None or value == self.source_gen):

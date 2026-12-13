@@ -14,6 +14,9 @@ line, never change, and the character offsets kept into the text stay right.
 A language pack's model writes its own capitals and punctuation (cased): its words are shown as
 written, with no punctuation model, apart from two habits put right (see LATE_MARKS and OPENERS).
 
+Sound labels ("[Laughter]", see sounds.py) are lines of their own among the speech, shown as they are:
+punctuation runs over the words around them as if they were not there (see add_sound).
+
 No threads: RecognitionWorker (worker.py) owns the Captioner. Depends on words.py, steady.py and
 transcript.py only.
 """
@@ -62,6 +65,11 @@ STALL_ARM_WORDS = 3
 STALL_ARM_S = 3.0
 STALL_EVERY_S = 10.0
 MAX_LINE = 160          # characters before a running line is split anyway
+SOUND = 'sound'         # marks a sound label's line (see add_sound)
+# A sound label goes after the words heard so far. The last of them may still be growing (the model
+# spells a long word a piece at a time), so the label waits for the next word to start, or for this
+# long without a new piece.
+WORD_END_S = 0.3
 # A model that writes its own punctuation often ends a sentence only once it hears the next one
 # begin: after a pause, the full stop or question mark came first in the next line in 30 of 39
 # German and 15 of 39 Spanish test sentences (FLEURS, 1.2.5's packs). It goes back to the end of
@@ -130,7 +138,7 @@ class Captioner:
         # number first, and the newest LIVE_LINES are still re-punctuated with the words
         # being spoken. The others are settled: their punctuation is frozen in shown (the
         # last DISPLAY_LINES of them), so text already on screen never jumps.
-        self.recent, self.first, self.settled = [], 0, 0  # (time, None, raw): see settle()
+        self.recent, self.first, self.settled = [], 0, 0  # (time, None or SOUND, raw): see settle()
         self.shown = []
         self.live = []  # words of the live passage as last shown, for freezing its oldest line
         self.live_input = None  # exporting unchanged words reuses their on-screen punctuation
@@ -143,6 +151,7 @@ class Captioner:
         self.fed = 0.0  # seconds of audio the stream has been given: SteadyText's clock
         self.done, self.partial, self.quiet = 0, '', 0.0
         self.partial_since = None  # when the words still being spoken started
+        self.waiting, self.mark = [], None  # sound labels waiting for a word to end, and where (see add_sound)
         self.silent_for, self.flushed = 0.0, True
         self.decoded = False  # audio buffering alone does not prove native inference works
         self._watch_reset()
@@ -235,6 +244,7 @@ class Captioner:
             self.raw = []
         self.done = 0
         self.partial, self.quiet, self.partial_since = '', 0.0, None
+        self.waiting, self.mark = [], None
         self.silent_for, self.flushed = 0.0, True
         self.decoded = False
         if self.on_update:
@@ -255,11 +265,13 @@ class Captioner:
         self._settle(0)
 
     def commit_partial(self) -> None:
-        """Keep the last known visible words, even if the old native stream has failed."""
+        """Keep the last known visible words, even if the old native stream has failed, and the
+        sound labels waiting for them."""
         raw = self.partial.strip()
         if raw:
             self.add_line(raw)
         self.partial, self.partial_since = '', None
+        self.add_waiting()
 
     def continue_from(self, old: Captioner, same_models: bool = True) -> None:
         """Carry a replaced captioner's session over: its lines and frozen punctuation. With the
@@ -291,6 +303,46 @@ class Captioner:
         if self.count - self.settled > self.DISPLAY_LINES + self.LIVE_LINES:
             self._settle()  # nothing is showing captions: memory stays bounded all the same
 
+    def add_sound(self, label: str) -> None:
+        """A sound label ('[Laughter]', in the caption language) heard now: a line of its own, after
+        the words heard so far. If words are still coming, it waits for the word being spoken to end
+        (the next word starting, or WORD_END_S with no new piece of it), then the words before it
+        become a line, so the label never splits a word and the text before it never moves. It is
+        shown as it is: punctuation and the word list leave it alone."""
+        if self.result is not None and self.result[self.done:].strip():
+            self.waiting.append(label)
+            if self.mark is None:
+                self.mark = len(self.result)
+            if self.quiet < WORD_END_S:
+                return
+            self._cut(len(self.result))  # nothing new for a while: the last word is whole
+        else:
+            self.waiting.append(label)
+            self.add_waiting()
+        if self.on_update:
+            self.on_update(self.caption_text())
+
+    def add_waiting(self) -> None:
+        """The sound labels waiting (see add_sound) become lines, after the newest."""
+        for label in self.waiting:
+            self.recent.append((time.time(), SOUND, label))
+        self.waiting, self.mark = [], None
+        if self.count - self.settled > self.DISPLAY_LINES + self.LIVE_LINES:
+            self._settle()
+
+    def _cut(self, end: int) -> None:
+        """The words being spoken up to end (in the stream's text) become a line, then the sound
+        labels waiting; the words after end go on as the words being spoken."""
+        raw = self.result[self.done:end].strip()
+        if raw:
+            self.add_line(raw)
+        self.done = max(self.done, end)
+        if self.steady:  # a finished line never changes
+            self.steady.hold(self.done)
+        self.add_waiting()
+        self.partial = self.result[self.done:]
+        self.partial_since = time.time() if self.partial.strip() else None
+
     def _settle(self, live=None):
         """Freeze the punctuation of all but the newest `live` (LIVE_LINES) lines, and forget
         the lines the passage no longer needs."""
@@ -305,7 +357,10 @@ class Captioner:
             self.settled += 1
             self.live_input = None
         del self.shown[:-self.DISPLAY_LINES]
-        keep = max(self.first, self.settled - 1)  # the newest settled line is context for the live ones
+        keep = self.settled - 1  # the newest settled line of speech is context for the live ones
+        while keep > self.first and self.recent[keep - self.first][1] == SOUND:
+            keep -= 1
+        keep = max(self.first, keep)
         del self.recent[:keep - self.first]
         self.first = keep
 
@@ -449,6 +504,17 @@ class Captioner:
                 limit = self.BEAM_RESET_CHARS if self.steady else 20000
                 if len(text) > limit and not new.strip():  # bound the stream's text at a natural break
                     self._restart()
+        if self.waiting:  # sound labels wait for the word being spoken to end (see add_sound)
+            if not new.strip():
+                self.add_waiting()
+                committed = True
+            else:
+                end = text.find(' ', max(self.mark, self.done))  # where the next word starts
+                if end < 0 and self.quiet >= WORD_END_S:
+                    end = len(text)
+                if end >= 0:
+                    self._cut(end)
+                    new, committed = text[self.done:], True
         if committed or new != self.partial:
             if not new.strip():
                 self.partial_since = None
@@ -479,10 +545,15 @@ class Captioner:
                 rec.decode_stream(s)
 
     def end_line(self, marks: str) -> None:
-        """Add marks (a full stop, say) to the end of the newest finished line, still live."""
+        """Add marks (a full stop, say) to the end of the newest finished line of speech, still
+        live (a sound label after it is passed over); dropped if there is none."""
         at = self.count - 1 - self.first
-        ts, unused, raw = self.recent[at]
-        self.recent[at] = (ts, unused, raw + marks)
+        while at >= self.settled - self.first and self.recent[at][1] == SOUND:
+            at -= 1
+        if at < self.settled - self.first:
+            return
+        ts, kind, raw = self.recent[at]
+        self.recent[at] = (ts, kind, raw + marks)
         if self.raw:
             self.raw[-1] += marks
 
@@ -499,8 +570,10 @@ class Captioner:
         if not self.live_exact and self.count - self.settled > self.LIVE_LINES:
             self.live, self.live_exact = self.punctuated(*self.live_input), True  # lines freeze as fully punctuated
         self._settle()
-        context = self.recent[self.settled - 1 - self.first][2].split() if self.settled else []
-        live = [r for _, _, r in self.recent[self.settled - self.first:]]
+        # the newest settled line of speech (a sound label after it is passed over)
+        context = next((raw.split() for _, kind, raw in reversed(self.recent[:self.settled - self.first])
+                        if kind is None), [])
+        live = [r for _, kind, r in self.recent[self.settled - self.first:] if kind is None]
         partial = self.heard(self.partial.strip())
         words = ' '.join(live + ([partial] if partial else [])).split()
         key = (tuple(context), tuple(words))
@@ -508,10 +581,27 @@ class Captioner:
             out = self.grown(key) if growing and key != self.live_input else None
             self.live_exact = out is None
             self.live, self.live_input = self.punctuated(*key) if out is None else out, key
-        out = self.live
+        out = self.with_sounds(self.live)
         oldest = self.count - self.DISPLAY_LINES  # first line still in the passage
         shown = [s for s in self.shown[max(0, oldest - (self.settled - len(self.shown))):] if s]
         return ' '.join(shown + out)
+
+    def with_sounds(self, words: list[str]) -> list[str]:
+        """The live passage's punctuated words with the sound labels among them, where they came:
+        each line of speech has as many words as it was heard with (the last one, the rest)."""
+        lines = self.recent[self.settled - self.first:]
+        if all(kind is None for _, kind, _ in lines):
+            return words
+        last = -1 if self.partial.strip() else max((i for i, line in enumerate(lines) if line[1] is None), default=-1)
+        out, offset = [], 0
+        for i, (_, kind, raw) in enumerate(lines):
+            if kind == SOUND:
+                out.append(raw)
+                continue
+            end = len(words) if i == last else offset + len(raw.split())
+            out += words[offset:end]
+            offset = end
+        return out + words[offset:]
 
     def punctuated(self, context: Iterable[str], words: Iterable[str]) -> list[str]:
         """The words punctuated as they read after the context words."""
@@ -543,7 +633,10 @@ class Captioner:
 
     def settle(self, line: tuple[float, None, str]) -> str:
         """The words of a line leaving the live passage, punctuated as they were last shown.
-        A line that was never shown (nothing displays captions) is punctuated on its own."""
+        A line that was never shown (nothing displays captions) is punctuated on its own. A sound
+        label stays as it is."""
+        if line[1] == SOUND:
+            return line[2]
         n = len(line[2].split())
         if len(self.live) >= n:
             words, self.live = self.live[:n], self.live[n:]
@@ -565,14 +658,18 @@ class Captioner:
     def pending_lines(self) -> list[tuple[float, str]]:
         """The lines not in the store yet, as last shown: the newest finished lines, whose
         punctuation can still change, then the words still being spoken. Call caption_text() first."""
-        pending = [(ts, raw) for ts, _, raw in self.recent[self.settled - self.first:]]
+        pending = list(self.recent[self.settled - self.first:])
         if self.partial.strip():
-            pending.append((self.partial_since or time.time(), self.heard(self.partial.strip())))
+            pending.append((self.partial_since or time.time(), None, self.heard(self.partial.strip())))
+        last = max((i for i, (_, kind, _) in enumerate(pending) if kind is None), default=-1)
         out, offset = [], 0
-        for i, (ts, raw) in enumerate(pending):
+        for i, (ts, kind, raw) in enumerate(pending):
+            if kind == SOUND:
+                out.append((ts, unspaced(raw)))
+                continue
             # Preserve the entire visible passage even if a punctuation backend
             # changes whitespace: the final line receives all remaining words.
-            end = len(self.live) if i == len(pending) - 1 else offset + len(raw.split())
+            end = len(self.live) if i == last else offset + len(raw.split())
             out.append((ts, unspaced(' '.join(self.live[offset:end]))))
             offset = end
         return out
