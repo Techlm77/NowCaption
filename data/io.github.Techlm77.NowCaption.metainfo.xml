@@ -34,6 +34,10 @@
       <li>Word fixes for names it gets wrong, and keyboard shortcuts to hide or pause the captions</li>
     </ul>
     <p>Right-click the captions for settings. Drag them to move them.</p>
+    <p>
+      NowCaption™ is a trademark of Techlm77. Other apps or websites using the NowCaption name are
+      not made by Techlm77 and are not connected to this project.
+    </p>
   </description>
   <launchable type="desktop-id">io.github.Techlm77.NowCaption.desktop</launchable>
   <url type="homepage">https://nowcaption.co.uk/</url>
