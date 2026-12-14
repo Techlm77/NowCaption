@@ -69,6 +69,19 @@
     <color type="primary" scheme_preference="dark">#7a5214</color>
   </branding>
   <releases>
+    <release version="1.2.15" date="2026-12-14">
+      <description>
+        <p>
+          A new icon, and more ways to install.
+        </p>
+        <ul>
+          <li>The NowCaption icon is now purple and red, the colours of nowcaption.co.uk</li>
+          <li>NowCaption can be installed from its own repositories on Debian, Ubuntu and Linux
+            Mint (apt), Fedora (dnf), openSUSE Tumbleweed (zypper) and Arch Linux (pacman), and
+            with Nix on NixOS</li>
+        </ul>
+      </description>
+    </release>
     <release version="1.2.14" date="2026-12-13">
       <description>
         <p>
