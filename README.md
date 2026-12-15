@@ -4,7 +4,7 @@ Live captions for Linux. NowCaption™ shows what is being said in videos, calls
 streams and games, or into your microphone, in a small window that floats over
 your desktop. It is made for people who are deaf or hard of hearing.
 
-**Website:** [nowcaption.co.uk](https://nowcaption.co.uk/) · **In a web browser:** [web.nowcaption.co.uk](https://web.nowcaption.co.uk/)
+**Website:** [nowcaption.co.uk](https://nowcaption.co.uk/) · **In a web browser:** [web.nowcaption.co.uk](https://web.nowcaption.co.uk/) · **For OBS Studio:** [NowCaption for OBS](https://github.com/Techlm77/nowcaption-obs) (Windows, macOS and Linux)
 
 ![NowCaption showing three lines of live captions](data/screenshots/captions.png)
 
