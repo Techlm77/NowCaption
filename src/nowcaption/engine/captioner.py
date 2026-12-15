@@ -30,7 +30,7 @@ from collections.abc import Callable, Iterable
 
 import numpy as np
 
-from ..words import CJK_CLOSE, WordFixes, has_cjk, spaced, unspaced
+from ..words import ARABIC_MARKS, CJK_CLOSE, WordFixes, has_cjk, spaced, unspaced
 from .steady import HOLD_S, SteadyText
 from .transcript import TranscriptStore, stamp
 
@@ -74,9 +74,9 @@ WORD_END_S = 0.3
 # begin: after a pause, the full stop or question mark came first in the next line in 30 of 39
 # German and 15 of 39 Spanish test sentences (FLEURS, 1.2.5's packs). It goes back to the end of
 # the line it belongs to.
-LATE_MARKS = re.compile(r'\s*([.?!,;:…»)' + CJK_CLOSE + r']+)(?=\s|$)')
+LATE_MARKS = re.compile(r'\s*([.?!,;:…»)' + CJK_CLOSE + ARABIC_MARKS + r']+)(?=\s|$)')
 # The end of a phrase in Chinese, where a line too long goes on in the next (see line_cut).
-PHRASE_END = re.compile(r'[.,?!;:…' + CJK_CLOSE + r'] ')
+PHRASE_END = re.compile(r'[.,?!;:…' + CJK_CLOSE + ARABIC_MARKS + r'] ')
 # Opening question and exclamation marks that the model wrote straight after the word or mark
 # before them (Spanish ",¿cierto?"): a space goes in front of them. It only adds a space in front of
 # a mark already there, so text read earlier stays the start of the text read later.

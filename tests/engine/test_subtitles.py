@@ -117,6 +117,13 @@ class WebRuleTests(SubtitleTestCase):
         self.assertEqual(S.split('We will now hear from the leader, and then the questions will follow.')[0][0],
                          ['We will now hear from the leader,', 'and then the questions will follow.'])
 
+    def test_persian_cues_and_rows_break_after_its_question_mark_then_its_comma(self):
+        first = 'امروز هوا خیلی خوب است و ما به پارک رفتیم؟'
+        second = 'بعد از آن به خانه برگشتیم، و تا شب با هم فیلم دیدیم و غذا خوردیم.'
+        c = S.cues([(T, f'{first} {second}')], origin=T)
+        self.assertEqual(c[0].rows, [first])
+        self.assertEqual(c[1].rows[0], 'بعد از آن به خانه برگشتیم،')
+
     def test_a_word_wider_than_a_row_has_one_to_itself(self):
         url = 'See https://example.com/a/very/long/path/that/goes/on/and/on/for/ever for the details.'
         c = S.cues([(T, url)], origin=T)

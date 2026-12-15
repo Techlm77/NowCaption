@@ -315,6 +315,12 @@ class CasedModelTests(unittest.TestCase):
         talk(cap, 1)
         self.assertEqual(self.lines(cap), ['Wie geht?', 'Gut.'])
 
+    def test_a_late_persian_question_mark_goes_back_to_the_end_of_its_line(self):
+        cap = self.make(['حال ', 'شما ', 'چطور ', 'است', '؟ ', 'خوبم.'])
+        talk(cap, 4)
+        talk(cap, 2)
+        self.assertEqual(self.lines(cap), ['حال شما چطور است؟', 'خوبم.'])
+
     def test_a_late_mark_reaches_a_line_already_frozen_only_while_it_is_live(self):
         cap = self.make(['Eins', 'zwei', 'drei', '.', 'vier'])
         for _ in range(3):

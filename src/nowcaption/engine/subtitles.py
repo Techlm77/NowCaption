@@ -25,10 +25,10 @@ WIDE = re.compile(f'[{CJK}\u3000-\u303f\uff01-\uff60\uffe0-\uffe6]')
 # the text's words: each Chinese character a word of its own, anything else up to a space
 TOKEN = re.compile(rf'(\s*)([{CJK}]|[^\s{CJK}]+)')
 # marks that stay with the word before ("好。", French "Bonjour !") and after ("「你", "« Oui")
-CLOSES = re.compile('[.,!?;:%)\\]}…’”»、。，．！？：；）］｝〉》」』】〕〗〙〛〞〟]')
+CLOSES = re.compile('[.,!?;:%)\\]}…’”»、。，．！？：；）］｝〉》」』】〕〗〙〛〞〟،؛؟]')
 OPENS = re.compile('[(\\[{‘“«¿¡（［｛〈《「『【〔〖〘〚〝]+')
-SENTENCE_END = re.compile('[.?!…。？！][\'"’”»」』）)]*\\Z')
-CLAUSE_END = re.compile('[,;:，；：、—–][\'"’”»」』）)]*\\Z')
+SENTENCE_END = re.compile('[.?!…。？！؟][\'"’”»」』）)]*\\Z')
+CLAUSE_END = re.compile('[,;:，；：、—–،؛][\'"’”»」』）)]*\\Z')
 
 
 class Kind(NamedTuple):

@@ -25,6 +25,8 @@ LOG = logging.getLogger(__name__)
 CJK = '぀-ヿ㐀-䶿一-鿿豈-﫿\U00020000-\U0003134f'  # kana and Han
 CJK_OPEN = '（［｛〈《「『【〔〖〘〚〝'
 CJK_CLOSE = '、。，．！？：；）］｝〉》」』】〕〗〙〛〞〟'
+# Persian (and Arabic) comma, semicolon and question mark: they end a clause or sentence as , ; ? do.
+ARABIC_MARKS = '،؛؟'
 _ASCII_OPEN, _ASCII_CLOSE = r'(\[{', r'.,!?;:)\]}%'
 # Where a word ends inside text with no space: before a character or opening mark (not straight
 # after an opening mark), and after a character or closing mark (not before a closing mark). It
