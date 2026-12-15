@@ -70,6 +70,18 @@
     <color type="primary" scheme_preference="dark">#7a5214</color>
   </branding>
   <releases>
+    <release version="1.2.16" date="2026-12-16">
+      <description>
+        <p>
+          Persian, the first language written right to left.
+        </p>
+        <ul>
+          <li>Persian can be downloaded in More options; its captions line up against the right edge
+            and read from the right</li>
+          <li>Save offers subtitle files (SRT or WebVTT), free to use with your own videos and streams</li>
+        </ul>
+      </description>
+    </release>
     <release version="1.2.15" date="2026-12-14">
       <description>
         <p>
