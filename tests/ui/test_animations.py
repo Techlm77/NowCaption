@@ -218,6 +218,35 @@ class AnimationTests(unittest.TestCase):
         self.assertIsNone(w.label.get_attributes())
         self.assertEqual(w.caption.drawing, [])
 
+    def test_persian_rows_read_from_the_right_edge(self):
+        w = self.window
+        w.show_text('so we took the long road')
+        self.assertEqual(w.label.get_xalign(), 0.0)
+        w.show_text('ما از جاده طولانی برگشتیم Linux')
+        self.assertEqual(w.label.get_xalign(), 1.0)
+        self.assertTrue(w.label.get_text().startswith('\u200f'))  # a row starting with any word reads from the right
+        self.assertEqual(w.caption.words, ['ما', 'از', 'جاده', 'طولانی', 'برگشتیم', 'Linux'])  # the passage has no mark
+        w.show_text('so we took the long road back')
+        self.assertEqual(w.label.get_xalign(), 0.0)
+        self.assertNotIn('\u200f', w.label.get_text())
+
+    def test_a_persian_word_flies_in_where_the_label_shows_it(self):
+        self.effect('assemble')
+        w = self.window
+        w.show_text('ما از جاده طولانی')
+        self.at(1000)
+        w.show_text('ما از جاده طولانی برگشتیم')
+        self.at(style.PIXEL_MS / 2)
+        [(pieces, _)] = w.caption.drawing
+        layout = w.label.get_layout()
+        start = w.label.get_text().encode().index('برگشتیم'.encode())
+        ink = layout.index_to_pos(start)
+        x0, x1 = sorted((ink.x / 1024, (ink.x + ink.width) / 1024))  # Pango units
+        x, _, width, _ = pieces.key[1]
+        self.assertGreater(width, 20)  # the whole word, not a box of no width
+        self.assertLessEqual(x / 8, x0 + 1)  # it reaches the word's first letter, at its right end
+        self.assertGreaterEqual((x + width) / 8, x1 - 1)
+
     def test_a_whole_passage_at_once_fades_in_instead_of_flying_in_pieces(self):
         self.effect('rain')
         w = self.window
@@ -550,6 +579,36 @@ class EffectFixTests(unittest.TestCase):
             self.at(style.PIXEL_MS + 50)
             self.assertEqual(w.caption.drawing, [], effect)
             self.assertEqual(landed, self.render(), effect)
+            w.show_text('')
+
+    def test_landed_persian_pieces_on_screen_are_exactly_the_label(self):
+        # Rows against the right edge: the pieces land where the label shows the word, not
+        # where it would be on a row against the left edge.
+        w = self.window
+        for effect in ('assemble', 'rain'):
+            self.effect(effect)
+            w.show_text('ما از جاده طولانی')
+            self.at(1000)
+            w.show_text('ما از جاده طولانی برگشتیم')
+            self.at(style.PIXEL_MS * 0.8)
+            self.assertTrue(w.caption.drawing, effect)
+            self.assertGreater(w.caption.layout_x(), 100)
+            width = w.box.measure(nc.Gtk.Orientation.HORIZONTAL, -1)[1]
+            landed = np.frombuffer(self.render(), np.uint8).reshape(-1, width, 4)
+            self.at(style.PIXEL_MS + 50)
+            self.assertEqual(w.caption.drawing, [], effect)
+            shown = np.frombuffer(self.render(), np.uint8).reshape(-1, width, 4)
+            # The word itself matches exactly; while the label hides it, Pango may draw the top
+            # pixel row of the other Persian words a shade differently.
+            columns = np.flatnonzero(shown.any(axis=(0, 2)) & ~(landed == shown).all(axis=(0, 2)))
+            changed = np.flatnonzero((landed != shown).any(axis=2).any(axis=1))
+            self.assertLessEqual(len(changed), 2, effect)
+            text = w.label.get_text().encode()
+            start = text.index('برگشتیم'.encode())
+            edges = [w.label.get_layout().index_to_pos(i) for i in (start, len(text) - 1)]
+            xs = [w.caption.layout_x() + v / 1024 for r in edges for v in (r.x, r.x + r.width)]
+            self.assertGreater(max(xs) - min(xs), 40)
+            self.assertFalse([x for x in columns if min(xs) - 1 <= x <= max(xs) + 1], effect)
             w.show_text('')
 
 

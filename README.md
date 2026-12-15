@@ -181,11 +181,13 @@ and its [privacy page](https://web.nowcaption.co.uk/privacy.html) says exactly w
 
 ## Languages
 
-NowCaption understands English out of the box. Nineteen more languages can be downloaded under
+NowCaption understands English out of the box. Twenty more languages can be downloaded under
 **More options… → Languages**, about 120 MB each:
 
 Chinese (Mandarin), Croatian, Czech, Danish, Dutch, Finnish, French, German, Greek, Hungarian,
-Italian, Polish, Portuguese, Romanian, Russian, Slovak, Spanish, Swedish and Ukrainian.
+Italian, Persian, Polish, Portuguese, Romanian, Russian, Slovak, Spanish, Swedish and Ukrainian.
+
+Persian needs NowCaption 1.2.16 or later, which shows right-to-left captions from the right.
 
 Chinese (Mandarin) needs NowCaption 1.2.6 or later. It writes Simplified Chinese characters, and
 NowCaption brings its own Chinese font, so they show even on systems that have none and look the
@@ -205,12 +207,11 @@ wrong words in every 100 on everyday speech, less than a fifth of one CPU core, 
 memory and a download under 150 MB. Each one is trained only from freely licensed recordings
 (CC0, CC BY or Apache-2.0).
 
-- **Being trained:** Turkish.
+- **Being trained:** Japanese, then Turkish.
 - **Planned, roughly in this order:** Bulgarian, Indonesian, Vietnamese, Catalan and Hindi.
-- **To try after that:** Estonian, Latvian, Lithuanian, Slovenian, Norwegian (Bokmål), Arabic and
-  Persian.
+- **To try after that:** Estonian, Latvian, Lithuanian, Slovenian, Norwegian (Bokmål) and Arabic.
 - **Need a different accuracy check**, like Chinese, which counts wrong characters instead of
-  wrong words: Japanese, Korean and Thai.
+  wrong words: Korean and Thai.
 - **Waiting for more freely licensed recordings:** Welsh, Irish, Maltese and Hebrew. Recordings
   donated to [Mozilla Common Voice](https://commonvoice.mozilla.org/) help most.
 

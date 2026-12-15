@@ -131,5 +131,16 @@ class ChineseWordTests(unittest.TestCase):
         self.assertEqual(fixes.spelled(words.units('nowcaption，好')), ['NowCaption，', '好'])
 
 
+class RightToLeftTests(unittest.TestCase):
+    def test_persian_reads_right_to_left_even_with_an_english_name_or_a_number(self):
+        self.assertTrue(words.right_to_left('سلام، حال شما چطور است؟'))
+        self.assertTrue(words.right_to_left('من با Linux کار می کنم ۱۴۰۳'))
+        self.assertTrue(words.right_to_left('שלום עולם'))  # Hebrew
+
+    def test_other_languages_read_left_to_right(self):
+        for text in ('Hello there', 'Привет, мир', '我用Linux系统', 'Καλημέρα', '', '12 34', 'Hello there, سلام'):
+            self.assertFalse(words.right_to_left(text), text)
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=2)

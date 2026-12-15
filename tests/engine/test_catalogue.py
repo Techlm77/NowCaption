@@ -12,7 +12,7 @@ from nowcaption.engine import catalogue
 from support import fake_packs
 
 LANGUAGES = {'es', 'pt', 'fr', 'de', 'it', 'ru', 'uk', 'pl', 'nl', 'sv', 'da', 'cs', 'el', 'fi', 'hu', 'ro', 'zh',
-             'sk', 'hr'}
+             'sk', 'hr', 'fa'}
 
 
 def entry(**change):
@@ -23,7 +23,7 @@ class CatalogueTests(unittest.TestCase):
     def tearDown(self):
         catalogue.cache_file().unlink(missing_ok=True)
 
-    def test_the_built_in_copy_lists_the_nineteen_languages(self):
+    def test_the_built_in_copy_lists_the_twenty_languages(self):
         c = catalogue.built_in()
         self.assertEqual(set(c.offers), LANGUAGES)
         self.assertTrue(c.updated)
@@ -46,7 +46,7 @@ class CatalogueTests(unittest.TestCase):
     def test_chinese_comes_with_its_character_error_rate(self):
         # Format 2 (1.2.6): a language without spaces is scored by characters, and only versions
         # that can show it read this list; 1.2.5 reads format 1's languages.json, without it.
-        self.assertEqual(catalogue.FILE_NAME, 'languages-2.json')
+        self.assertEqual(catalogue.FILE_NAME, 'languages-3.json')
         zh = catalogue.built_in().offers['zh']
         self.assertEqual(zh.title, 'Chinese (普通话)')
         self.assertIsNone(zh.wer_youtube)

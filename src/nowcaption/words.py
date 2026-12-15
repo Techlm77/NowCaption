@@ -10,6 +10,7 @@ import json
 import logging
 import os
 import re
+import unicodedata
 from collections.abc import Iterable
 from itertools import pairwise
 from pathlib import Path
@@ -44,6 +45,20 @@ def spaced(text: str) -> str:
 def has_cjk(text: str) -> bool:
     """Whether text has a Chinese character (or kana) in it."""
     return _CJK_CHAR.search(text) is not None
+
+
+def right_to_left(text: str) -> bool:
+    """Whether text reads right to left: it has more letters of right-to-left scripts (Persian,
+    Arabic, Hebrew) than of left-to-right ones, so a Persian passage with an English name in it
+    still does. Digits and marks count for neither."""
+    rtl = ltr = 0
+    for c in text:
+        kind = unicodedata.bidirectional(c)
+        if kind in ('R', 'AL'):
+            rtl += 1
+        elif kind == 'L':
+            ltr += 1
+    return rtl > ltr
 
 
 def units(text: str) -> list[str]:

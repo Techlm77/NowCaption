@@ -1,6 +1,6 @@
 {
- "catalogue": 2,
- "updated": "2026-12-13",
+ "catalogue": 3,
+ "updated": "2026-12-15",
  "packs": [
   {
    "id": "nowcaption-zh-v3",
@@ -165,6 +165,21 @@
    "wer_youtube": 10.55,
    "cpu_cores": 0.175,
    "ram_mb": 314,
+   "licence": "CC-BY-4.0"
+  },
+  {
+   "id": "nowcaption-fa-v1",
+   "language": "fa",
+   "name": "Persian",
+   "native": "فارسی",
+   "version": 1,
+   "file": "nowcaption-fa-v1.tar.gz",
+   "bytes": 118349146,
+   "sha256": "e832d2e71bb41cadbf926e58dc316dee604de8da25efbf3c340692d1bb779603",
+   "unpacked_bytes": 129156948,
+   "wer_youtube": 8.37,
+   "cpu_cores": 0.061,
+   "ram_mb": 316,
    "licence": "CC-BY-4.0"
   },
   {

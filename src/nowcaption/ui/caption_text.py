@@ -20,11 +20,15 @@ gi.require_version('Graphene', '1.0')
 from gi.repository import Adw, GLib, Graphene, Gsk, Gtk, Pango
 
 from ..style import BREATH_MS, BREATH_STEP_MS, GLIDE_MS, PIXEL_MS, PIXEL_WORDS, ROWS, STATUS_MS, WORD_MS
-from ..words import unit_spans, units
+from ..words import right_to_left, unit_spans, units
 from .pieces import Pieces
 from .rows import Rows, bare
 
 LOG = logging.getLogger(__name__)
+
+# Put before each row of a right-to-left passage, so a row that starts with an English word or a
+# number still reads from the right. Only the label shows it: the passage's words never have it.
+RLM = '\u200f'
 
 
 def ease_out(p: float) -> float:
@@ -65,6 +69,7 @@ class CaptionText(Gtk.Widget):
         self.pitch = 0.0  # how far apart the label's lines are, px (see configure)
         self.flexible = False  # docked at a side, the compositor's height decides the rows
         self.text, self.lines, self.words, self.status = '', [], [], False
+        self.rtl = False  # the passage reads right to left (Persian): rows from the right edge
         self.glide, self.glide_start = 0.0, 0  # rows to glide up, counted from glide_start (µs)
         self.appeared = {}  # passage word index: when it appeared (µs), while it arrives
         self.effect, self.speed = 'fade', 1.0  # how new words arrive, and the speed's factor
@@ -178,7 +183,18 @@ class CaptionText(Gtk.Widget):
         else:
             self.glide, self.appeared, self.shown_at, self.breath_start = 0.0, {}, None, None
         self.text, self.lines, self.words, self.status = text, lines, words, status
+        rtl = not status and right_to_left(text)
+        if rtl != self.rtl:
+            self.rtl = rtl
+            self.align()
         self.start(now)
+
+    def align(self) -> None:
+        """Rows against the left edge, or the right edge for a right-to-left passage, whichever
+        way the desktop itself reads (GTK mirrors the label's xalign on a right-to-left desktop;
+        each row then lines up with the others at its own start, as Pango does)."""
+        right = self.rtl != (self.label.get_direction() == Gtk.TextDirection.RTL)
+        self.label.set_xalign(1.0 if right else 0.0)
 
     def moved(self, lines: list[str]) -> int | None:
         """How many rows the passage moved up, judged by the row that was on top: None when
@@ -230,7 +246,7 @@ class CaptionText(Gtk.Widget):
         glide = self.gliding(now)
         extra = min(math.ceil(glide), max(0, len(self.lines) - self.rows))
         lines = self.lines[-(self.rows + extra):]
-        text = '\n'.join(lines) if lines else ' '
+        text = '\n'.join(RLM + line if self.rtl else line for line in lines) if lines else ' '
         if self.label.get_text() != text:
             self.label.set_text(text)
         offset = (extra - min(glide, extra)) * self.pitch
@@ -292,8 +308,10 @@ class CaptionText(Gtk.Widget):
     def word_pieces(self, i: int, layout: Pango.Layout, word: str, start: int, end: int) -> Pieces | None:
         """The Pieces of passage word i, shown as word between byte offsets start and end of
         the layout; made again if it moved or the colour changed, the pieces flying on."""
-        first, last = layout.index_to_pos(start), layout.index_to_pos(end)
-        box = (first.x / Pango.SCALE, first.y / Pango.SCALE, (last.x - first.x) / Pango.SCALE,
+        first, last = layout.index_to_pos(start), layout.index_to_pos(start + len(word[:-1].encode()))
+        # the edges of its first and last characters, which a right-to-left word has the other way round
+        edges = (first.x, first.x + first.width, last.x, last.x + last.width)
+        box = (min(edges) / Pango.SCALE, first.y / Pango.SCALE, (max(edges) - min(edges)) / Pango.SCALE,
                first.height / Pango.SCALE)
         native = self.get_native()
         surface = native.get_surface() if native else None
@@ -313,16 +331,26 @@ class CaptionText(Gtk.Widget):
                 pieces.keep(old)
         return pieces
 
+    def layout_x(self) -> int:
+        """How far right of its left edge the label draws its layout, px: 0 for rows against
+        the left edge, more for rows against the right edge. GtkLabel's own sum."""
+        xalign = self.label.get_xalign()
+        if self.label.get_direction() == Gtk.TextDirection.RTL:
+            xalign = 1.0 - xalign
+        logical = self.label.get_layout().get_pixel_extents()[1]
+        return math.floor(xalign * (self.label.get_width() - logical.width) - logical.x)
+
     def do_snapshot(self, snapshot):
         """Draw the label, then the arriving words' pieces over it, clipped to this widget."""
         Gtk.Widget.do_snapshot(self, snapshot)  # the label
         width, height = self.get_width(), self.get_height()
+        left = self.layout_x() if self.drawing else 0
         for pieces, p in self.drawing:  # over the label, moved up with it while the rows glide
-            x, y, w, h = pieces.bounds(self.effect, p, 0, -self.offset) or (0, 0, 0, 0)
+            x, y, w, h = pieces.bounds(self.effect, p, left, -self.offset) or (0, 0, 0, 0)
             x0, y0, x1, y1 = max(0, x), max(0, y), min(width, x + w), min(height, y + h)
             if x1 > x0 and y1 > y0:
                 cr = snapshot.append_cairo(Graphene.Rect().init(x0, y0, x1 - x0, y1 - y0))
-                pieces.draw(cr, self.effect, p, 0, -self.offset)
+                pieces.draw(cr, self.effect, p, left, -self.offset)
 
     def start(self, now: int | None = None) -> None:
         """Show the current state, and keep updating it while anything moves."""
