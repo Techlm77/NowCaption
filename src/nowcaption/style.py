@@ -4,7 +4,7 @@ settings.py reads it too; the widgets that use it are in ui/."""
 from __future__ import annotations
 
 SIZES = [18, 22, 26, 30, 36, 42, 50, 60]
-ROWS = 2              # default caption rows, like broadcast subtitles; drag an edge for more
+ROWS = 2              # default caption rows; drag an edge for more
 PAD_X, PAD_Y = 22, 12
 BOTTOM_GAP = 80       # default distance from the bottom of the screen
 EDGE = 10             # width of the band along the box's edges that resizes instead of moving
@@ -18,7 +18,7 @@ STEPPERS = {
     'text-size': ('Text size', ('Smaller text', 'app.smaller', '−'), ('Larger text', 'app.larger', '+')),
     'background': ('Background', ('More see-through', 'app.lighter', '−'), ('More solid', 'app.darker', '+')),
 }
-# Caption text colours, as TV captions offer them. Their swatches in the menu are buttons too,
+# Caption text colours, the usual easy-to-read choices. Their swatches in the menu are buttons too,
 # so colours can be compared on the captions before the menu closes.
 COLOURS = {'white': ('White', '#ffffff'), 'yellow': ('Yellow', '#ffff00'),
            'lime': ('Lime', '#00ff00'), 'cyan': ('Cyan', '#00ffff'),

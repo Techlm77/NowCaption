@@ -293,7 +293,10 @@ your app launcher for **Open transcript**, **More options**, **Show or hide capt
 scroll, select and copy from, and search with Ctrl+F. Earlier sessions are listed under
 their date, and the current one updates as each line is finished. **Copy all** and
 **Save** give the whole transcript; **Delete history** removes it. **Save** can also save a
-session as subtitles, SubRip (.srt) or WebVTT (.vtt), timed from when each line was spoken.
+session as a subtitle file, SubRip (.srt) or WebVTT (.vtt), timed from when each line was spoken,
+to use with your own videos and stream recordings: upload it with a video on YouTube, for example,
+or add it to a clip in a video editor. The captions and subtitle files are yours to use however
+you like, on YouTube, Twitch, Kick or any other channel.
 Their times count from when the session started, or from the last **Clear this session**, so
 they line up with a recording started then. Earlier sessions are timed to the second, as
 their history keeps them.

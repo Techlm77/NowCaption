@@ -31,7 +31,7 @@ def rgba(spec: str) -> Gdk.RGBA:
 
 
 TIME = re.compile(r'(\[\d\d:\d\d:\d\d\]) ')
-SUBTITLES = (('srt', 'Subtitles (SRT)'), ('vtt', 'Subtitles (WebVTT)'))  # what Save offers besides text
+SUBTITLES = (('srt', 'Subtitle file (SRT)'), ('vtt', 'Subtitle file (WebVTT)'))  # what Save offers besides text
 
 
 def menu_item(label: str, action: str, target: GLib.Variant | None = None) -> Gio.MenuItem:

@@ -405,8 +405,8 @@ class SaveMenuTests(unittest.TestCase):
                     (heading(self.older), 'transcript.save-earlier-subtitles', (kind, self.older), None)]
         self.assertEqual(menu_items(self.window.save_menu),
                          [('Text…', 'transcript.save-text', None, None),
-                          ('Subtitles (SRT)', None, None, sessions('srt')),
-                          ('Subtitles (WebVTT)', None, None, sessions('vtt'))])
+                          ('Subtitle file (SRT)', None, None, sessions('srt')),
+                          ('Subtitle file (WebVTT)', None, None, sessions('vtt'))])
 
     def test_with_no_earlier_sessions_each_kind_saves_this_session_at_once(self):
         for _, path in nc.engine.history_files():
@@ -414,8 +414,8 @@ class SaveMenuTests(unittest.TestCase):
         self.window.reload()
         self.assertEqual(menu_items(self.window.save_menu),
                          [('Text…', 'transcript.save-text', None, None),
-                          ('Subtitles (SRT)…', 'transcript.save-subtitles', 'srt', None),
-                          ('Subtitles (WebVTT)…', 'transcript.save-subtitles', 'vtt', None)])
+                          ('Subtitle file (SRT)…', 'transcript.save-subtitles', 'srt', None),
+                          ('Subtitle file (WebVTT)…', 'transcript.save-subtitles', 'vtt', None)])
 
     def test_the_save_button_opens_this_menu(self):
         buttons = []

@@ -30,7 +30,8 @@
       <li>Caption everything your computer plays, your microphone, or just one app</li>
       <li>Sound labels such as [Laughter], [Applause] or [Doorbell] for sounds that are not speech</li>
       <li>Adjustable text size, font and background, and a transcript you can copy, save or
-        export as subtitles</li>
+        export as subtitle files (SRT or WebVTT), free to use with your own videos and streams
+        on YouTube, Twitch, Kick or anywhere else</li>
       <li>Word fixes for names it gets wrong, and keyboard shortcuts to hide or pause the captions</li>
     </ul>
     <p>Right-click the captions for settings. Drag them to move them.</p>
@@ -459,8 +460,8 @@
       <description>
         <p>
           Choose the colour of the caption text. White stays the default, and yellow, cyan
-          and lime are there for anyone who finds another colour easier to read, as on TV
-          captions. NowCaption remembers the choice every time it starts and after updates.
+          and lime are there for anyone who finds another colour easier to read. NowCaption
+          remembers the choice every time it starts and after updates.
         </p>
         <ul>
           <li>Text colour in the menu: white, yellow, cyan or lime, shown on the captions as
