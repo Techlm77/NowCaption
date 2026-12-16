@@ -163,7 +163,7 @@ Then `sudo nixos-rebuild switch`. For x86_64 and aarch64; the package is
 ## In a web browser
 
 Not on Linux? [web.nowcaption.co.uk](https://web.nowcaption.co.uk/) runs the same speech models in
-Chrome, Edge or Firefox, on Windows, ChromeOS, Android or Linux, in the same 20 languages.
+Chrome, Edge or Firefox, on Windows, ChromeOS, Android or Linux, in the same 21 languages.
 Like the app, it makes the captions on your own device: the browser downloads a language's model
 once and keeps it, there is no account, audio never leaves your device, and it works offline after
 the first visit. It captions your microphone, the sound of a browser tab (Chrome and Edge) or your
