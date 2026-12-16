@@ -282,7 +282,8 @@ move, drag an edge to resize. **Right-click** for the menu:
 - **History:** keep history, or clear this session
 - **More options…:** a window with a page for each kind of setting: **Captions** (desktop
   audio, your microphone or one app, the language spoken, and sound labels), **Languages** (download, update or
-  remove languages), **Look** (the caption font and how new words appear), **Word fixes**,
+  remove languages), **Look** (the caption font and how new words appear), **Word fixes** (and
+  the profanity filter),
   **Transcripts** (how long they are kept) and **Start and shortcuts** (starting when you
   log in, keyboard shortcuts). Changes show in the sample first; **Apply** uses them
 
@@ -338,6 +339,13 @@ to show the right word whenever it writes the wrong one. Leave **When NowCaption
 empty to only set how a word is spelled, such as NVIDIA or KDE. A fix applies to
 everything heard from then on, so pick words you would not otherwise say: a fix for
 "in video" also changes "in video calls".
+
+**Profanity filter.** Off unless you turn it on. Under **More options…**, **Word fixes**,
+**Profanity filter** masks swear words keeping the first letter (f***), hides them (****) or
+removes them, everywhere the captions go: the caption box, the transcript and its history, and
+subtitle files. It works after word fixes, on whole words, from a list for the language spoken:
+15 of the 21 languages have one; Chinese, Croatian, Greek, Romanian, Slovak and Ukrainian do not,
+so nothing is filtered in them.
 
 **Font.** Captions use your desktop's font (Chinese characters: NowCaption's own, unless
 the font you pick has them). Under **More options…**, **Caption font** picks any installed
@@ -463,6 +471,7 @@ Tests: `python3 tests/run.py` (fast, no models; `--gui` for the GTK tests under 
 | Punctuation and capital letters | [Edge-Punct-Casing](https://github.com/frankyoujian/Edge-Punct-Casing) by frankyoujian | Apache-2.0 |
 | Sound labels (such as [Laughter]) | CED-Tiny by Heinrich Dinkel, Yongqing Wang, Zhiyong Yan, Junbo Zhang, Yujun Wang (Xiaomi), [mispeech/ced-tiny](https://huggingface.co/mispeech/ced-tiny), converted to ONNX by NowCaption | Apache-2.0 |
 | Sound names | AudioSet ontology by Google | CC BY-SA 4.0 |
+| Profanity filter lists | [List of Dirty, Naughty, Obscene, and Otherwise Bad Words](https://github.com/LDNOOBW/List-of-Dirty-Naughty-Obscene-and-Otherwise-Bad-Words) by Shutterstock | CC-BY-4.0 |
 | Other languages (downloaded) | NowCaption's own, one per language, trained from the same NVIDIA model; each writes its own punctuation and capital letters | CC-BY-4.0 |
 
 NowCaption's own code is MIT licensed. Everything else it ships with, and the speech its model

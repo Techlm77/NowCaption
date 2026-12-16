@@ -1,6 +1,7 @@
 """More options' Word fixes page: what NowCaption should write for a word it gets wrong, and the
-fixes so far, each with Remove. Fixes are not choices to compare: they apply at once, to
-everything heard from then on (the app's set_words)."""
+fixes so far, each with Remove; then the profanity filter. Fixes are not choices to compare: they
+apply at once, to everything heard from then on (the app's set_words). The profanity filter is a
+choice, which waits for Apply like the other pages' choices; it filters after the word fixes."""
 from __future__ import annotations
 
 import gi
@@ -9,18 +10,29 @@ gi.require_version('Gtk', '4.0')
 gi.require_version('Adw', '1')
 from gi.repository import Adw, GLib, Gtk
 
+from ... import engine
 from ..weak import weakly
 from .page import OptionsPage
+from .rows import ChoiceRow
 
 EXPLANATION = ('For names and words NowCaption gets wrong, such as Nvidia written as “in video”. '
                'Leave the first box empty to only fix how a word is spelled, such as NVIDIA. '
                'Fixes apply at once, to everything heard from then on.')
+PROFANITY = (('off', 'Off', 'Every word as it is heard'),
+             ('mask', 'Mask', 'The first letter kept: f***'),
+             ('hide', 'Hide', 'Every letter hidden: ****'),
+             ('remove', 'Remove', 'The word left out'))
+PROFANITY_HELP = ('Filters words from a list for the language spoken, wherever the captions go: the caption box, '
+                  'the transcript and its history, and subtitle files.')
+NO_LIST = 'There is no list of words for {}, so nothing is filtered.'
 
 
 class WordFixesPage(OptionsPage):
-    """Word fixes: two boxes and Add for a new fix, then the word list's fixes."""
+    """Word fixes: two boxes and Add for a new fix, then the fixes so far; then Profanity, the
+    profanity filter, with a note when the language chosen has no list."""
 
     NAME, TITLE = 'word-fixes', 'Word fixes'
+    SETTINGS = {'profanity': 'profanity'}
 
     def __init__(self, app, chosen, on_change) -> None:
         """See OptionsPage."""
@@ -40,6 +52,13 @@ class WordFixesPage(OptionsPage):
         self.fix_rows = []
         self.add(self.fixes)
         self.show_fixes()
+        self.add(self.profanity_group())
+        self.no_list = Adw.PreferencesGroup()  # the note: no list for the language chosen
+        self.add(self.no_list)
+        language = chosen.lookup_action('language')  # the Captions page's choice
+        if language is not None:
+            language.connect('notify::state', weakly(self.on_language))
+        self.show_choices()
 
     def add_fix(self, *args):
         """Add the fix typed in the two boxes (Add, or Enter in either), in place of any fix for
@@ -86,3 +105,29 @@ class WordFixesPage(OptionsPage):
     def on_remove_fix(self, button, fix):
         """A fix's Remove button: remove that fix."""
         self.remove_fix(fix)
+
+    # --- the profanity filter -----------------------------------------------------------------
+
+    def profanity_group(self) -> Adw.PreferencesGroup:
+        """Profanity: the filter's four ways (off, mask, hide, remove), each described."""
+        group = Adw.PreferencesGroup(title='Profanity', description=PROFANITY_HELP)
+        self.profanity_row = ChoiceRow('Profanity filter', self.chosen.lookup_action('profanity'), PROFANITY,
+                                       describe=True)
+        group.add(self.profanity_row)
+        return group
+
+    def language_chosen(self) -> str:
+        """The language spoken as chosen on the Captions page (Apply may not have used it yet)."""
+        action = self.chosen.lookup_action('language')
+        return action.get_state().get_string() if action is not None else str(self.app.settings.get('language'))
+
+    def show_choices(self) -> None:
+        """The note under the filter, while it is on and the language chosen has no list."""
+        code = self.language_chosen()
+        name = next((title for c, title, _ in self.app.languages_spoken() if c == code), 'this language')
+        self.no_list.set_description(GLib.markup_escape_text(NO_LIST.format(name)))
+        self.no_list.set_visible(self.choice('profanity') != 'off' and not engine.has_profanity_list(code))
+
+    def on_language(self, action, pspec):
+        """Another language chosen on the Captions page: the note follows it."""
+        self.show_choices()

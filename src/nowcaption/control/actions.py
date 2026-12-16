@@ -59,6 +59,10 @@ def add_actions(app: NowCaption) -> dict[str, list[str]]:
                                            GLib.Variant('s', str(settings.get('sound_labels'))))
     sounds.connect('activate', listening.on_sound_labels)  # as More options applies it
     app.add_action(sounds)
+    profanity = Gio.SimpleAction.new_stateful('profanity', GLib.VariantType.new('s'),  # 'off', 'mask'…
+                                              GLib.Variant('s', settings.get('profanity')))
+    profanity.connect('activate', listening.on_profanity)  # as More options applies it
+    app.add_action(profanity)
     language = Gio.SimpleAction.new_stateful('language', GLib.VariantType.new('s'),
                                              GLib.Variant('s', settings.get('language')))
     language.connect('activate', languages.on_language)

@@ -47,15 +47,16 @@ class Listening:
 
     def start(self, history: Path | None, word_list: list[tuple[str, str]], pack: engine.Pack | None = None) -> None:
         """Start the recognition worker, keeping what is said in history (a file, or None while
-        history is off), fixing the words in word_list and captioning with pack's model (None:
-        English). The models load on the worker thread, so the window stays responsive meanwhile;
-        capture starts once they are ready."""
+        history is off), fixing the words in word_list, filtering profanity as chosen and captioning
+        with pack's model (None: English). The models load on the worker thread, so the window stays
+        responsive meanwhile; capture starts once they are ready."""
         self.worker = engine.RecognitionWorker(lambda kind, value: GLib.idle_add(self.on_worker, kind, value),
                                                pack=pack)
         if history:
             self.worker.set_history(history)
         if word_list:
             self.worker.set_words(words.WordFixes(word_list))
+        self.worker.set_profanity(self.app.settings.get('profanity'))
         self.worker.set_sounds(self.app.settings.get('sound_labels'))
         self.worker.start()
 
@@ -94,6 +95,19 @@ class Listening:
         self.app.settings.set('sound_labels', on)
         if self.worker:
             self.worker.set_sounds(on)
+
+    def on_profanity(self, action, value):
+        """The profanity filter ('off', 'mask', 'hide' or 'remove'), as More options applies it: the
+        captions on screen show it at once, and the lines kept from now on."""
+        if self.app.closing or self.app.quitting.quit_requested:
+            return
+        mode = value.get_string()
+        if mode not in engine.PROFANITY_MODES:
+            return
+        action.set_state(value)
+        self.app.settings.set('profanity', mode)
+        if self.worker:
+            self.worker.set_profanity(mode)
 
     def restart_listening(self) -> None:
         """Choose the same sound source again, which starts capture again, or loads the speech

@@ -52,6 +52,15 @@ class SettingsTests(unittest.TestCase):
             self.settings.kf.set_string('main', 'language', hand_edited)
             self.assertEqual(self.settings.get('language'), 'en', hand_edited)
 
+    def test_the_profanity_filter_is_off_until_turned_on(self):
+        self.assertEqual(self.settings.get('profanity'), 'off')
+        for mode in ('mask', 'hide', 'remove', 'off'):
+            self.settings.set('profanity', mode)
+            self.assertEqual(self.settings.get('profanity'), mode)
+        for hand_edited in ('Mask', 'bleep', ''):
+            self.settings.kf.set_string('main', 'profanity', hand_edited)
+            self.assertEqual(self.settings.get('profanity'), 'off', hand_edited)
+
     def test_one_app_is_a_sound_source_and_the_app_is_kept_by_its_programs_name(self):
         self.assertEqual((self.settings.get('source'), self.settings.get('source_app')), ('desktop', ''))
         self.settings.set('source', 'app')

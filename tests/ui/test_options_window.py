@@ -4,8 +4,8 @@ listens again at once, and a closed window is freed. On the test display.
 
 OptionsWindowTests come from the first window tests, OptionsWindowFixTests from 1.1.16,
 OptionsWindowScreenTests from the distro test lab's 1366x768 laptop screen, OptionsLanguagesTests
-and OptionsSidebarTests from 1.2.5, OptionsAppTests (One app under Listen to) from 1.2.9 and
-OptionsSoundLabelsTests from the sound labels.
+and OptionsSidebarTests from 1.2.5, OptionsAppTests (One app under Listen to) from 1.2.9,
+OptionsSoundLabelsTests from the sound labels and OptionsProfanityTests from the profanity filter.
 """
 import gc
 import shutil
@@ -26,7 +26,7 @@ if nc:  # GTK and a display are there
     from nowcaption import settings
     from nowcaption.control.languages import Job
     from nowcaption.ui import options
-    from nowcaption.ui.options import captions, languages, rows
+    from nowcaption.ui.options import captions, languages, rows, word_fixes
     from nowcaption.ui.preview import Preview
 
 PAGES = ['Captions', 'Languages', 'Look', 'Word fixes', 'Transcripts', 'Start and shortcuts']
@@ -88,7 +88,7 @@ class OptionsWindowTests(OptionsCase):
     def test_choices_show_in_the_sample_and_reach_the_captions_only_with_apply(self):
         self.assertEqual(set(self.checks()), {'desktop', 'mic', 'app'})
         dropdowns = self.dropdowns()
-        self.assertEqual(set(dropdowns), {'language', 'word-effect', 'history-days'})
+        self.assertEqual(set(dropdowns), {'language', 'word-effect', 'history-days', 'profanity'})
         self.assertEqual(dropdowns['word-effect'].values, list(style.WORD_EFFECTS))
         self.assertEqual(dropdowns['history-days'].values, [str(days) for days in nc.engine.HISTORY_CHOICES])
         self.assertEqual(dropdowns['language'].values, [nc.engine.ENGLISH])
@@ -288,6 +288,10 @@ class OptionsSidebarTests(OptionsCase):
         self.assertEqual([group.get_title() for group in look], ['', 'Text', 'New words', ''])
         self.assertIn('animations turned off', look[3].get_description())
         self.assertEqual(self.page_rows('word-fixes')[0], ['When NowCaption writes', 'Show instead'])
+        self.assertEqual(self.page_rows('word-fixes')[2:], [['Profanity filter'], []])
+        fixes = list(find(self.window.pages['word-fixes'], nc.Adw.PreferencesGroup))
+        self.assertEqual([group.get_title() for group in fixes], ['', 'Your fixes', 'Profanity', ''])
+        self.assertIn('subtitle files', fixes[2].get_description())
         self.assertEqual(self.page_rows('transcripts'), [['Keep transcripts for'], []])
         self.assertIn('A shorter time deletes the older ones',
                       list(find(self.window.pages['transcripts'], nc.Adw.PreferencesGroup))[1].get_description())
@@ -418,6 +422,73 @@ class OptionsSoundLabelsTests(OptionsCase):
         titles = [row.get_title() for row in find(page, nc.Adw.PreferencesRow)]
         self.assertNotIn('Sound labels', titles)
         self.assertIn('Language spoken', titles)
+
+
+@unittest.skipIf(nc is None, SKIP)
+class OptionsProfanityTests(OptionsCase):
+    """The profanity filter on the Word fixes page: off by default, then mask, hide or remove; a
+    choice that waits for Apply, with a note while the language chosen has no list."""
+
+    def setUp(self):
+        super().setUp()
+        self.calls = []
+        worker, self.app.listening.worker = self.app.listening.worker, nc.engine.RecognitionWorker(lambda *a: None)
+        self.app.listening.worker.set_profanity = self.calls.append
+        self.addCleanup(setattr, self.app.listening, 'worker', worker)
+        self.addCleanup(self.app.lookup_action('profanity').change_state, nc.GLib.Variant('s', 'off'))
+        self.addCleanup(self.app.settings.set, 'profanity', 'off')
+        self.page = self.window.pages['word-fixes']
+
+    def test_off_by_default_with_three_ways_to_filter(self):
+        self.assertEqual(settings.DEFAULTS['profanity'], 'off')
+        row = self.dropdowns()['profanity']
+        self.assertIs(row, self.page.profanity_row)
+        self.assertEqual(row.values, ['off', 'mask', 'hide', 'remove'])
+        self.assertEqual([row.get_model().get_string(i) for i in range(4)], ['Off', 'Mask', 'Hide', 'Remove'])
+        self.assertEqual(row.value(), 'off')
+        self.assertEqual(row.get_subtitle(), 'Every word as it is heard')
+        self.pick('profanity', 'mask')
+        self.assertEqual(row.get_subtitle(), 'The first letter kept: f***')
+
+    def test_it_waits_for_apply_then_reaches_the_captions(self):
+        self.pick('profanity', 'hide')
+        self.assertEqual(self.app.settings.get('profanity'), 'off')  # not yet
+        self.assertEqual(self.calls, [])
+        self.assertTrue(self.window.apply_button.get_sensitive())
+        self.window.apply_button.emit('clicked')
+        self.assertEqual(self.app.settings.get('profanity'), 'hide')
+        self.assertEqual(self.app.lookup_action('profanity').get_state().get_string(), 'hide')
+        self.assertEqual(self.calls, ['hide'])
+        self.assertFalse(self.window.apply_button.get_sensitive())
+        self.pick('profanity', 'off')
+        self.window.apply_button.emit('clicked')
+        self.assertEqual(self.calls, ['hide', 'off'])
+
+    def test_closing_without_apply_keeps_it_as_it_was(self):
+        self.pick('profanity', 'remove')
+        self.window.close()
+        self.app.open_options()
+        self.window = self.app.options
+        self.assertEqual(self.window.pages['word-fixes'].profanity_row.value(), 'off')
+        self.assertEqual((self.calls, self.app.settings.get('profanity')), ([], 'off'))
+
+    def test_a_note_says_when_the_language_chosen_has_no_list(self):
+        note, language = self.page.no_list, self.window.chosen.lookup_action('language')
+        self.assertFalse(note.get_visible())  # off
+        self.pick('profanity', 'mask')
+        self.assertFalse(note.get_visible())  # English has a list
+        language.change_state(nc.GLib.Variant('s', 'el'))  # as choosing Greek on the Captions page does
+        self.assertTrue(note.get_visible())
+        self.assertIn('nothing is filtered', note.get_description())
+        with patch.object(self.app, 'languages_spoken', lambda: [('en', 'English', ''), ('zh', 'Chinese', '')]):
+            language.change_state(nc.GLib.Variant('s', 'zh'))
+        self.assertEqual(note.get_description(), word_fixes.NO_LIST.format('Chinese'))
+        language.change_state(nc.GLib.Variant('s', 'fa'))  # Persian has one
+        self.assertFalse(note.get_visible())
+        language.change_state(nc.GLib.Variant('s', 'uk'))
+        self.assertTrue(note.get_visible())
+        self.pick('profanity', 'off')
+        self.assertFalse(note.get_visible())
 
 
 @unittest.skipIf(nc is None, SKIP)
