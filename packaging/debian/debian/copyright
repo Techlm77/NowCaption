@@ -21,6 +21,21 @@ License: CC-BY-SA-4.0
 Comment: The names of the sounds NowCaption shows, and their translations,
  adapted from Google's AudioSet ontology (https://research.google.com/audioset/ontology/).
 
+Files: src/nowcaption/engine/profanity-lists/*
+Copyright: Shutterstock, Inc.
+License: CC-BY-4.0
+Comment: The profanity filter's lists: List of Dirty, Naughty, Obscene, and
+ Otherwise Bad Words
+ (https://github.com/LDNOOBW/List-of-Dirty-Naughty-Obscene-and-Otherwise-Bad-Words,
+ commit 5faf2ba), unchanged.
+
+Files: src/nowcaption/engine/profanity-lists/left-out.txt
+       src/nowcaption/engine/profanity-lists/NOTICE.txt
+Copyright: 2026 Techlm77
+License: MIT
+Comment: The entries of those lists that the filter leaves alone, and the
+ lists' credit.
+
 Files: data/fonts/*
 Copyright: 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'
 License: OFL-1.1

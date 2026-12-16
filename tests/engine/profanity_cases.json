@@ -1,0 +1,750 @@
+{
+ "about": "The profanity filter's shared cases: NowCaption, NowCaption Web and NowCaption for OBS give the same text for each. 'expected' is NowCaption for OBS 0.1.2's output (outputs/profanity.cpp). language: a list that comes with NowCaption, with its entries left out (left-out.txt), or 'test': the list below, which the plugin's own unit test uses.",
+ "test_list": "# a note\nfuck\nano\nblow job\nShit\n他妈的\n",
+ "cases": [
+  {
+   "language": "test",
+   "mode": "off",
+   "text": "What the Fuck? \"fuck's\" a blow job, shit! Año ano fuckin dofuck",
+   "expected": "What the Fuck? \"fuck's\" a blow job, shit! Año ano fuckin dofuck"
+  },
+  {
+   "language": "test",
+   "mode": "mask",
+   "text": "What the Fuck? \"fuck's\" a blow job, shit! Año ano fuckin dofuck",
+   "expected": "What the F***? \"f***'s\" a b*** j**, s***! Año a** fuckin dofuck"
+  },
+  {
+   "language": "test",
+   "mode": "hide",
+   "text": "What the Fuck? \"fuck's\" a blow job, shit! Año ano fuckin dofuck",
+   "expected": "What the ****? \"****'s\" a **** ***, ****! Año *** fuckin dofuck"
+  },
+  {
+   "language": "test",
+   "mode": "remove",
+   "text": "What the Fuck? \"fuck's\" a blow job, shit! Año ano fuckin dofuck",
+   "expected": "What the? a! Año fuckin dofuck"
+  },
+  {
+   "language": "test",
+   "mode": "off",
+   "text": "Fuck, it is ¿fuck? fine",
+   "expected": "Fuck, it is ¿fuck? fine"
+  },
+  {
+   "language": "test",
+   "mode": "mask",
+   "text": "Fuck, it is ¿fuck? fine",
+   "expected": "F***, it is ¿f***? fine"
+  },
+  {
+   "language": "test",
+   "mode": "hide",
+   "text": "Fuck, it is ¿fuck? fine",
+   "expected": "****, it is ¿****? fine"
+  },
+  {
+   "language": "test",
+   "mode": "remove",
+   "text": "Fuck, it is ¿fuck? fine",
+   "expected": "it is? fine"
+  },
+  {
+   "language": "test",
+   "mode": "off",
+   "text": "Nothing here.",
+   "expected": "Nothing here."
+  },
+  {
+   "language": "test",
+   "mode": "mask",
+   "text": "Nothing here.",
+   "expected": "Nothing here."
+  },
+  {
+   "language": "test",
+   "mode": "hide",
+   "text": "Nothing here.",
+   "expected": "Nothing here."
+  },
+  {
+   "language": "test",
+   "mode": "remove",
+   "text": "Nothing here.",
+   "expected": "Nothing here."
+  },
+  {
+   "language": "test",
+   "mode": "off",
+   "text": "我 说 他 妈 的 好",
+   "expected": "我 说 他 妈 的 好"
+  },
+  {
+   "language": "test",
+   "mode": "mask",
+   "text": "我 说 他 妈 的 好",
+   "expected": "我 说 他 ** 好"
+  },
+  {
+   "language": "test",
+   "mode": "hide",
+   "text": "我 说 他 妈 的 好",
+   "expected": "我 说 *** 好"
+  },
+  {
+   "language": "test",
+   "mode": "remove",
+   "text": "我 说 他 妈 的 好",
+   "expected": "我 说 好"
+  },
+  {
+   "language": "test",
+   "mode": "off",
+   "text": "我说他妈的好",
+   "expected": "我说他妈的好"
+  },
+  {
+   "language": "test",
+   "mode": "mask",
+   "text": "我说他妈的好",
+   "expected": "我说他**好"
+  },
+  {
+   "language": "test",
+   "mode": "hide",
+   "text": "我说他妈的好",
+   "expected": "我说***好"
+  },
+  {
+   "language": "test",
+   "mode": "remove",
+   "text": "我说他妈的好",
+   "expected": "我说好"
+  },
+  {
+   "language": "test",
+   "mode": "off",
+   "text": "SHIT Shit sHiT shit’s (shit) «shit» “shit” [shit]...",
+   "expected": "SHIT Shit sHiT shit’s (shit) «shit» “shit” [shit]..."
+  },
+  {
+   "language": "test",
+   "mode": "mask",
+   "text": "SHIT Shit sHiT shit’s (shit) «shit» “shit” [shit]...",
+   "expected": "S*** S*** s*** s***’s (s***) «s***» “s***” [s***]..."
+  },
+  {
+   "language": "test",
+   "mode": "hide",
+   "text": "SHIT Shit sHiT shit’s (shit) «shit» “shit” [shit]...",
+   "expected": "**** **** **** ****’s (****) «****» “****” [****]..."
+  },
+  {
+   "language": "test",
+   "mode": "remove",
+   "text": "SHIT Shit sHiT shit’s (shit) «shit» “shit” [shit]...",
+   "expected": ""
+  },
+  {
+   "language": "test",
+   "mode": "off",
+   "text": "Really, shit! Fine",
+   "expected": "Really, shit! Fine"
+  },
+  {
+   "language": "test",
+   "mode": "mask",
+   "text": "Really, shit! Fine",
+   "expected": "Really, s***! Fine"
+  },
+  {
+   "language": "test",
+   "mode": "hide",
+   "text": "Really, shit! Fine",
+   "expected": "Really, ****! Fine"
+  },
+  {
+   "language": "test",
+   "mode": "remove",
+   "text": "Really, shit! Fine",
+   "expected": "Really, Fine"
+  },
+  {
+   "language": "test",
+   "mode": "off",
+   "text": "Shit.",
+   "expected": "Shit."
+  },
+  {
+   "language": "test",
+   "mode": "mask",
+   "text": "Shit.",
+   "expected": "S***."
+  },
+  {
+   "language": "test",
+   "mode": "hide",
+   "text": "Shit.",
+   "expected": "****."
+  },
+  {
+   "language": "test",
+   "mode": "remove",
+   "text": "Shit.",
+   "expected": ""
+  },
+  {
+   "language": "test",
+   "mode": "off",
+   "text": "  shit   happens  ",
+   "expected": "  shit   happens  "
+  },
+  {
+   "language": "test",
+   "mode": "mask",
+   "text": "  shit   happens  ",
+   "expected": "s*** happens"
+  },
+  {
+   "language": "test",
+   "mode": "hide",
+   "text": "  shit   happens  ",
+   "expected": "**** happens"
+  },
+  {
+   "language": "test",
+   "mode": "remove",
+   "text": "  shit   happens  ",
+   "expected": "happens"
+  },
+  {
+   "language": "test",
+   "mode": "off",
+   "text": "shit happens\nfine",
+   "expected": "shit happens\nfine"
+  },
+  {
+   "language": "test",
+   "mode": "mask",
+   "text": "shit happens\nfine",
+   "expected": "s*** happens fine"
+  },
+  {
+   "language": "test",
+   "mode": "hide",
+   "text": "shit happens\nfine",
+   "expected": "**** happens fine"
+  },
+  {
+   "language": "test",
+   "mode": "remove",
+   "text": "shit happens\nfine",
+   "expected": "happens fine"
+  },
+  {
+   "language": "test",
+   "mode": "off",
+   "text": "blow, job and a blow job; blow jobs",
+   "expected": "blow, job and a blow job; blow jobs"
+  },
+  {
+   "language": "test",
+   "mode": "mask",
+   "text": "blow, job and a blow job; blow jobs",
+   "expected": "b***, j** and a b*** j**; blow jobs"
+  },
+  {
+   "language": "test",
+   "mode": "hide",
+   "text": "blow, job and a blow job; blow jobs",
+   "expected": "****, *** and a **** ***; blow jobs"
+  },
+  {
+   "language": "test",
+   "mode": "remove",
+   "text": "blow, job and a blow job; blow jobs",
+   "expected": "and a blow jobs"
+  },
+  {
+   "language": "en",
+   "mode": "off",
+   "text": "Holy shit, that's a fucking great escort.",
+   "expected": "Holy shit, that's a fucking great escort."
+  },
+  {
+   "language": "en",
+   "mode": "mask",
+   "text": "Holy shit, that's a fucking great escort.",
+   "expected": "Holy s***, that's a f****** great escort."
+  },
+  {
+   "language": "en",
+   "mode": "hide",
+   "text": "Holy shit, that's a fucking great escort.",
+   "expected": "Holy ****, that's a ******* great escort."
+  },
+  {
+   "language": "en",
+   "mode": "remove",
+   "text": "Holy shit, that's a fucking great escort.",
+   "expected": "Holy that's a great escort."
+  },
+  {
+   "language": "en",
+   "mode": "off",
+   "text": "What a load of bullshit! Scat singing is fun.",
+   "expected": "What a load of bullshit! Scat singing is fun."
+  },
+  {
+   "language": "en",
+   "mode": "mask",
+   "text": "What a load of bullshit! Scat singing is fun.",
+   "expected": "What a load of b*******! Scat singing is fun."
+  },
+  {
+   "language": "en",
+   "mode": "hide",
+   "text": "What a load of bullshit! Scat singing is fun.",
+   "expected": "What a load of ********! Scat singing is fun."
+  },
+  {
+   "language": "en",
+   "mode": "remove",
+   "text": "What a load of bullshit! Scat singing is fun.",
+   "expected": "What a load of! Scat singing is fun."
+  },
+  {
+   "language": "es",
+   "mode": "off",
+   "text": "¡Qué mierda! El año pasado, Coño, el cono.",
+   "expected": "¡Qué mierda! El año pasado, Coño, el cono."
+  },
+  {
+   "language": "es",
+   "mode": "mask",
+   "text": "¡Qué mierda! El año pasado, Coño, el cono.",
+   "expected": "¡Qué m*****! El año pasado, C***, el cono."
+  },
+  {
+   "language": "es",
+   "mode": "hide",
+   "text": "¡Qué mierda! El año pasado, Coño, el cono.",
+   "expected": "¡Qué ******! El año pasado, ****, el cono."
+  },
+  {
+   "language": "es",
+   "mode": "remove",
+   "text": "¡Qué mierda! El año pasado, Coño, el cono.",
+   "expected": "¡Qué! El año pasado, el cono."
+  },
+  {
+   "language": "es",
+   "mode": "off",
+   "text": "Vete a la mierda, amigo. Un asno y un trio.",
+   "expected": "Vete a la mierda, amigo. Un asno y un trio."
+  },
+  {
+   "language": "es",
+   "mode": "mask",
+   "text": "Vete a la mierda, amigo. Un asno y un trio.",
+   "expected": "V*** a l* m*****, amigo. Un asno y un trio."
+  },
+  {
+   "language": "es",
+   "mode": "hide",
+   "text": "Vete a la mierda, amigo. Un asno y un trio.",
+   "expected": "**** * ** ******, amigo. Un asno y un trio."
+  },
+  {
+   "language": "es",
+   "mode": "remove",
+   "text": "Vete a la mierda, amigo. Un asno y un trio.",
+   "expected": "amigo. Un asno y un trio."
+  },
+  {
+   "language": "de",
+   "mode": "off",
+   "text": "So eine Scheiße! Der Popel und die Kimme.",
+   "expected": "So eine Scheiße! Der Popel und die Kimme."
+  },
+  {
+   "language": "de",
+   "mode": "mask",
+   "text": "So eine Scheiße! Der Popel und die Kimme.",
+   "expected": "So eine S******! Der Popel und die Kimme."
+  },
+  {
+   "language": "de",
+   "mode": "hide",
+   "text": "So eine Scheiße! Der Popel und die Kimme.",
+   "expected": "So eine *******! Der Popel und die Kimme."
+  },
+  {
+   "language": "de",
+   "mode": "remove",
+   "text": "So eine Scheiße! Der Popel und die Kimme.",
+   "expected": "So eine! Der Popel und die Kimme."
+  },
+  {
+   "language": "fr",
+   "mode": "off",
+   "text": "Merde, alors ! Une folle journée.",
+   "expected": "Merde, alors ! Une folle journée."
+  },
+  {
+   "language": "fr",
+   "mode": "mask",
+   "text": "Merde, alors ! Une folle journée.",
+   "expected": "M****, alors ! Une folle journée."
+  },
+  {
+   "language": "fr",
+   "mode": "hide",
+   "text": "Merde, alors ! Une folle journée.",
+   "expected": "*****, alors ! Une folle journée."
+  },
+  {
+   "language": "fr",
+   "mode": "remove",
+   "text": "Merde, alors ! Une folle journée.",
+   "expected": "alors ! Une folle journée."
+  },
+  {
+   "language": "it",
+   "mode": "off",
+   "text": "un pesce, cazzo. Che merda!",
+   "expected": "un pesce, cazzo. Che merda!"
+  },
+  {
+   "language": "it",
+   "mode": "mask",
+   "text": "un pesce, cazzo. Che merda!",
+   "expected": "un pesce, c****. Che m****!"
+  },
+  {
+   "language": "it",
+   "mode": "hide",
+   "text": "un pesce, cazzo. Che merda!",
+   "expected": "un pesce, *****. Che *****!"
+  },
+  {
+   "language": "it",
+   "mode": "remove",
+   "text": "un pesce, cazzo. Che merda!",
+   "expected": "un pesce, Che!"
+  },
+  {
+   "language": "pt",
+   "mode": "off",
+   "text": "Que merda, porra! Vamos comer.",
+   "expected": "Que merda, porra! Vamos comer."
+  },
+  {
+   "language": "pt",
+   "mode": "mask",
+   "text": "Que merda, porra! Vamos comer.",
+   "expected": "Que m****, p****! Vamos comer."
+  },
+  {
+   "language": "pt",
+   "mode": "hide",
+   "text": "Que merda, porra! Vamos comer.",
+   "expected": "Que *****, *****! Vamos comer."
+  },
+  {
+   "language": "pt",
+   "mode": "remove",
+   "text": "Que merda, porra! Vamos comer.",
+   "expected": "Que! Vamos comer."
+  },
+  {
+   "language": "nl",
+   "mode": "off",
+   "text": "Wat een drol. Het is jouw beurt, een beurt geven.",
+   "expected": "Wat een drol. Het is jouw beurt, een beurt geven."
+  },
+  {
+   "language": "nl",
+   "mode": "mask",
+   "text": "Wat een drol. Het is jouw beurt, een beurt geven.",
+   "expected": "Wat een d***. Het is jouw beurt, e** b**** g****."
+  },
+  {
+   "language": "nl",
+   "mode": "hide",
+   "text": "Wat een drol. Het is jouw beurt, een beurt geven.",
+   "expected": "Wat een ****. Het is jouw beurt, *** ***** *****."
+  },
+  {
+   "language": "nl",
+   "mode": "remove",
+   "text": "Wat een drol. Het is jouw beurt, een beurt geven.",
+   "expected": "Wat een. Het is jouw beurt,"
+  },
+  {
+   "language": "pl",
+   "mode": "off",
+   "text": "Kurwa, gówno prawda! Jajko, nie jajco.",
+   "expected": "Kurwa, gówno prawda! Jajko, nie jajco."
+  },
+  {
+   "language": "pl",
+   "mode": "mask",
+   "text": "Kurwa, gówno prawda! Jajko, nie jajco.",
+   "expected": "K****, g**** p*****! Jajko, nie j****."
+  },
+  {
+   "language": "pl",
+   "mode": "hide",
+   "text": "Kurwa, gówno prawda! Jajko, nie jajco.",
+   "expected": "*****, ***** ******! Jajko, nie *****."
+  },
+  {
+   "language": "pl",
+   "mode": "remove",
+   "text": "Kurwa, gówno prawda! Jajko, nie jajco.",
+   "expected": "Jajko, nie."
+  },
+  {
+   "language": "cs",
+   "mode": "off",
+   "text": "To je hovno. Musí žrát.",
+   "expected": "To je hovno. Musí žrát."
+  },
+  {
+   "language": "cs",
+   "mode": "mask",
+   "text": "To je hovno. Musí žrát.",
+   "expected": "To je h****. Musí žrát."
+  },
+  {
+   "language": "cs",
+   "mode": "hide",
+   "text": "To je hovno. Musí žrát.",
+   "expected": "To je *****. Musí žrát."
+  },
+  {
+   "language": "cs",
+   "mode": "remove",
+   "text": "To je hovno. Musí žrát.",
+   "expected": "To je. Musí žrát."
+  },
+  {
+   "language": "da",
+   "mode": "off",
+   "text": "Sikke noget lort!",
+   "expected": "Sikke noget lort!"
+  },
+  {
+   "language": "da",
+   "mode": "mask",
+   "text": "Sikke noget lort!",
+   "expected": "Sikke noget l***!"
+  },
+  {
+   "language": "da",
+   "mode": "hide",
+   "text": "Sikke noget lort!",
+   "expected": "Sikke noget ****!"
+  },
+  {
+   "language": "da",
+   "mode": "remove",
+   "text": "Sikke noget lort!",
+   "expected": "Sikke noget!"
+  },
+  {
+   "language": "sv",
+   "mode": "off",
+   "text": "Fan, för helvete! Lite sås.",
+   "expected": "Fan, för helvete! Lite sås."
+  },
+  {
+   "language": "sv",
+   "mode": "mask",
+   "text": "Fan, för helvete! Lite sås.",
+   "expected": "F**, f** h******! Lite sås."
+  },
+  {
+   "language": "sv",
+   "mode": "hide",
+   "text": "Fan, för helvete! Lite sås.",
+   "expected": "***, *** *******! Lite sås."
+  },
+  {
+   "language": "sv",
+   "mode": "remove",
+   "text": "Fan, för helvete! Lite sås.",
+   "expected": "Lite sås."
+  },
+  {
+   "language": "fi",
+   "mode": "off",
+   "text": "Haista paska! Muna ja munapää.",
+   "expected": "Haista paska! Muna ja munapää."
+  },
+  {
+   "language": "fi",
+   "mode": "mask",
+   "text": "Haista paska! Muna ja munapää.",
+   "expected": "H***** p****! Muna ja m******."
+  },
+  {
+   "language": "fi",
+   "mode": "hide",
+   "text": "Haista paska! Muna ja munapää.",
+   "expected": "****** *****! Muna ja *******."
+  },
+  {
+   "language": "fi",
+   "mode": "remove",
+   "text": "Haista paska! Muna ja munapää.",
+   "expected": "Muna ja."
+  },
+  {
+   "language": "hu",
+   "mode": "off",
+   "text": "Ez szar. A marha.",
+   "expected": "Ez szar. A marha."
+  },
+  {
+   "language": "hu",
+   "mode": "mask",
+   "text": "Ez szar. A marha.",
+   "expected": "Ez s***. A marha."
+  },
+  {
+   "language": "hu",
+   "mode": "hide",
+   "text": "Ez szar. A marha.",
+   "expected": "Ez ****. A marha."
+  },
+  {
+   "language": "hu",
+   "mode": "remove",
+   "text": "Ez szar. A marha.",
+   "expected": "Ez. A marha."
+  },
+  {
+   "language": "ru",
+   "mode": "off",
+   "text": "Это говно. ГОВНО! Бугор.",
+   "expected": "Это говно. ГОВНО! Бугор."
+  },
+  {
+   "language": "ru",
+   "mode": "mask",
+   "text": "Это говно. ГОВНО! Бугор.",
+   "expected": "Это г****. Г****! Бугор."
+  },
+  {
+   "language": "ru",
+   "mode": "hide",
+   "text": "Это говно. ГОВНО! Бугор.",
+   "expected": "Это *****. *****! Бугор."
+  },
+  {
+   "language": "ru",
+   "mode": "remove",
+   "text": "Это говно. ГОВНО! Бугор.",
+   "expected": "Это. Бугор."
+  },
+  {
+   "language": "fa",
+   "mode": "off",
+   "text": "هیچ کس سکس نگفت؟ سکس؟",
+   "expected": "هیچ کس سکس نگفت؟ سکس؟"
+  },
+  {
+   "language": "fa",
+   "mode": "mask",
+   "text": "هیچ کس سکس نگفت؟ سکس؟",
+   "expected": "هیچ کس س** نگفت؟ سکس؟"
+  },
+  {
+   "language": "fa",
+   "mode": "hide",
+   "text": "هیچ کس سکس نگفت؟ سکس؟",
+   "expected": "هیچ کس *** نگفت؟ سکس؟"
+  },
+  {
+   "language": "fa",
+   "mode": "remove",
+   "text": "هیچ کس سکس نگفت؟ سکس؟",
+   "expected": "هیچ کس نگفت؟ سکس؟"
+  },
+  {
+   "language": "el",
+   "mode": "off",
+   "text": "Καλημέρα, shit.",
+   "expected": "Καλημέρα, shit."
+  },
+  {
+   "language": "el",
+   "mode": "mask",
+   "text": "Καλημέρα, shit.",
+   "expected": "Καλημέρα, shit."
+  },
+  {
+   "language": "el",
+   "mode": "hide",
+   "text": "Καλημέρα, shit.",
+   "expected": "Καλημέρα, shit."
+  },
+  {
+   "language": "el",
+   "mode": "remove",
+   "text": "Καλημέρα, shit.",
+   "expected": "Καλημέρα, shit."
+  },
+  {
+   "language": "zh",
+   "mode": "off",
+   "text": "我说他妈的好",
+   "expected": "我说他妈的好"
+  },
+  {
+   "language": "zh",
+   "mode": "mask",
+   "text": "我说他妈的好",
+   "expected": "我说他妈的好"
+  },
+  {
+   "language": "zh",
+   "mode": "hide",
+   "text": "我说他妈的好",
+   "expected": "我说他妈的好"
+  },
+  {
+   "language": "zh",
+   "mode": "remove",
+   "text": "我说他妈的好",
+   "expected": "我说他妈的好"
+  },
+  {
+   "language": "uk",
+   "mode": "off",
+   "text": "Добрий день, shit.",
+   "expected": "Добрий день, shit."
+  },
+  {
+   "language": "uk",
+   "mode": "mask",
+   "text": "Добрий день, shit.",
+   "expected": "Добрий день, shit."
+  },
+  {
+   "language": "uk",
+   "mode": "hide",
+   "text": "Добрий день, shit.",
+   "expected": "Добрий день, shit."
+  },
+  {
+   "language": "uk",
+   "mode": "remove",
+   "text": "Добрий день, shit.",
+   "expected": "Добрий день, shit."
+  }
+ ]
+}

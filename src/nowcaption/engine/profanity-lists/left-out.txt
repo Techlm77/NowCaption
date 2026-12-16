@@ -1,0 +1,77 @@
+# NowCaption: entries of the lists in this folder that the profanity filter leaves out, one a line:
+# a language code, a space, the entry. The lists were made to keep words out of search suggestions; these
+# entries are everyday words in speech, which captions must not hide.
+# English: to escort; scat singing
+en escort
+en scat
+# Spanish: donkey; trio
+es asno
+es trio
+# German: bogey; mufti; bigwig; rear sight; pugs
+de popel
+de mufti
+de bonze
+de kimme
+de möpse
+# French: mad (feminine); sheaf, spray
+fr folle
+fr gerbe
+# Italian: fish; cow; broad bean; pump; whips up; chariot; pig; mussel
+it pesce
+it vacca
+it fava
+it pompa
+it monta
+it biga
+it porco
+it cozza
+# Portuguese: to eat; mum; donkey; bag; chick; stick; deer; to enjoy; horn
+pt comer
+pt mama
+pt burro
+pt saco
+pt pinto
+pt pau
+pt veado
+pt gozar
+pt corno
+# Dutch: ashtray; turn; hole; den; oink; pole; poles; pot; paw; first names; to eat; to be fed up; hat
+nl asbak
+nl beurt
+nl gat
+nl hol
+nl knor
+nl paal
+nl palen
+nl pot
+nl poot
+nl anita
+nl johny
+nl griet
+nl kanen
+nl balen
+nl muts
+# Swedish: hard; sauce; stake
+sv hård
+sv sås
+sv stake
+# Finnish: egg; hole; to marry; to put; ball
+fi muna
+fi reikä
+fi naida
+fi panna
+fi palli
+# Czech: to eat (of animals); to gawp
+cs žrát
+cs čumět
+# Polish: egg
+pl jajko
+# Hungarian: cattle
+hu marha
+# Russian: mound
+ru бугор
+# Persian: super; violation, invasion; person (as in nobody, everyone); resurrection
+fa سوپر
+fa تجاوز
+fa کس
+fa حشر

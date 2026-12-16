@@ -1,0 +1,10 @@
+The profanity filter's lists
+
+cs.txt, da.txt, de.txt, en.txt, es.txt, fa.txt, fi.txt, fr.txt, hu.txt, it.txt, nl.txt, pl.txt, pt.txt,
+ru.txt and sv.txt are Shutterstock's List of Dirty, Naughty, Obscene, and Otherwise Bad Words,
+https://github.com/LDNOOBW/List-of-Dirty-Naughty-Obscene-and-Otherwise-Bad-Words (commit 5faf2ba),
+unchanged. Licence: Creative Commons Attribution 4.0 International (CC-BY-4.0),
+https://creativecommons.org/licenses/by/4.0/
+
+left-out.txt is NowCaption's own (MIT, as the rest of NowCaption): the entries of those lists that the
+filter leaves alone, everyday words in speech.

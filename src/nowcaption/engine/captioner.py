@@ -17,8 +17,12 @@ written, with no punctuation model, apart from two habits put right (see LATE_MA
 Sound labels ("[Laughter]", see sounds.py) are lines of their own among the speech, shown as they are:
 punctuation runs over the words around them as if they were not there (see add_sound).
 
-No threads: RecognitionWorker (worker.py) owns the Captioner. Depends on words.py, steady.py and
-transcript.py only.
+The profanity filter (profanity.py) comes last, after the word fixes: on the passage each update shows,
+and on each line as the transcript keeps it, so its history, Copy, Save and subtitle files have the
+words as the captions showed them.
+
+No threads: RecognitionWorker (worker.py) owns the Captioner. Depends on words.py, profanity.py,
+steady.py and transcript.py only.
 """
 from __future__ import annotations
 
@@ -31,6 +35,7 @@ from collections.abc import Callable, Iterable
 import numpy as np
 
 from ..words import ARABIC_MARKS, CJK_CLOSE, WordFixes, has_cjk, spaced, unspaced
+from .profanity import OFF, ProfanityFilter
 from .steady import HOLD_S, SteadyText
 from .transcript import TranscriptStore, stamp
 
@@ -121,16 +126,19 @@ class Captioner:
 
     def __init__(self, recognizer, punctuation=None, on_update: Callable[[str], None] | None = None,
                  on_warning: Callable[[str], None] | None = None, store: TranscriptStore | None = None,
-                 keep_raw: bool = False, fixes: WordFixes | None = None, cased: bool = False) -> None:
+                 keep_raw: bool = False, fixes: WordFixes | None = None, cased: bool = False,
+                 profanity: ProfanityFilter | None = None) -> None:
         """recognizer: a sherpa-onnx OnlineRecognizer (see models.load_recognizer); punctuation: an
         OnlinePunctuation, or None for sentence case only. on_warning(message) says when something
         degrades; store keeps the finished lines (a new TranscriptStore by default); keep_raw also
         keeps the raw text, for raw_text(). cased: the recognizer writes its own capitals and
         punctuation (a language pack's), so its words are shown as written. A recognizer whose
-        rewrites attribute is true (beam search) has its text held steady (see SteadyText)."""
+        rewrites attribute is true (beam search) has its text held steady (see SteadyText).
+        profanity: the profanity filter for this recognizer's language (none by default)."""
         self.rec, self.punct = recognizer, punctuation
         self.cased = cased
         self.fixes = fixes or WordFixes()  # the user's word list
+        self.profanity = profanity if profanity is not None else OFF
         self.on_update, self.on_warning = on_update, on_warning
         # settled lines, until cleared
         self.store = store if store is not None else TranscriptStore(on_warning=on_warning)
@@ -191,6 +199,13 @@ class Captioner:
         self.fixes = fixes
         self.live_input = None  # punctuate the live passage again, now with the new list
         if self.on_update and (self.partial.strip() or self.count > self.settled):
+            self.on_update(self.caption_text())
+
+    def set_profanity(self, profanity: ProfanityFilter) -> None:
+        """A new profanity filter (another mode). The passage on screen shows it at once; the lines
+        the transcript has kept stay as they were kept."""
+        self.profanity = profanity
+        if self.on_update and (self.shown or self.partial.strip() or self.count > self.settled):
             self.on_update(self.caption_text())
 
     def feed(self, pcm16: bytes | bytearray | memoryview | np.ndarray) -> None:
@@ -350,9 +365,9 @@ class Captioner:
         while self.count - self.settled > live:
             line = self.recent[self.settled - self.first]
             text = self.settle(line)
-            # Copy/Save must retain the same punctuation that freezes on screen.
+            # Copy/Save must retain the same punctuation that freezes on screen (and the same filter).
             # The newest LIVE_LINES remain editable in recent until this point.
-            self.store.append(line[0], unspaced(text))
+            self.store.append(line[0], self.profanity.apply(unspaced(text)))
             self.shown.append(text)
             self.settled += 1
             self.live_input = None
@@ -561,7 +576,8 @@ class Captioner:
         """The last few lines and the words still coming, punctuated together as one passage,
         so that phrases split at pauses still read as sentences. Only the newest LIVE_LINES are
         re-punctuated; older lines keep the punctuation they were last shown with, otherwise a
-        comma that comes and goes far back in the passage would re-wrap every row.
+        comma that comes and goes far back in the passage would re-wrap every row. The profanity
+        filter is applied last, to the whole passage.
 
         growing: the words still being spoken changed. When only the last word grew (the model
         spells long words out a piece at a time: a quarter of all updates), the punctuation
@@ -584,7 +600,7 @@ class Captioner:
         out = self.with_sounds(self.live)
         oldest = self.count - self.DISPLAY_LINES  # first line still in the passage
         shown = [s for s in self.shown[max(0, oldest - (self.settled - len(self.shown))):] if s]
-        return ' '.join(shown + out)
+        return self.profanity.apply(' '.join(shown + out))
 
     def with_sounds(self, words: list[str]) -> list[str]:
         """The live passage's punctuated words with the sound labels among them, where they came:
@@ -657,7 +673,8 @@ class Captioner:
 
     def pending_lines(self) -> list[tuple[float, str]]:
         """The lines not in the store yet, as last shown: the newest finished lines, whose
-        punctuation can still change, then the words still being spoken. Call caption_text() first."""
+        punctuation can still change, then the words still being spoken, each through the profanity
+        filter as the store keeps them. Call caption_text() first."""
         pending = list(self.recent[self.settled - self.first:])
         if self.partial.strip():
             pending.append((self.partial_since or time.time(), None, self.heard(self.partial.strip())))
@@ -665,12 +682,12 @@ class Captioner:
         out, offset = [], 0
         for i, (ts, kind, raw) in enumerate(pending):
             if kind == SOUND:
-                out.append((ts, unspaced(raw)))
+                out.append((ts, self.profanity.apply(unspaced(raw))))
                 continue
             # Preserve the entire visible passage even if a punctuation backend
             # changes whitespace: the final line receives all remaining words.
             end = len(self.live) if i == last else offset + len(raw.split())
-            out.append((ts, unspaced(' '.join(self.live[offset:end]))))
+            out.append((ts, self.profanity.apply(unspaced(' '.join(self.live[offset:end])))))
             offset = end
         return out
 

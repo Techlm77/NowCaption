@@ -2,8 +2,8 @@
 audio and commands; it answers through on_event, on its own thread (the app hands events on to
 GTK). Its SoundTagger (sounds.py), while sound labels are on, hears the same audio on a thread of its
 own and hands the sounds it hears back to this one, which adds them to the captions. Depends on
-captioner.py, memory.py, models.py, sounds.py and words.py (a language pack is only named in
-annotations).
+captioner.py, memory.py, models.py, profanity.py, sounds.py and words.py (a language pack is only named
+in annotations).
 """
 from __future__ import annotations
 
@@ -17,6 +17,7 @@ from ..words import WordFixes
 from .captioner import RATE, Captioner
 from .memory import release_free_memory
 from .models import load_models
+from .profanity import ProfanityFilter, profanity_filter
 from .sounds import SoundTagger, label, sound_model_dir
 
 if TYPE_CHECKING:  # for annotations only
@@ -90,6 +91,7 @@ class RecognitionWorker(threading.Thread):
         self.captioner, self.broken = None, False
         self.history = None  # the session's history file, or None while history is off
         self.fixes = WordFixes()  # the user's word list
+        self.profanity = 'off'  # the profanity filter's mode (see set_profanity)
         self.confirmed = False
         self.make_tagger = tagger or SoundTagger
         self.tagger = None  # the SoundTagger while sound labels are on (see set_sounds)
@@ -174,6 +176,11 @@ class RecognitionWorker(threading.Thread):
         """Use this word list (a WordFixes) from now on."""
         self._put('words', fixes)
 
+    def set_profanity(self, mode: str) -> None:
+        """Filter profanity this way from now on: 'off', 'mask', 'hide' or 'remove' (profanity.py),
+        with the list for the language captioned, whichever that is."""
+        self._put('profanity', mode)
+
     def set_sounds(self, on: bool) -> bool:
         """Label sounds in the captions from now on ("[Laughter]", see sounds.py), or stop. The
         sound model loads on a thread of its own, and goes when they stop. Returns whether sound
@@ -251,7 +258,7 @@ class RecognitionWorker(threading.Thread):
                 with self.lock:
                     if not any(k == 'language' for k, _ in self.inbox):  # unless a newer choice is to come
                         self.switching = False
-            elif kind in ('snapshot', 'history', 'words'):
+            elif kind in ('snapshot', 'history', 'words', 'profanity'):
                 self._safely(self._command, kind, value)
             elif loaded:
                 if kind != 'source' or value == self.source_gen:
@@ -352,7 +359,8 @@ class RecognitionWorker(threading.Thread):
         new = Captioner(rec, punct, on_update=self._caption,
                         on_warning=lambda m: self.on_event('warning', m),
                         store=old.store if old else None, keep_raw=self.on_trace is not None,
-                        fixes=self.fixes, cased=self.pack is not None and self.pack.cased)
+                        fixes=self.fixes, cased=self.pack is not None and self.pack.cased,
+                        profanity=self.profanity_filter())
         if old:  # keep the session transcript when recovering from an error or changing language
             new.continue_from(old, same_models)
         else:
@@ -369,6 +377,10 @@ class RecognitionWorker(threading.Thread):
             self.fixes = value
             if self.captioner:
                 self.captioner.set_fixes(value)
+        elif kind == 'profanity':
+            self.profanity = value
+            if self.captioner:
+                self.captioner.set_profanity(self.profanity_filter())
         elif kind == 'history':
             self.history = value
             if self.captioner:
@@ -408,6 +420,10 @@ class RecognitionWorker(threading.Thread):
             # An automatic timer may already have queued its command when a user
             # recovers manually. Never replace a healthy or newer stream for it.
             self._safely(self._new_captioner)
+
+    def profanity_filter(self) -> ProfanityFilter:
+        """The profanity filter for the language captioned now, in the mode chosen."""
+        return profanity_filter(self.pack.language if self.pack is not None else 'en', self.profanity)
 
     def _safely(self, fn, *args):
         try:

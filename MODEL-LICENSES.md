@@ -78,6 +78,16 @@ pack:
 | [NumPy](https://numpy.org) | NumPy developers | BSD-3-Clause |
 | [gtk4-layer-shell](https://github.com/wmww/gtk4-layer-shell) | Sophie Winter | MIT |
 
+## Profanity filter lists
+
+| Lists | By | License |
+|---|---|---|
+| The profanity filter's lists for Czech, Danish, Dutch, English, Finnish, French, German, Hungarian, Italian, Persian, Polish, Portuguese, Russian, Spanish and Swedish (`src/nowcaption/engine/profanity-lists/`): [List of Dirty, Naughty, Obscene, and Otherwise Bad Words](https://github.com/LDNOOBW/List-of-Dirty-Naughty-Obscene-and-Otherwise-Bad-Words) (commit 5faf2ba), unchanged | Shutterstock | CC-BY-4.0 |
+
+The filter leaves some of their entries alone, everyday words in speech such as the Italian for
+fish and the Portuguese for to eat: `left-out.txt`, beside the lists, names them. `NOTICE.txt` there
+gives the same credit.
+
 ## Font
 
 | Font | By | License |

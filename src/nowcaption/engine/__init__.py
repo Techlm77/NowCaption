@@ -1,8 +1,9 @@
 """The speech pipeline and transcript storage: audio capture (the desktop's sound, the microphone
 or one app's sound), speech recognition (a sherpa-onnx streaming transducer plus a punctuation
-model, or a language pack's transducer), sound labels (a small sound model beside it), caption text,
-the history files and the transcript as subtitles; and the language packs: finding them, the list
-of those that can be downloaded, and installing them (installer.py, the only module that goes online).
+model, or a language pack's transducer), sound labels (a small sound model beside it), caption text
+and its profanity filter, the history files and the transcript as subtitles; and the language
+packs: finding them, the list of those that can be downloaded, and installing them (installer.py,
+the only module that goes online).
 
 Uses words only, and no gi but capture.py's GStreamer, imported when a Capture is made, so the
 engine imports with NumPy alone (CONTRIBUTING.md). libpulse (pulse.py, for one app's sound) loads
@@ -43,6 +44,8 @@ from .models import (
 )
 from .packs import ENGLISH, Pack, all_packs, find_pack, installed_packs, user_models_dir
 from .packs import credit as pack_credit
+from .profanity import MODES as PROFANITY_MODES
+from .profanity import ProfanityFilter, has_profanity_list, profanity_filter
 from .pulse import PulseError
 from .sounds import SOUND_DIR, SOUND_FILES, SoundLabels, SoundModel, SoundTagger, sound_model_dir
 from .sounds import label as sound_label
@@ -63,6 +66,7 @@ __all__ = [
     'ASR_DIR', 'ASR_FILES', 'PUNCT_DIR', 'PUNCT_FILES', 'built_in_dirs', 'complete', 'load_models',
     'load_punctuation', 'load_recognizer', 'models_dir',
     'ENGLISH', 'Pack', 'all_packs', 'find_pack', 'installed_packs', 'user_models_dir', 'pack_credit',
+    'PROFANITY_MODES', 'ProfanityFilter', 'has_profanity_list', 'profanity_filter',
     'SOUND_DIR', 'SOUND_FILES', 'SoundLabels', 'SoundModel', 'SoundTagger', 'sound_label', 'sound_model_dir',
     'kept_lines', 'subtitle_file', 'times_note',
     'join_tokens',
