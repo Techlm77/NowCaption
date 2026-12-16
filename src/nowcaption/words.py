@@ -35,7 +35,7 @@ _BOUNDARY = re.compile(rf'(?<=[^\s{CJK_OPEN}{_ASCII_OPEN}])(?=[{CJK}{CJK_OPEN}])
                        rf'|(?<=[{CJK}{CJK_CLOSE}])(?=[^\s{CJK_CLOSE}{_ASCII_CLOSE}])')
 _CJK_CHAR = re.compile(f'[{CJK}]')
 _LATIN = re.compile(r'[^\W_]', re.ASCII)  # letters and digits
-EDGE_MARKS = '.,?!;:"\'()[]¿¡…“”‘’«»-' + CJK_OPEN + CJK_CLOSE  # what punctuation may put around a word
+EDGE_MARKS = '.,?!;:"\'()[]¿¡…“”‘’«»-' + CJK_OPEN + CJK_CLOSE + ARABIC_MARKS  # what punctuation may put around a word
 
 
 def spaced(text: str) -> str:

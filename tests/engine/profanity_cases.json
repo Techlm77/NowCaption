@@ -660,19 +660,19 @@
    "language": "fa",
    "mode": "mask",
    "text": "هیچ کس سکس نگفت؟ سکس؟",
-   "expected": "هیچ کس س** نگفت؟ سکس؟"
+   "expected": "هیچ کس س** نگفت؟ س**؟"
   },
   {
    "language": "fa",
    "mode": "hide",
    "text": "هیچ کس سکس نگفت؟ سکس؟",
-   "expected": "هیچ کس *** نگفت؟ سکس؟"
+   "expected": "هیچ کس *** نگفت؟ ***؟"
   },
   {
    "language": "fa",
    "mode": "remove",
    "text": "هیچ کس سکس نگفت؟ سکس؟",
-   "expected": "هیچ کس نگفت؟ سکس؟"
+   "expected": "هیچ کس نگفت؟"
   },
   {
    "language": "el",
