@@ -70,6 +70,18 @@
     <color type="primary" scheme_preference="dark">#7a5214</color>
   </branding>
   <releases>
+    <release version="1.2.17" date="2026-12-16">
+      <description>
+        <p>
+          A profanity filter for the captions.
+        </p>
+        <ul>
+          <li>Off unless you turn it on, in More options under Word fixes: it can mask, hide or remove
+            swear words in the captions, the transcript and subtitle files, in 15 languages</li>
+          <li>Word fixes and the filter also find a word with a Persian mark (، ؛ ؟) right after it</li>
+        </ul>
+      </description>
+    </release>
     <release version="1.2.16" date="2026-12-16">
       <description>
         <p>
