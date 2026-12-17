@@ -278,176 +278,140 @@ on 13 December 2026, with NowCaption 1.2.9.
 
 ## Use
 
-Captions start straight away from whatever your computer is playing. Drag them to
-move, drag an edge to resize. **Right-click** for the menu:
+Captions start straight away from whatever your computer is playing. Drag them to move,
+drag an edge to resize, and **right-click** (or touch and hold) for the menu.
 
-- **Pause captions:** stop listening until you press **Resume captions**
-- **Open transcript:** everything captioned so far
-- **Appearance:** text size, background and text colour
-- **Position:** floating, or docked along an edge of the screen; reset the position and size
-- **History:** keep history, or clear this session
-- **More options…:** a window with a page for each kind of setting: **Captions** (desktop
-  audio, your microphone or one app, the language spoken, and sound labels), **Languages** (download, update or
-  remove languages), **Look** (the caption font and how new words appear), **Word fixes** (and
-  the profanity filter),
-  **Transcripts** (how long they are kept) and **Start and shortcuts** (starting when you
-  log in, keyboard shortcuts). Changes show in the sample first; **Apply** uses them
+### The menu
 
-On a touchscreen, touch and hold the captions for the menu, and right-click NowCaption in
-your app launcher for **Open transcript**, **More options**, **Show or hide captions**,
-**Pause or resume captions** and **Quit**.
+| Item | What it does |
+|---|---|
+| **Pause captions** | Stops listening until you press **Resume captions** |
+| **Open transcript** | Everything captioned so far |
+| **Appearance** | Text size, background and text colour |
+| **Position** | Floating, or docked along an edge of the screen; reset the position and size |
+| **History** | Keep history, or clear this session |
+| **More options…** | Every other setting, one page each (below) |
 
-**Transcript.** **Open transcript** shows everything captioned, in a window you can
-scroll, select and copy from, and search with Ctrl+F. Earlier sessions are listed under
-their date, and the current one updates as each line is finished. **Copy all** and
-**Save** give the whole transcript; **Delete history** removes it. **Save** can also save a
-session as a subtitle file, SubRip (.srt) or WebVTT (.vtt), timed from when each line was spoken,
-to use with your own videos and stream recordings: upload it with a video on YouTube, for example,
-or add it to a clip in a video editor. The captions and subtitle files are yours to use however
-you like, on YouTube, Twitch, Kick or any other channel.
-Their times count from when the session started, or from the last **Clear this session**, so
-they line up with a recording started then. Earlier sessions are timed to the second, as
-their history keeps them.
+Right-clicking NowCaption in your app launcher also gives **Open transcript**, **More options**,
+**Show or hide captions**, **Pause or resume captions** and **Quit**.
 
-**History.** NowCaption keeps each session's transcript for 7 days, then deletes it,
-so it never fills up your disk. Under **More options…**, **Keep transcripts for** can
-make that 1, 30 or 90 days, or keep them until you delete them. It stays on your computer,
-readable only by you, in
-`~/.var/app/io.github.Techlm77.NowCaption/data/nowcaption/history` (Flatpak) or
-`~/.local/share/nowcaption/history` (AppImage). Untick **Keep 7 days of history** under
-**History** in the menu to stop keeping it. **Clear this session** also removes the current session
-from the history.
+### More options
 
-**One app.** Under **More options…**, **Captions**, **One app** captions only the app you
-choose, such as Discord or a web browser, so game sounds and music are left out. The apps
-playing sound now are listed there; pick one and press **Apply**. NowCaption follows the app,
-not one stream of it: when a call ends and another starts, or a new video plays, it listens
-again by itself. While the app is quiet or closed, the captions say they are waiting for it and
-listen to nothing else. Nothing is moved or rerouted: the app plays where it always does. This
-works with PipeWire and PulseAudio, in the Flatpak and the AppImage alike.
+| Page | Settings |
+|---|---|
+| **Captions** | Desktop audio, your microphone or one app; the language spoken; sound labels |
+| **Languages** | Download, update or remove languages |
+| **Look** | The caption font and how new words appear |
+| **Word fixes** | Word fixes and the profanity filter |
+| **Transcripts** | How long transcripts are kept |
+| **Start and shortcuts** | Start when you log in, and keyboard shortcuts |
 
-**Sound labels.** Sounds that are not speech show in the captions in square brackets, as
-subtitles show them: **[Laughter]**, **[Applause]**, **[Music]**, **[Doorbell]**, **[Phone ringing]**,
-**[Dog barking]**, **[Siren]**, **[Smoke alarm]** and about 20 more. Each shows once, a second or a
-few after it starts, after the words heard so far, and has a line of its own in the transcript and
-the subtitles. Music under speech shows once, not on every line. The names are in the caption
-language where NowCaption has them (20 languages besides English), else in English. A small sound
-model (CED-Tiny, 6 MB) hears the same audio, on this computer, at a lower priority than the speech
-model. Turn them off under **More options…**, **Captions**, **Sound labels**.
+Changes show in the sample first, and **Apply** uses them.
 
-**Pause.** **Pause captions** in the menu stops listening altogether: nothing is
-captured, captioned or kept until you press **Resume captions**. The words already heard stay in the
-transcript.
+### Captions
 
-**Word fixes.** The speech model sometimes mishears names it was never taught, such as
-"Nvidia" written as "in video". Under **More options…**, **Word fixes** tells NowCaption
-to show the right word whenever it writes the wrong one. Leave **When NowCaption writes**
-empty to only set how a word is spelled, such as NVIDIA or KDE. A fix applies to
-everything heard from then on, so pick words you would not otherwise say: a fix for
-"in video" also changes "in video calls".
+- **One app:** captions only the app you choose, such as Discord or a browser, so game sounds
+  and music are left out. It follows the app from call to call and video to video, and nothing
+  is rerouted. Works with PipeWire and PulseAudio.
+- **Sound labels:** sounds that aren't speech show in brackets, such as **[Laughter]**,
+  **[Applause]**, **[Music]**, **[Doorbell]** and **[Smoke alarm]**, about 30 in all, named in
+  the caption language where NowCaption has the name (20 languages besides English). A small
+  sound model (CED-Tiny, 6 MB) listens on your computer at a lower priority than speech.
+- **Word fixes:** for names the speech model mishears, such as "in video" for Nvidia, or just to
+  set a spelling (NVIDIA, KDE). A fix applies to everything heard after it, so pick words you
+  wouldn't otherwise say.
+- **Profanity filter:** off unless you turn it on. Masks (f\*\*\*), hides (\*\*\*\*) or removes
+  swear words everywhere the captions go. 15 of the 22 languages have a list; Chinese, Croatian,
+  Greek, Japanese, Romanian, Slovak and Ukrainian don't yet.
+- **Pause:** nothing is captured, captioned or kept until you resume. The transcript keeps what
+  was already heard.
 
-**Profanity filter.** Off unless you turn it on. Under **More options…**, **Word fixes**,
-**Profanity filter** masks swear words keeping the first letter (f***), hides them (****) or
-removes them, everywhere the captions go: the caption box, the transcript and its history, and
-subtitle files. It works after word fixes, on whole words, from a list for the language spoken:
-15 of the 22 languages have one; Chinese, Croatian, Greek, Japanese, Romanian, Slovak and Ukrainian do not,
-so nothing is filtered in them.
+### Transcript and history
 
-**Font.** Captions use your desktop's font (Chinese and Japanese characters: NowCaption's own,
-unless the font you pick has them). Under **More options…**, **Caption font** picks any installed
-font, for example one made for easy reading; the sample caption shows it before you press
-**Apply**.
+- **Transcript:** scroll, select, copy and search it (Ctrl+F). Earlier sessions are listed by
+  date. **Copy all** and **Save** give the whole transcript, and **Delete history** removes it.
+- **Subtitle files:** **Save** can also save a session as SubRip (.srt) or WebVTT (.vtt), timed
+  from when each line was spoken, for your own videos and stream recordings. Times count from
+  the start of the session, or from the last **Clear this session**. The captions and subtitle
+  files are yours to use however you like.
+- **History:** kept for 7 days, then deleted (or 1, 30 or 90 days, or until you delete it, under
+  **More options… → Transcripts**). It stays on your computer, readable only by you, in
+  `~/.var/app/io.github.Techlm77.NowCaption/data/nowcaption/history` (Flatpak) or
+  `~/.local/share/nowcaption/history` (AppImage). Untick **Keep 7 days of history** in the menu
+  to stop keeping it.
 
-**Start at login and shortcuts.** Under **More options…**, **Start when you log in**
-starts NowCaption with your desktop. **Keyboard shortcuts** asks your desktop for two
-keys that work in any app: Ctrl+Alt+C shows or hides the captions and Ctrl+Alt+P
-pauses them (your desktop may let you pick others; KDE Plasma 6 and GNOME 48 or newer).
-On any desktop you can also make your own shortcut that runs `nowcaption --toggle` or
-`nowcaption --pause` (`flatpak run io.github.Techlm77.NowCaption --toggle` for the
-Flatpak, or the AppImage's path followed by `--toggle`). Hidden captions keep captioning into the transcript; starting NowCaption again
-also brings them back.
+### Look and position
 
-**Text colour.** Captions are white by default. If another colour is easier for you to
-read, pick one of the dots under **Text colour**: yellow, lime, cyan, orange, pink,
-lavender, brown or red. The captions change as soon as you click, so you can compare
-colours before closing the menu. NowCaption remembers your choice, like your text size,
-background and position, every time it starts and after updates.
+- **Text colour:** white by default, or yellow, lime, cyan, orange, pink, lavender, brown or
+  red. NowCaption remembers it, with your text size, background and position.
+- **Font:** your desktop's font, or any installed font, such as one made for easy reading.
+  Chinese and Japanese use NowCaption's own fonts unless the font you pick has their characters.
+- **New words:** fade in by default, or appear at once, or arrive as pixels (**Pixel assemble**,
+  **Pixel dissolve**, **Mosaic sharpen** or **Pixel rain**), at a fast, normal or slow speed.
+- **Motion:** new lines glide up, and "Listening…" gently pulses. Turn animations off for your
+  desktop (Plasma: **Animation speed** → **Instant**; GNOME: **Reduce Animation**) and NowCaption
+  follows.
+- **Floating:** the captions stay wherever you drag them, above all windows. On GNOME, press
+  Alt+Space on them and choose **Always on Top**.
+- **Docked:** at the top, bottom, left or right, the captions take that strip of the screen like
+  a panel, and maximised windows make room for them. Drag the edge between them to resize both.
+  Where the captions can dock is under **Docks** in [Tested on](#tested-on).
+- **Fullscreen apps:** on KDE Plasma 5.27 and 6, docked captions float above a fullscreen game or
+  video and dock again when it closes. Elsewhere, choose **Floating** for fullscreen apps.
+- **Floating panels:** on KDE Plasma 6, a floating panel on the captions' edge stops floating
+  while they're docked against it. On Plasma 5.27, turn off **Floating** for that panel in Edit
+  Mode, or dock the captions on another edge.
 
-**New words.** New words fade in by default. Under **More options…** they can appear at
-once instead, or arrive as pixels: **Pixel assemble** flies them together from left to
-right, **Pixel dissolve** switches them on bit by bit, **Mosaic sharpen** brings them into
-focus from big blocks, and **Pixel rain** drops them into place, each at a fast, normal or
-slow speed. A sample caption in that window shows each one as you pick it, and **Apply**
-uses your choices for the captions.
+### Start at login and shortcuts
 
-**Motion.** New lines glide up instead of jumping. The captions
-fade in when NowCaption starts and out when it quits, and "Listening…" gently pulses
-while NowCaption waits for speech. For no motion at all, turn animations off for your
-desktop (on Plasma, set **Animation speed** to **Instant**; on GNOME, turn on **Reduce
-Animation**) and NowCaption follows.
+- **Start when you log in:** under **More options… → Start and shortcuts**.
+- **Keyboard shortcuts:** Ctrl+Alt+C shows or hides the captions and Ctrl+Alt+P pauses them, in
+  any app (KDE Plasma 6 and GNOME 48 or newer; your desktop may let you pick other keys).
+- **Your own shortcut**, on any desktop: run `nowcaption --toggle` or `nowcaption --pause`
+  (Flatpak: `flatpak run io.github.Techlm77.NowCaption --toggle`; AppImage: its path followed by
+  `--toggle`). Hidden captions keep captioning into the transcript.
 
-Wherever the captions can dock (**Docks** in [Tested on](#tested-on)), they float above all
-windows. On GNOME, press Alt+Space on the window and choose **Always on Top**.
+### Desktop notes
 
-**Position.** Wherever the captions can dock, the little screens under **Position** in
-the menu choose where the captions go. **Floating**, they stay wherever you drag them, over
-any window. **Docked** at the top, bottom, left or right, they take that strip of the
-screen like a panel, next to any panels already there, and maximised or snapped windows
-make room for them, so nothing is covered. Drag the edge between the captions and your
-windows to resize both together. Choosing another position slides the captions into their
-edge and out of the new one, and your windows move along with them. On KDE Plasma 5.27
-and 6, while a fullscreen game or video is open on their screen, docked captions float
-above it and dock again when it closes; elsewhere, choose **Floating** for fullscreen apps.
-On KDE Plasma 6, a floating panel on the captions' edge stops floating while they're docked
-against it, as it does when a window touches it, and floats again when they move away or
-NowCaption quits. Plasma 5.27 has no way for apps to do that: there, turn off **Floating**
-for that panel in Edit Mode, or dock the captions on another edge.
-Floating captions keep their bottom edge in place when you change the text size.
+**Hyprland, Sway and COSMIC.** These desktops don't let sandboxed apps such as Flatpaks dock, by
+design, so there the Flatpak's captions float and the menu has no **Position**. The AppImage docks
+out of the box. To let the Flatpak dock, run this, then log out and back in (it also lets
+NowCaption see the screen and type into other windows, as the AppImage can):
 
-**Hyprland, Sway and COSMIC.** The Flatpak can't dock there: these desktops keep docking from
-sandboxed apps such as Flatpaks, as part of their security design, so it isn't a bug in
-NowCaption. Its captions are an ordinary floating window, and the menu has no **Position**.
-A way around it inside the sandbox was looked for, but every route hit the same wall. The
-AppImage isn't sandboxed, and docks there out of the box. If you'd rather keep the Flatpak,
-you can let it talk to the desktop directly, as the AppImage does, which also lets it see
-the screen and type into other windows: run
-`flatpak override --user --nosocket=wayland --filesystem=xdg-run/$WAYLAND_DISPLAY io.github.Techlm77.NowCaption`,
-then log out and back in. `flatpak override --user --reset io.github.Techlm77.NowCaption`
-undoes it, along with any other override you made for NowCaption, such as the KWin one below.
+```
+flatpak override --user --nosocket=wayland --filesystem=xdg-run/$WAYLAND_DISPLAY io.github.Techlm77.NowCaption
+```
 
-**Mango.** The Flatpak docks there too. If you turned on blur for layers (`blur_layer=1`),
-Mango may fill the caption box with a blurred copy of your wallpaper instead of the windows
-behind it, so it looks like a hole that follows the captions around. To turn blur, shadow
-and animations off for the captions only, add this line to `~/.config/mango/config.conf`
-and restart NowCaption:
+`flatpak override --user --reset io.github.Techlm77.NowCaption` undoes it, along with any other
+override you made for NowCaption.
+
+**Mango.** The Flatpak docks there too. With blur for layers on (`blur_layer=1`), the caption box
+may show a blurred copy of your wallpaper. Add this line to your own
+`~/.config/mango/config.conf` (it replaces Mango's default config rather than adding to it) and
+restart NowCaption:
 
 ```
 layer_rule=no_animation:1,no_shadow:1,no_blur:1,layer_name:nowcaption
 ```
 
-Add it to the config you already have: a config file of your own replaces Mango's default
-one, rather than adding to it.
+**KDE Plasma permissions (Flatpak).** NowCaption talks to KWin, loading a small script while
+docked to notice fullscreen apps, and to Plasma, to stop a floating panel floating next to docked
+captions. To turn either off:
 
-**KWin permission.** On KDE Plasma, the Flatpak may talk to KWin, so docked captions can
-float over fullscreen apps. That lets it load a KWin script: NowCaption loads a small one
-while the captions are docked, to learn when a fullscreen app opens on their screen. If
-you'd rather not allow it, run
-`flatpak override --user --no-talk-name=org.kde.KWin io.github.Techlm77.NowCaption`;
-docked captions then stay docked under fullscreen apps.
+```
+flatpak override --user --no-talk-name=org.kde.KWin io.github.Techlm77.NowCaption
+flatpak override --user --no-talk-name=org.kde.plasmashell io.github.Techlm77.NowCaption
+```
 
-**Plasma permission.** The Flatpak may also talk to Plasma, to turn a floating panel's
-floating off while docked captions touch it (and back on after). If you'd rather not allow
-it, run `flatpak override --user --no-talk-name=org.kde.plasmashell io.github.Techlm77.NowCaption`;
-the panel then keeps floating next to docked captions.
+Docked captions then stay under fullscreen apps, or the panel keeps floating.
 
-**No captions?** Make sure sound plays through your default output device. After
-switching to headphones, or after a problem, open **More options…** and press
-**Restart**.
+### Troubleshooting
 
-**First word missing?** When speech is hard to make out, such as strong accents or
-unclear recordings, the first word after a pause is the one most often missed or misheard,
-because the speech model has nothing yet to go on. Since 1.2.0 the speech model misses far
-fewer of them than before, but it still happens most there. Clear speech is rarely affected.
+- **No captions?** Make sure sound plays through your default output device. After switching to
+  headphones, or after a problem, open **More options…** and press **Restart**.
+- **First word missing?** With hard-to-hear speech, such as strong accents or unclear
+  recordings, the first word after a pause is the one most often missed, as the speech model has
+  nothing to go on yet. It has been much rarer since 1.2.0, and clear speech is rarely affected.
 
 ## Run from source
 
