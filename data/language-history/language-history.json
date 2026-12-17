@@ -1,0 +1,137 @@
+{
+ "about": "When each NowCaption language finished training (its first speech model was built) and when it was released (could be downloaded in the app). English is built in. tools/make-language-chart.py draws the chart in the README from this list; add a language here when it is released.",
+ "languages": [
+  {
+   "code": "en",
+   "name": "English",
+   "trained": "2026-10-11",
+   "released": "2026-10-11"
+  },
+  {
+   "code": "es",
+   "name": "Spanish",
+   "trained": "2026-11-02",
+   "released": "2026-12-04"
+  },
+  {
+   "code": "pt",
+   "name": "Portuguese",
+   "trained": "2026-11-11",
+   "released": "2026-12-04"
+  },
+  {
+   "code": "fr",
+   "name": "French",
+   "trained": "2026-11-12",
+   "released": "2026-12-04"
+  },
+  {
+   "code": "de",
+   "name": "German",
+   "trained": "2026-11-13",
+   "released": "2026-12-04"
+  },
+  {
+   "code": "it",
+   "name": "Italian",
+   "trained": "2026-11-14",
+   "released": "2026-12-04"
+  },
+  {
+   "code": "ru",
+   "name": "Russian",
+   "trained": "2026-11-16",
+   "released": "2026-12-04"
+  },
+  {
+   "code": "uk",
+   "name": "Ukrainian",
+   "trained": "2026-11-16",
+   "released": "2026-12-04"
+  },
+  {
+   "code": "pl",
+   "name": "Polish",
+   "trained": "2026-11-17",
+   "released": "2026-12-04"
+  },
+  {
+   "code": "nl",
+   "name": "Dutch",
+   "trained": "2026-11-19",
+   "released": "2026-12-04"
+  },
+  {
+   "code": "sv",
+   "name": "Swedish",
+   "trained": "2026-11-22",
+   "released": "2026-12-04"
+  },
+  {
+   "code": "da",
+   "name": "Danish",
+   "trained": "2026-11-23",
+   "released": "2026-12-04"
+  },
+  {
+   "code": "cs",
+   "name": "Czech",
+   "trained": "2026-11-26",
+   "released": "2026-12-04"
+  },
+  {
+   "code": "el",
+   "name": "Greek",
+   "trained": "2026-12-04",
+   "released": "2026-12-04"
+  },
+  {
+   "code": "ro",
+   "name": "Romanian",
+   "trained": "2026-12-01",
+   "released": "2026-12-07"
+  },
+  {
+   "code": "fi",
+   "name": "Finnish",
+   "trained": "2026-12-05",
+   "released": "2026-12-07"
+  },
+  {
+   "code": "hu",
+   "name": "Hungarian",
+   "trained": "2026-12-06",
+   "released": "2026-12-07"
+  },
+  {
+   "code": "zh",
+   "name": "Chinese",
+   "trained": "2026-12-09",
+   "released": "2026-12-09"
+  },
+  {
+   "code": "sk",
+   "name": "Slovak",
+   "trained": "2026-12-10",
+   "released": "2026-12-12"
+  },
+  {
+   "code": "hr",
+   "name": "Croatian",
+   "trained": "2026-12-11",
+   "released": "2026-12-12"
+  },
+  {
+   "code": "fa",
+   "name": "Persian",
+   "trained": "2026-12-15",
+   "released": "2026-12-16"
+  },
+  {
+   "code": "ja",
+   "name": "Japanese",
+   "trained": "2026-12-17",
+   "released": "2026-12-17"
+  }
+ ]
+}

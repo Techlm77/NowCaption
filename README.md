@@ -436,6 +436,16 @@ NowCaption name are not made by Techlm77 and are not connected to this project.
 Anyone can use, change and share NowCaption's code under the MIT license, and forks are welcome.
 Please just make clear that yours is a fork, and don't present it as the official NowCaption.
 
+## Language History
+
+When each language finished training, and when it was released in the app.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="data/language-history/dark.svg" />
+  <source media="(prefers-color-scheme: light)" srcset="data/language-history/light.svg" />
+  <img alt="Language history chart: how many languages NowCaption has, by date, when each finished training and when it was released" src="data/language-history/light.svg" />
+</picture>
+
 ## Star History
 
 <a href="https://www.star-history.com/">
