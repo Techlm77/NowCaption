@@ -29,9 +29,15 @@ class LanguageChartTests(unittest.TestCase):
         self.assertEqual({lang['code'] for lang in self.languages}, offered)
 
     def test_each_language_finished_training_before_it_was_released(self):
+        # English shipped first with NVIDIA's model (its v1): its own training came after, and is shown
         for lang in self.languages:
-            self.assertLessEqual(dt.date.fromisoformat(lang['trained']), dt.date.fromisoformat(lang['released']),
-                                 lang['code'])
+            trained = dt.date.fromisoformat(lang['trained'])
+            if 'own_training_started' in lang:
+                self.assertLessEqual(dt.date.fromisoformat(lang['own_training_started']), trained, lang['code'])
+                versions = [dt.date.fromisoformat(v['released']) for v in lang['versions']]
+                self.assertEqual(min(versions), dt.date.fromisoformat(lang['released']), lang['code'])
+                continue
+            self.assertLessEqual(trained, dt.date.fromisoformat(lang['released']), lang['code'])
 
     def test_the_readme_shows_both_themes(self):
         readme = (ROOT / 'README.md').read_text()

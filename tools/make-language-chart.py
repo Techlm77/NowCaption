@@ -6,7 +6,8 @@
 Reads data/language-history/language-history.json (each language's code, name, the date its first
 speech model finished training, and the date it was released, that is, could be downloaded in the
 app) and writes light.svg and dark.svg beside it, for GitHub's light and dark themes. Two step
-lines: released (solid) and finished training (dashed). English is built in, so both start at one.
+lines: released (solid) and finished training (dashed). English, released first, also shows its
+versions (v1 was NVIDIA's model) and when NowCaption's own English training ran.
 The same list always gives the same files; --check only says whether the files are up to date.
 Uses only the standard library.
 """
@@ -50,10 +51,9 @@ def label(names):
 
 def draw(languages, theme):
     c = THEMES[theme]
-    built_in = min(day(lang["released"]) for lang in languages)
-    later = [lang for lang in languages if day(lang["released"]) > built_in]
-    first = min(day(lang["trained"]) for lang in later)
-    start = dt.date(first.year, first.month, 1)  # the chart opens on the month training began
+    built_in = min(languages, key=lambda lang: lang["released"])  # English, there from the first release
+    first = day(built_in["released"])
+    start = dt.date(first.year, first.month, 1)  # the chart opens on the month of the first release
     last = max(day(lang["released"]) for lang in languages)
     end = last + dt.timedelta(days=4)
     total = len(languages)
@@ -67,30 +67,32 @@ def draw(languages, theme):
         return TOP + plot_h * (1 - n / top)
 
     def path(dates):
-        out, n = [f"M{x(start):.1f},{y(1):.1f}"], 1
+        out = [f"M{x(start):.1f},{y(0):.1f}"]
         for d, count in steps(dates):
-            if d <= start:
-                n = count
-                out = [f"M{x(start):.1f},{y(n):.1f}"]
-                continue
             out.append(f"H{x(d):.1f}V{y(count):.1f}")
-            n = count
         out.append(f"H{x(end):.1f}")
         return "".join(out)
 
+    def outlined(tx, ty, text, anchor="end", size=11, colour=None):
+        """Text with an outline in the background colour, so it stays clear of the lines."""
+        return (f'<text x="{tx:.1f}" y="{ty:.1f}" font-size="{size}" text-anchor="{anchor}" '
+                f'fill="{colour or c["text"]}" stroke="{c["bg"]}" stroke-width="4" stroke-linejoin="round" '
+                f'paint-order="stroke">{text}</text>')
+
     released = [day(lang["released"]) for lang in languages]
-    trained = [day(lang["trained"]) if day(lang["released"]) > built_in else built_in for lang in languages]
+    trained = [day(lang["trained"]) for lang in languages]
     e = []
     e.append(f'<svg xmlns="http://www.w3.org/2000/svg" width="{WIDTH}" height="{HEIGHT}" '
              f'viewBox="0 0 {WIDTH} {HEIGHT}" font-family="{FONT}" role="img" aria-labelledby="t d">')
     e.append('<title id="t">NowCaption languages over time</title>')
-    e.append(f'<desc id="d">{total} languages by {last:%-d %B %Y}: English built in, and each other '
-             f'language shown when its first speech model finished training and when it was released.</desc>')
+    e.append(f'<desc id="d">{total} languages by {last:%-d %B %Y}: each language shown when its first own '
+             f'speech model finished training and when it was released.</desc>')
     e.append(f'<rect width="{WIDTH}" height="{HEIGHT}" rx="8" fill="{c["bg"]}"/>')
     e.append(f'<text x="{LEFT}" y="30" font-size="18" font-weight="600" fill="{c["text"]}">'
              f'NowCaption languages</text>')
     e.append(f'<text x="{LEFT}" y="50" font-size="12" fill="{c["muted"]}">{total} languages by '
-             f'{last:%-d %B %Y}, English built in since {built_in:%-d %B %Y}</text>')
+             f'{last:%-d %B %Y}. English since {first:%-d %B}: v1 was NVIDIA\'s model, NowCaption\'s own '
+             f'from v2</text>')
     # legend, top right
     lx = WIDTH - RIGHT - 300
     e.append(f'<line x1="{lx}" y1="26" x2="{lx + 22}" y2="26" stroke="{c["released"]}" stroke-width="3"/>')
@@ -109,27 +111,39 @@ def draw(languages, theme):
         if d.day in (1, 15):
             e.append(f'<line x1="{x(d):.1f}" y1="{y(0):.1f}" x2="{x(d):.1f}" y2="{y(0) + 5:.1f}" '
                      f'stroke="{c["grid"]}" stroke-width="1"/>')
-            text = f"{d:%-d %b}" if d.day == 1 or d == start else f"{d.day}"
+            text = f"{d:%-d %b}" if d.day == 1 else f"{d.day}"
             e.append(f'<text x="{x(d):.1f}" y="{y(0) + 20:.1f}" font-size="11" text-anchor="middle" '
                      f'fill="{c["muted"]}">{text}</text>')
         d += dt.timedelta(days=1)
+    # English: its own model's training, and its versions on the line
+    started = built_in.get("own_training_started")
+    versions = built_in.get("versions", [])
+    if started and versions:
+        a, b = x(day(started)), x(max(day(v["released"]) for v in versions))
+        by = y(3.4)
+        e.append(f'<path d="M{a:.1f},{by + 5:.1f}V{by:.1f}H{b:.1f}V{by + 5:.1f}" fill="none" '
+                 f'stroke="{c["muted"]}" stroke-width="1.5"/>')
+        e.append(outlined(a, by - 7, f'{built_in["name"]}: own model trained {day(started):%-d} to '
+                          f'{max(day(v["released"]) for v in versions):%-d %b}', anchor="start", size=11))
     # the two lines
     e.append(f'<path d="{path(trained)}" fill="none" stroke="{c["trained"]}" stroke-width="2.5" '
              f'stroke-dasharray="6 4" stroke-linejoin="round"/>')
     e.append(f'<path d="{path(released)}" fill="none" stroke="{c["released"]}" stroke-width="3" '
              f'stroke-linejoin="round"/>')
-    # each release: a dot, and what came, to the right of the dot on its new level
+    for v in versions:
+        vx = x(day(v["released"]))
+        e.append(f'<circle cx="{vx:.1f}" cy="{y(1):.1f}" r="3.5" fill="{c["bg"]}" stroke="{c["released"]}" '
+                 f'stroke-width="2"/>')
+        e.append(outlined(vx, y(1) - 8, f'v{v["version"]}', anchor="middle", size=10, colour=c["muted"]))
+    # each release: a dot, and what came, to the left of the dot on its new level
     by_day = {}
-    for lang in later:
+    for lang in languages:
         by_day.setdefault(day(lang["released"]), []).append(lang["name"])
     for d, count in steps(released):
-        if d == built_in:
-            continue
         e.append(f'<circle cx="{x(d):.1f}" cy="{y(count):.1f}" r="4" fill="{c["released"]}" '
                  f'stroke="{c["bg"]}" stroke-width="1.5"/>')
-        e.append(f'<text x="{x(d) - 8:.1f}" y="{y(count) + 4:.1f}" font-size="11" text-anchor="end" '
-                 f'fill="{c["text"]}" stroke="{c["bg"]}" stroke-width="4" stroke-linejoin="round" '
-                 f'paint-order="stroke">{label(by_day[d])}</text>')  # an outline keeps it clear of the lines
+        if d != first:  # English is named by its versions
+            e.append(outlined(x(d) - 8, y(count) + 4, label(by_day[d])))
     e.append("</svg>")
     return "\n".join(e) + "\n"
 
