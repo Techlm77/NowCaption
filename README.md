@@ -496,3 +496,13 @@ NowCaption name are not made by Techlm77 and are not connected to this project.
 
 Anyone can use, change and share NowCaption's code under the MIT license, and forks are welcome.
 Please just make clear that yours is a fork, and don't present it as the official NowCaption.
+
+## Star History
+
+<a href="https://www.star-history.com/">
+ <picture>
+   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=Techlm77/NowCaption&type=date&theme=dark&legend=top-left" />
+   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=Techlm77/NowCaption&type=date&legend=top-left" />
+   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=Techlm77/NowCaption&type=date&legend=top-left" />
+ </picture>
+</a>
