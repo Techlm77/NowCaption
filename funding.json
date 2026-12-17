@@ -1,0 +1,64 @@
+{
+  "version": "v1.0.0",
+  "entity": {
+    "type": "individual",
+    "role": "owner",
+    "name": "Techlm77",
+    "email": "dominicy77@proton.me",
+    "phone": "",
+    "description": "UK developer who makes NowCaption on my own: the app, the web version, the OBS plugin, and the speech recognition models I train with machine learning.",
+    "webpageUrl": {
+      "url": "https://github.com/Techlm77"
+    }
+  },
+  "projects": [
+    {
+      "guid": "nowcaption",
+      "name": "NowCaption",
+      "description": "Live captions for any sound on your computer, fully offline. NowCaption uses small speech recognition models I trained with machine learning, so it runs on an ordinary computer using a small share of one CPU core. 21 languages so far, with 15 more on the way and live translation planned. There is a desktop app for Linux, a web version that runs in the browser, and an OBS plugin. No account and no cookies, and nothing leaves the device.",
+      "webpageUrl": {
+        "url": "https://github.com/Techlm77/NowCaption"
+      },
+      "repositoryUrl": {
+        "url": "https://github.com/Techlm77/NowCaption"
+      },
+      "licenses": ["spdx:MIT", "spdx:CC-BY-4.0"],
+      "tags": ["accessibility", "captions", "speech-recognition", "offline", "multilingual", "linux"]
+    }
+  ],
+  "funding": {
+    "channels": [
+      {
+        "guid": "bank",
+        "type": "bank",
+        "address": "",
+        "description": "Bank transfer to my own UK account. Details are given privately on request."
+      },
+      {
+        "guid": "github-sponsors",
+        "type": "payment-provider",
+        "address": "https://github.com/sponsors/Techlm77",
+        "description": "GitHub Sponsors"
+      },
+      {
+        "guid": "ko-fi",
+        "type": "payment-provider",
+        "address": "https://ko-fi.com/techlm77",
+        "description": "Ko-fi"
+      }
+    ],
+    "plans": [
+      {
+        "guid": "developer-time",
+        "status": "active",
+        "name": "Full-time development",
+        "description": "Lets me work on NowCaption full time: training the 15 planned languages, building live translation, and testing and fixing problems people report.",
+        "amount": 1000,
+        "currency": "GBP",
+        "frequency": "monthly",
+        "channels": ["bank", "github-sponsors"]
+      }
+    ],
+    "history": []
+  }
+}
