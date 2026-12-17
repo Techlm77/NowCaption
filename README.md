@@ -190,6 +190,8 @@ Ukrainian.
 
 Japanese needs NowCaption 1.2.18 or later. It writes kanji and kana, and NowCaption brings its own
 Japanese font for it, so it shows in Japanese shapes even on systems that have no Japanese font.
+Since 1.2.19 it is written as Japanese is, with no space around numbers or English words (10月1日,
+Tシャツ), and no row starts with a small kana or ー.
 
 Persian needs NowCaption 1.2.16 or later, which shows right-to-left captions from the right.
 
@@ -329,7 +331,7 @@ subtitles show them: **[Laughter]**, **[Applause]**, **[Music]**, **[Doorbell]**
 **[Dog barking]**, **[Siren]**, **[Smoke alarm]** and about 20 more. Each shows once, a second or a
 few after it starts, after the words heard so far, and has a line of its own in the transcript and
 the subtitles. Music under speech shows once, not on every line. The names are in the caption
-language where NowCaption has them (17 languages besides English), else in English. A small sound
+language where NowCaption has them (20 languages besides English), else in English. A small sound
 model (CED-Tiny, 6 MB) hears the same audio, on this computer, at a lower priority than the speech
 model. Turn them off under **More options…**, **Captions**, **Sound labels**.
 

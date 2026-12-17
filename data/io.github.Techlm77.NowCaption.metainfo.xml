@@ -70,6 +70,20 @@
     <color type="primary" scheme_preference="dark">#7a5214</color>
   </branding>
   <releases>
+    <release version="1.2.19" date="2026-12-17">
+      <description>
+        <p>
+          Japanese written as Japanese is.
+        </p>
+        <ul>
+          <li>No space around numbers and English words in Japanese captions, the transcript and
+            subtitle files (10月1日, Tシャツ, OKです)</li>
+          <li>A caption row never starts with a small kana or ー</li>
+          <li>Sound labels in Japanese, such as ［笑い］ and ［拍手］</li>
+          <li>Japanese subtitle files keep up with how fast Japanese is spoken</li>
+        </ul>
+      </description>
+    </release>
     <release version="1.2.18" date="2026-12-17">
       <description>
         <p>
