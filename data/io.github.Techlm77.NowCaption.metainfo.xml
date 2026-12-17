@@ -16,10 +16,10 @@
     </p>
     <p>
       Speech is recognised on your own computer. Audio never leaves it, no account is needed,
-      and it works offline. NowCaption understands English, and twenty more languages can be
+      and it works offline. NowCaption understands English, and twenty-one more languages can be
       downloaded in More options: Chinese (Mandarin), Croatian, Czech, Danish, Dutch, Finnish, French,
-      German, Greek, Hungarian, Italian, Persian, Polish, Portuguese, Romanian, Russian, Slovak,
-      Spanish, Swedish and Ukrainian. It only goes online when you ask it to
+      German, Greek, Hungarian, Italian, Japanese, Persian, Polish, Portuguese, Romanian, Russian,
+      Slovak, Spanish, Swedish and Ukrainian. It only goes online when you ask it to
       download or update a language.
     </p>
     <ul>
@@ -70,6 +70,19 @@
     <color type="primary" scheme_preference="dark">#7a5214</color>
   </branding>
   <releases>
+    <release version="1.2.18" date="2026-12-17">
+      <description>
+        <p>
+          Japanese captions.
+        </p>
+        <ul>
+          <li>Japanese can be downloaded in More options under Languages: it writes kanji and kana
+            with Japanese punctuation, and gets about 1 character in 15 wrong on everyday speech</li>
+          <li>NowCaption brings its own Japanese font, so Japanese captions show in Japanese shapes
+            even on systems with no Japanese font</li>
+        </ul>
+      </description>
+    </release>
     <release version="1.2.17" date="2026-12-16">
       <description>
         <p>

@@ -163,7 +163,7 @@ Then `sudo nixos-rebuild switch`. For x86_64 and aarch64; the package is
 ## In a web browser
 
 Not on Linux? [web.nowcaption.co.uk](https://web.nowcaption.co.uk/) runs the same speech models in
-Chrome, Edge or Firefox, on Windows, ChromeOS, Android or Linux, in the same 21 languages.
+Chrome, Edge or Firefox, on Windows, ChromeOS, Android or Linux, in the same 22 languages.
 Like the app, it makes the captions on your own device: the browser downloads a language's model
 once and keeps it, there is no account, audio never leaves your device, and it works offline after
 the first visit. It captions your microphone, the sound of a browser tab (Chrome and Edge) or your
@@ -181,11 +181,15 @@ and its [privacy page](https://web.nowcaption.co.uk/privacy.html) says exactly w
 
 ## Languages
 
-NowCaption understands English out of the box. Twenty more languages can be downloaded under
+NowCaption understands English out of the box. Twenty-one more languages can be downloaded under
 **More options… → Languages**, about 120 MB each:
 
 Chinese (Mandarin), Croatian, Czech, Danish, Dutch, Finnish, French, German, Greek, Hungarian,
-Italian, Persian, Polish, Portuguese, Romanian, Russian, Slovak, Spanish, Swedish and Ukrainian.
+Italian, Japanese, Persian, Polish, Portuguese, Romanian, Russian, Slovak, Spanish, Swedish and
+Ukrainian.
+
+Japanese needs NowCaption 1.2.18 or later. It writes kanji and kana, and NowCaption brings its own
+Japanese font for it, so it shows in Japanese shapes even on systems that have no Japanese font.
 
 Persian needs NowCaption 1.2.16 or later, which shows right-to-left captions from the right.
 
@@ -207,12 +211,12 @@ wrong words in every 100 on everyday speech, less than a fifth of one CPU core, 
 memory and a download under 150 MB. Each one is trained only from freely licensed recordings
 (CC0, CC BY or Apache-2.0).
 
-- **Being trained:** Japanese, then Turkish.
+- **Being trained:** Hebrew, then Turkish.
 - **Planned, roughly in this order:** Bulgarian, Indonesian, Vietnamese, Catalan and Hindi.
 - **To try after that:** Estonian, Latvian, Lithuanian, Slovenian, Norwegian (Bokmål) and Arabic.
 - **Need a different accuracy check**, like Chinese, which counts wrong characters instead of
   wrong words: Korean and Thai.
-- **Waiting for more freely licensed recordings:** Welsh, Irish, Maltese and Hebrew. Recordings
+- **Waiting for more freely licensed recordings:** Welsh, Irish and Maltese. Recordings
   donated to [Mozilla Common Voice](https://commonvoice.mozilla.org/) help most.
 
 The order can change, and asking for a language moves it up. The live status and the full plan are
@@ -344,11 +348,11 @@ everything heard from then on, so pick words you would not otherwise say: a fix 
 **Profanity filter** masks swear words keeping the first letter (f***), hides them (****) or
 removes them, everywhere the captions go: the caption box, the transcript and its history, and
 subtitle files. It works after word fixes, on whole words, from a list for the language spoken:
-15 of the 21 languages have one; Chinese, Croatian, Greek, Romanian, Slovak and Ukrainian do not,
+15 of the 22 languages have one; Chinese, Croatian, Greek, Japanese, Romanian, Slovak and Ukrainian do not,
 so nothing is filtered in them.
 
-**Font.** Captions use your desktop's font (Chinese characters: NowCaption's own, unless
-the font you pick has them). Under **More options…**, **Caption font** picks any installed
+**Font.** Captions use your desktop's font (Chinese and Japanese characters: NowCaption's own,
+unless the font you pick has them). Under **More options…**, **Caption font** picks any installed
 font, for example one made for easy reading; the sample caption shows it before you press
 **Apply**.
 

@@ -9,7 +9,7 @@
 # Fedora upgrade or Tumbleweed's move to a newer Python needs no new build.
 
 Name:           nowcaption
-Version:        1.2.17
+Version:        1.2.18
 Release:        1%{?dist}
 Summary:        On-device live captions for desktop audio, one app or the microphone
 # NowCaption (MIT), the speech model (CC-BY-4.0), sherpa-onnx, the punctuation and sound models
@@ -258,7 +258,7 @@ install -Dpm644 -t "$models/$model" models/$model/{model.int8.onnx,bpe.vocab,REA
 model=nowcaption-sound-ced-tiny-v1
 install -Dpm644 -t "$models/$model" \
   models/$model/{model.int8.onnx,class_labels_indices.csv,LICENSE,LABELS-LICENSE.md,README.md}
-install -Dpm644 -t "$share/fonts" data/fonts/NowCaptionSansSC.ttf data/fonts/OFL.txt
+install -Dpm644 -t "$share/fonts" data/fonts/NowCaptionSansSC.ttf data/fonts/NowCaptionSansJP.ttf data/fonts/OFL.txt
 
 install -d %{buildroot}%{_bindir}
 sed 's|@LIBDIR@|%{_libdir}|g' %{SOURCE6} > %{buildroot}%{_bindir}/%{name}
@@ -304,6 +304,9 @@ PYTHONDONTWRITEBYTECODE=1 PYTHONSAFEPATH=1 \
 %{_datadir}/icons/hicolor/scalable/apps/io.github.Techlm77.NowCaption.svg
 
 %changelog
+* Thu Dec 17 2026 Techlm77 <69091432+Techlm77@users.noreply.github.com> - 1.2.18-1
+- NowCaption 1.2.18: https://github.com/Techlm77/NowCaption/releases/tag/v1.2.18
+
 * Wed Dec 16 2026 Techlm77 <69091432+Techlm77@users.noreply.github.com> - 1.2.17-1
 - NowCaption 1.2.17: https://github.com/Techlm77/NowCaption/releases/tag/v1.2.17
 
