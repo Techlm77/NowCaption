@@ -3,6 +3,7 @@ rows as the passage grows or is punctuated anew. Pango layouts only: no widgets.
 from __future__ import annotations
 
 import bisect
+import re
 from itertools import pairwise
 
 import gi
@@ -11,6 +12,25 @@ gi.require_version('Pango', '1.0')
 from gi.repository import Pango
 
 from ..words import joined, word_starts
+
+# Japanese: a small kana or ー never starts a row ("strict" line breaking, as the web version's CSS
+# line-break: strict and the Japanese rules for line starts ask). Pango's own breaking allows it.
+NON_STARTERS = re.compile('[ぁぃぅぇぉっゃゅょゎゕゖァィゥェォッャュョヮヵヶ\u31f0-\u31ffー]')
+
+
+def keep_together(text: str) -> Pango.AttrList | None:
+    """Attributes for text that stop Pango breaking a line just before a small kana or ー; None
+    when text has none."""
+    attrs, pos, prev = None, 0, 0  # pos: byte offset of the character at i; prev: of the one before
+    for i, c in enumerate(text):
+        size = len(c.encode())
+        if i and NON_STARTERS.match(c):
+            attr = Pango.attr_allow_breaks_new(False)
+            attr.start_index, attr.end_index = prev, pos + size
+            attrs = attrs or Pango.AttrList()
+            attrs.insert(attr)
+        prev, pos = pos, pos + size
+    return attrs
 
 
 def bare(word: str) -> str:
@@ -36,6 +56,7 @@ class Rows:
         self.fit = layout.copy()
         self.fit.set_width(-1)
         self.words, self.spans = [], []  # the passage's words and each row's [start, end) in them
+        self.tight = False  # Japanese: no space around a Latin word (words.TIGHT)
 
     def __call__(self, words: list[str]) -> list[str]:
         """The rows for the passage's words, as text."""
@@ -60,7 +81,7 @@ class Rows:
         if not spans:
             spans = self.greedy(words, 0, len(words))
         self.words, self.spans = list(words), spans
-        return [joined(words[start:end]) for start, end in spans]
+        return [joined(words[start:end], self.tight) for start, end in spans]
 
     @staticmethod
     def dropped(old: list[str], new: list[str]) -> int | None:
@@ -78,14 +99,15 @@ class Rows:
         """Rows for words[a:b] as Pango wraps them: each row's [start, end) in words."""
         if a >= b:
             return []
-        text = joined(words[a:b])
-        starts = word_starts(words[a:b])  # in bytes, as Pango counts
+        text = joined(words[a:b], self.tight)
+        starts = word_starts(words[a:b], self.tight)  # in bytes, as Pango counts
         self.wrap.set_text(text, -1)
+        self.wrap.set_attributes(keep_together(text))
         firsts = [bisect.bisect_left(starts, line.start_index) for line in self.wrap.get_lines_readonly()]
         bounds = sorted(set(firsts + [b - a]))
         return [(a + s, a + e) for s, e in pairwise(bounds) if s < e]
 
     def fits(self, row: list[str]) -> bool:
         """Whether the row's words fit the whole width on one line."""
-        self.fit.set_text(joined(row), -1)
+        self.fit.set_text(joined(row, self.tight), -1)
         return self.fit.get_size()[0] <= self.width

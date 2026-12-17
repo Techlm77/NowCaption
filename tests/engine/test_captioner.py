@@ -367,6 +367,15 @@ class ChineseTests(unittest.TestCase):
         self.assertEqual(self.updates[-1].split(), ['你', '好，', '我', '们', '用', 'Linux'])
         self.assertEqual(cap.raw_text(), '你好，我们用 Linux')
 
+    def test_japanese_reads_without_spaces_around_latin_words(self):
+        # 1.2.19: a Japanese pack's Captioner is tight (words.TIGHT): "10月1日", not "10 月 1 日"
+        self.updates = []
+        cap = engine.Captioner(FakeRecognizer(['10月1日に', 'Tシャツを', '買った']), FakePunct(),
+                               on_update=self.updates.append, keep_raw=True, cased=True, tight=True)
+        talk(cap, 3)
+        self.assertEqual(self.lines(cap), ['10月1日にTシャツを買った'])
+        self.assertEqual(cap.raw_text(), '10月1日にTシャツを買った')
+
     def test_a_late_full_stop_goes_back_to_the_end_of_its_line(self):
         cap = self.make(['你好', '。我们', '走吧'])
         talk(cap, 1)

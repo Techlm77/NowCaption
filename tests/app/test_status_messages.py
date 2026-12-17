@@ -28,8 +28,10 @@ class NotificationTests(unittest.TestCase):
         window.row_height, window.status_height, window.rows = 30, 24, 2
         window.layout = None
         # The caption rows and fades are GTK's; these tests are about which text goes where.
-        window.caption = NS(show=lambda text, status=False, waiting=False: setattr(window, 'visible', text or ' '))
+        window.caption = NS(show=lambda text, status=False, waiting=False: setattr(window, 'visible', text or ' '),
+                            set_tight=lambda tight: None)
         window.fade = lambda widget, start, end, ms, done=None: done and done()
+        window.settings = NS(get={'language': 'en'}.get)  # English: rows keep their spaces (words.TIGHT)
         window.footer_shown = window.footer_hiding = False
         window.edge = None  # floating: status messages get their own row
         window.status_label = NS(

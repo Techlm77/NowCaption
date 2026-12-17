@@ -35,6 +35,9 @@ _BOUNDARY = re.compile(rf'(?<=[^\s{CJK_OPEN}{_ASCII_OPEN}])(?=[{CJK}{CJK_OPEN}])
                        rf'|(?<=[{CJK}{CJK_CLOSE}])(?=[^\s{CJK_CLOSE}{_ASCII_CLOSE}])')
 _CJK_CHAR = re.compile(f'[{CJK}]')
 _LATIN = re.compile(r'[^\W_]', re.ASCII)  # letters and digits
+# Languages written with no space either side of Latin letters and digits: Japanese runs them on with
+# its own characters ("10月1日", "Tシャツ", "OKです"), where Chinese keeps one ("看 YouTube 视频").
+TIGHT = frozenset({'ja'})
 EDGE_MARKS = '.,?!;:"\'()[]¿¡…“”‘’«»-' + CJK_OPEN + CJK_CLOSE + ARABIC_MARKS  # what punctuation may put around a word
 
 
@@ -68,45 +71,51 @@ def units(text: str) -> list[str]:
     return spaced(text).split()
 
 
-def _gap(a: str, b: str) -> str:
+def tight(language: str) -> bool:
+    """Whether language (a code such as 'ja') is written with no space around Latin words (TIGHT)."""
+    return language in TIGHT
+
+
+def _gap(a: str, b: str, tight: bool = False) -> str:
     """What goes between word a and word b as people read them: nothing where Chinese runs on,
-    a space between a Chinese character and a Latin letter or digit ("看 YouTube 视频"), and
-    between other words."""
+    a space between a Chinese character and a Latin letter or digit ("看 YouTube 视频") unless
+    tight (Japanese: "10月1日"), and between other words."""
     x, y = a[-1], b[:1]
     if not _BOUNDARY.match(x + y, 1):
         return ' '
     if (_CJK_CHAR.match(x) and _LATIN.match(y)) or (_LATIN.match(x) and _CJK_CHAR.match(y)):
-        return ' '
+        return '' if tight else ' '
     return ''
 
 
-def joined(words: list[str]) -> str:
-    """The words as people read them: like ' '.join(words), but with no space inside Chinese.
-    units(joined(words)) gives the same words back."""
+def joined(words: list[str], tight: bool = False) -> str:
+    """The words as people read them: like ' '.join(words), but with no space inside Chinese
+    (tight: nor around a Latin word among Japanese, see TIGHT). units(joined(words)) gives the
+    same words back."""
     if not words:
         return ''
     out = [words[0]]
     for a, b in pairwise(words):
-        out += [_gap(a, b), b]
+        out += [_gap(a, b, tight), b]
     return ''.join(out)
 
 
-def word_starts(words: list[str]) -> list[int]:
-    """Where each word starts in joined(words), in UTF-8 bytes (as Pango counts)."""
+def word_starts(words: list[str], tight: bool = False) -> list[int]:
+    """Where each word starts in joined(words, tight), in UTF-8 bytes (as Pango counts)."""
     starts, pos = [], 0
     for i, w in enumerate(words):
         if i:
-            pos += len(_gap(words[i - 1], w))
+            pos += len(_gap(words[i - 1], w, tight))
         starts.append(pos)
         pos += len(w.encode())
     return starts
 
 
-def unspaced(text: str) -> str:
-    """Text from spaced() as people read it, with its line breaks kept."""
+def unspaced(text: str, tight: bool = False) -> str:
+    """Text from spaced() as people read it, with its line breaks kept (tight: see joined)."""
     if not has_cjk(text):
         return text
-    return '\n'.join(joined(line.split()) for line in text.split('\n'))
+    return '\n'.join(joined(line.split(), tight) for line in text.split('\n'))
 
 
 def unit_spans(text: str) -> list[tuple[int, int]]:

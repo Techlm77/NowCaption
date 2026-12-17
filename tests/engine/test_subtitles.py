@@ -157,6 +157,20 @@ class WebRuleTests(SubtitleTestCase):
         self.assertTrue(any(' YouTube ' in r for x in c for r in x.rows))
         self.assertTrue(all(not r.endswith('「') for x in c for r in x.rows), '「 stays with the word after it')
 
+    def test_japanese_has_its_own_pace_and_no_spaces(self):
+        # 1.2.19: Japanese says more characters a second than Chinese, so its cues keep up
+        ja = ('今日は10月1日です。Tシャツを買いに行って、それからYouTubeの動画を見ました。とても面白かったので、'
+              '友達にも教えてあげようと思います。皆さんもぜひ見てください。')
+        c = S.cues([(T + 1, ja), (T + 60, 'ありがとうございました。')], origin=T)
+        self.assert_well_formed('Japanese', c)
+        rows = [r for x in c for r in x.rows]
+        self.assertTrue(all(not re.search(r'\s', r) for r in rows), 'no spaces added')
+        self.assertEqual(''.join(''.join(x.rows) for x in c[:-1]), ja, 'every character kept, in order')
+        total = sum(S.width(r) for x in c[:-1] for r in x.rows)
+        self.assertLess(c[-2].start, 1000 + 1000 * total / S.JAPANESE.speak + 1,
+                        "the line's later cues at Japanese's pace")
+        self.assertGreater(S.JAPANESE.speak, S.CHINESE.speak)
+
     def test_many_random_lines_are_always_well_formed_and_nothing_is_lost(self):
         rng = random.Random(7)
         en = ('the council meeting will now begin, and members of the public are welcome. we thank everyone for '

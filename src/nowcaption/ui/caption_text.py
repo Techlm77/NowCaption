@@ -66,6 +66,7 @@ class CaptionText(Gtk.Widget):
         self.label = label
         label.set_parent(self)
         self.layout, self.rows, self.row_height, self.wrapper = None, ROWS, 0, None
+        self.tight = False  # Japanese: rows put no space around a Latin word (words.TIGHT)
         self.pitch = 0.0  # how far apart the label's lines are, px (see configure)
         self.flexible = False  # docked at a side, the compositor's height decides the rows
         self.text, self.lines, self.words, self.status = '', [], [], False
@@ -144,8 +145,15 @@ class CaptionText(Gtk.Widget):
         one, two = (self.label.create_pango_layout(text).get_size()[1] for text in (sample, f'{sample}\n{sample}'))
         self.pitch = (two - one) / Pango.SCALE or row_height
         self.wrapper = Rows(layout, row_height)
+        self.wrapper.tight = self.tight
         self.glide, self.appeared, self.pieces = 0.0, {}, {}
         self.queue_resize()
+
+    def set_tight(self, tight: bool) -> None:
+        """Whether the rows run Latin words on with the characters around them (Japanese, words.TIGHT)."""
+        self.tight = tight
+        if self.wrapper:
+            self.wrapper.tight = tight
 
     def set_effect(self, effect: str, speed: float) -> None:
         """How new words arrive (a WORD_EFFECTS name), and the factor of its WORD_SPEEDS speed.

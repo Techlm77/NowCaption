@@ -12,9 +12,13 @@ import support.sandbox  # noqa: F401 - private XDG folders and a quiet log for t
 from support.windows import SKIP, nc, shared_app
 
 if nc:  # GTK and a display are there
+    from gi.repository import Pango
+
     from nowcaption import words
     from nowcaption.desktop import CHINESE_FAMILY, JAPANESE_FAMILY
+    from nowcaption.style import MIN_WIDTH
     from nowcaption.ui import caption_window
+    from nowcaption.ui.rows import NON_STARTERS, Rows
 
 
 @unittest.skipIf(nc is None, SKIP)
@@ -72,6 +76,26 @@ class JapaneseTests(unittest.TestCase):
         for family, text in families('所以一个人的健康状况啊、收入啊。', CHINESE_FAMILY):
             self.assertEqual(family, CHINESE_FAMILY, text)
 
+
+    def test_rows_never_start_with_a_small_kana_or_long_mark_and_read_without_spaces(self):
+        # 1.2.19: Japanese line starts (the web's CSS line-break: strict); "10月1日", not "10 月 1 日"
+        text = ('ちょっと待ってください。シャッターチャンスを逃さないように、ゆっくりキャッチボールしましょう。'
+                'コーヒーを飲みましょう！ジェット機がビューンと飛んでいった。10月1日にTシャツを買って、OKですと言われた。')
+        units = words.units(text)
+        layout = self.window.label.create_pango_layout('')
+        for width in range(MIN_WIDTH, 900, 9):
+            layout.set_width(width * Pango.SCALE)
+            rows = Rows(layout, 30)
+            rows.tight = True
+            got = rows(units)
+            self.assertEqual(''.join(got), text, width)
+            for row in got[1:]:
+                self.assertIsNone(NON_STARTERS.match(row), (width, row))
+            fit = layout.copy()
+            fit.set_width(-1)
+            for row in got:
+                fit.set_text(row, -1)
+                self.assertLessEqual(fit.get_size()[0], width * Pango.SCALE, (width, row))
 
 if __name__ == '__main__':
     unittest.main(verbosity=2)

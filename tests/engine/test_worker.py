@@ -596,6 +596,7 @@ class LanguageSwitchTests(unittest.TestCase):
         self.assertEqual(self.at_load[1], (True, True))  # nothing of the old model was kept
         self.assertTrue(self.worker.captioner.cased)
         self.assertIsNone(self.worker.captioner.punct)
+        self.assertFalse(self.worker.captioner.tight)  # French: words keep their spaces
         self.assertFalse(self.worker.switching)
         self.worker.feed(1, SPEECH)
         events.wait('caption', lambda v: 'Bonjour' in v[1])

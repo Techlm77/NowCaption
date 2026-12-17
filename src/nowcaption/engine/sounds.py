@@ -42,7 +42,8 @@ EVERY_S = 1.0   # how often it hears it
 QUIET = 0.001
 NICE = 10  # the thread's niceness: below the speech model, which must never wait for it
 MAX_AT_ONCE = 2  # sounds shown together at most; more at once would crowd the captions out
-BRACKETS = {'zh': ('［', '］')}  # full-width in Chinese, as its own marks are; [ ] elsewhere
+# full-width in Chinese and Japanese, as their own marks are; [ ] elsewhere
+BRACKETS = {'zh': ('［', '］'), 'ja': ('［', '］')}
 
 
 @dataclass(frozen=True)

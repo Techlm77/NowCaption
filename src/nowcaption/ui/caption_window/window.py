@@ -15,7 +15,7 @@ gi.require_version('Pango', '1.0')
 from gi.repository import Adw, Gdk, GLib, Gtk, Pango
 
 from ...style import BOTTOM_GAP, COLOURS, FADE_IN_MS, MIN_WIDTH, PAD_X, PAD_Y, ROWS, STATUS_MS
-from ...words import has_cjk
+from ...words import has_cjk, tight
 from ..caption_text import CaptionText, StyledLabel
 from ..fonts import JAPANESE, chinese_first, desktop_family
 from . import layer_shell
@@ -426,6 +426,7 @@ class CaptionWindow(Gtk.ApplicationWindow):
     def show_text(self, text: str) -> bool:
         """New caption passage. It replaces a persistent status message such as 'Listening…'."""
         self.text = text
+        self.caption.set_tight(tight(self.settings.get('language')))  # Japanese: "10月1日", not "10 月 1 日"
         if text and self.status and not self.status_timer and not self.status_sticky:
             self.status = ''
         self.render()

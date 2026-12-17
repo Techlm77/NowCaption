@@ -104,6 +104,10 @@ class LabelTests(unittest.TestCase):
     def test_chinese_has_full_width_brackets(self):
         self.assertEqual(sounds.label('music', 'zh'), '［音乐］')
 
+    def test_japanese_has_names_in_full_width_brackets(self):
+        self.assertEqual(sounds.label('laughter', 'ja'), '［笑い］')
+        self.assertEqual(sounds.label('music', 'ja'), '［音楽］')
+
     def test_croatian_and_slovak_have_names_too(self):
         self.assertEqual(sounds.label('laughter', 'hr'), '[Smijeh]')
         self.assertEqual(sounds.label('doorbell', 'sk'), '[Zvonček pri dverách]')

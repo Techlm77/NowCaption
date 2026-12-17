@@ -104,6 +104,18 @@ class ChineseWordTests(unittest.TestCase):
         self.assertEqual(words.joined(words.units('我用Linux系统看YouTube视频')), '我用 Linux 系统看 YouTube 视频')
         self.assertEqual(words.unspaced(words.spaced('在2026年，GPU很贵。')), '在 2026 年，GPU 很贵。')
 
+    def test_japanese_runs_latin_words_and_numbers_on_without_spaces(self):
+        # 1.2.19: Japanese is written "10月1日", "Tシャツ", "OKです"; Chinese keeps "看 YouTube 视频"
+        for text in ('10月1日にTシャツを買った。', 'OKです、YouTubeの動画を見ました！', 'iPhone 15を買った'):
+            self.assertEqual(words.joined(words.units(text), tight=True), text)
+            self.assertEqual(words.unspaced(words.spaced(text), tight=True), text)
+            self.assertEqual(words.units(words.joined(words.units(text), tight=True)), words.units(text))
+        self.assertEqual(words.unspaced(words.spaced('10月1日にTシャツ')), '10 月 1 日に T シャツ')
+        self.assertTrue(words.tight('ja'))
+        self.assertFalse(words.tight('zh') or words.tight('en'))
+        units = words.units('OKです')
+        self.assertEqual(words.word_starts(units, tight=True), [0, 2, 5])
+
     def test_text_without_chinese_is_unchanged(self):
         for text in ("Hello world, e.g. f(x) l’homme „Hallo“ don't", '¿Qué tal? Ça va. Привет, мир!'):
             self.assertEqual(words.spaced(text), text)

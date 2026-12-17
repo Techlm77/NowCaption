@@ -42,6 +42,10 @@ class Kind(NamedTuple):
 
 LATIN = Kind(cols=42, speak=15, read=15)
 CHINESE = Kind(cols=32, speak=9, read=14)
+# Japanese says more characters a second (5.6 on its YouTube test, Chinese 4.7), so a long line's
+# later cues come at its own pace. A line with kana is Japanese; Chinese has none.
+JAPANESE = Kind(cols=32, speak=11, read=14)
+KANA = re.compile('[\u3041-\u30ff]')
 MIN_MS, MAX_MS = 1000, 7000  # how long a cue is on screen
 # A line's time is when its first words showed, about half a second after they were spoken (as in
 # NowCaption Web, which measured 0.4 to 0.8 s): its cues start this much earlier.
@@ -206,7 +210,7 @@ def cues(lines: list[tuple[float, str]], origin: float | None = None, lead: floa
 
     planned = []  # (start, rows, how long it takes to read)
     for n, (ms, _, text) in enumerate(items):
-        kind = CHINESE if has_cjk(text) else LATIN
+        kind = (JAPANESE if KANA.search(text) else CHINESE) if has_cjk(text) else LATIN
         parts = split(text, kind.cols)
         total = sum(w for _, w in parts) or 1
         begin = at(ms)

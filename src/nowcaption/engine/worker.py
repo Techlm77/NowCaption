@@ -13,7 +13,7 @@ from collections import deque
 from collections.abc import Callable
 from typing import TYPE_CHECKING
 
-from ..words import WordFixes
+from ..words import WordFixes, tight
 from .captioner import RATE, Captioner
 from .memory import release_free_memory
 from .models import load_models
@@ -360,7 +360,8 @@ class RecognitionWorker(threading.Thread):
                         on_warning=lambda m: self.on_event('warning', m),
                         store=old.store if old else None, keep_raw=self.on_trace is not None,
                         fixes=self.fixes, cased=self.pack is not None and self.pack.cased,
-                        profanity=self.profanity_filter())
+                        profanity=self.profanity_filter(),
+                        tight=self.pack is not None and tight(self.pack.language))
         if old:  # keep the session transcript when recovering from an error or changing language
             new.continue_from(old, same_models)
         else:
