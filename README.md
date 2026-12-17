@@ -19,27 +19,42 @@ your desktop. It is made for people who are deaf or hard of hearing.
 
 ## Install
 
+The Flatpak works on any distro. A package from your distro's list below updates with the rest of
+your system.
+
+### Flatpak
+
 ```sh
 flatpak install --user --from https://techlm77.github.io/NowCaption/nowcaption.flatpakref
 ```
 
-Updates then arrive with `flatpak update` or your software centre. Works on x86_64
-and ARM64. You can also download a `.flatpak` file from the
-[latest release](https://github.com/Techlm77/NowCaption/releases/latest) and run
-`flatpak install --user NowCaption-*.flatpak`.
+- **Updates:** `flatpak update`, or your software centre. For x86_64 and ARM64.
+- **Or a file:** download a `.flatpak` from the [latest release](https://github.com/Techlm77/NowCaption/releases/latest)
+  and run `flatpak install --user NowCaption-*.flatpak`.
+- **Uninstall:** `flatpak uninstall io.github.Techlm77.NowCaption`.
 
-To uninstall: `flatpak uninstall io.github.Techlm77.NowCaption`.
+### AppImage
 
-**AppImage:** download `NowCaption-*-x86_64.AppImage` (or `aarch64`) from the
+Download `NowCaption-*-x86_64.AppImage` (or `aarch64`) from the
 [latest release](https://github.com/Techlm77/NowCaption/releases/latest), then run
-`chmod +x NowCaption-*.AppImage` and `./NowCaption-*.AppImage`. It runs on Ubuntu 22.04,
-Debian 12 and anything newer: on systems older than 2024 it brings its own C library.
-Gear Lever or AppImageUpdate can keep it up to date.
+`chmod +x NowCaption-*.AppImage` and `./NowCaption-*.AppImage`. Runs on Ubuntu 22.04, Debian 12
+and newer. Gear Lever or AppImageUpdate can keep it up to date.
+
+### Your distro's package manager
+
+| Distro | Package manager | Architectures |
+|---|---|---|
+| [Arch Linux, CachyOS, EndeavourOS, Manjaro](#arch-linux-cachyos-endeavouros-manjaro) | pacman | x86_64 |
+| [Debian 13, Ubuntu 24.04 and 26.04, Linux Mint 22, Pop!_OS 24.04, Zorin OS 18](#debian-ubuntu-linux-mint-pop_os-zorin-os) | apt | amd64, arm64 |
+| [Fedora 44 and 45](#fedora) | dnf | x86_64, aarch64 |
+| [openSUSE Tumbleweed](#opensuse-tumbleweed) | zypper | x86_64, aarch64 |
+| [NixOS](#nixos) | Nix flake | x86_64, aarch64 |
+
+These are NowCaption's own repositories, not the AUR, a COPR or the Open Build Service. Each is
+signed with the same key as the Flatpak repository, `04FF 7B3C 2EDD 17A3 8227 99E3 4A42 F3B1 1594 45C2`, and installs nothing that key didn't
+sign. Updates come with the rest of your system.
 
 ### Arch Linux, CachyOS, EndeavourOS, Manjaro
-
-NowCaption has its own pacman repository: not an official Arch Linux one, and not the AUR. It is
-signed with the same key as NowCaption's Flatpak repository. Add it once and install:
 
 ```sh
 curl -fsSL https://github.com/Techlm77/NowCaption/releases/download/arch-repo/nowcaption.asc | sudo pacman-key --add -
@@ -48,18 +63,11 @@ printf '\n[nowcaption]\nSigLevel = Required\nServer = https://github.com/Techlm7
 sudo pacman -Syu nowcaption
 ```
 
-The second line trusts only NowCaption's key, `04FF 7B3C 2EDD 17A3 8227 99E3 4A42 F3B1 1594 45C2`
-([packaging/arch/nowcaption.asc](packaging/arch/nowcaption.asc)), and pacman then installs nothing
-from this repository that the key did not sign. Updates come with the rest of the system:
-`sudo pacman -Syu`. To uninstall: `sudo pacman -R nowcaption`. For x86_64; how the package is
-built and published is in [packaging/arch](packaging/arch/).
+- **Updates:** `sudo pacman -Syu`. **Uninstall:** `sudo pacman -R nowcaption`.
+- The second line trusts only NowCaption's key ([packaging/arch/nowcaption.asc](packaging/arch/nowcaption.asc)).
+  How the package is built: [packaging/arch](packaging/arch/).
 
 ### Debian, Ubuntu, Linux Mint, Pop!_OS, Zorin OS
-
-NowCaption has its own apt repository for Debian 13, Ubuntu 24.04 and 26.04, and the systems built
-on them, such as Linux Mint 22, Pop!_OS 24.04 and Zorin OS 18 (amd64 and arm64). It is not part of
-Debian or Ubuntu, and it is signed with the same key as NowCaption's Flatpak repository. Add it
-once and install:
 
 ```sh
 sudo wget -qO /etc/apt/keyrings/nowcaption.asc https://github.com/Techlm77/NowCaption/releases/download/apt-repo/nowcaption.asc
@@ -69,73 +77,58 @@ sudo apt update
 sudo apt install nowcaption
 ```
 
-The second line trusts only NowCaption's key, `04FF 7B3C 2EDD 17A3 8227 99E3 4A42 F3B1 1594 45C2`
-([packaging/debian/nowcaption.asc](packaging/debian/nowcaption.asc)), so apt installs nothing from
-this repository that the key did not sign. The third keeps the repository from ever replacing one
-of your system's own packages. Updates come with the rest of the system. To uninstall:
-`sudo apt remove nowcaption`; to take the repository out as well:
+- The second line trusts only NowCaption's key ([packaging/debian/nowcaption.asc](packaging/debian/nowcaption.asc)),
+  and the third stops the repository from ever replacing one of your system's own packages.
+- **Uninstall:** `sudo apt remove nowcaption`. To take the repository out as well:
 
 ```sh
 sudo rm /etc/apt/sources.list.d/nowcaption.sources /etc/apt/preferences.d/nowcaption /etc/apt/keyrings/nowcaption.asc
 sudo apt update
 ```
 
-Debian 12, Ubuntu 22.04 and Linux Mint 21 are too old for it (their GTK and libadwaita): the
-Flatpak and the AppImage work there. Where the system has no gtk4-layer-shell of its own (Ubuntu
-24.04 and the systems built on it), the package brings one, so the captions dock there too: tested
-on Pop!_OS's COSMIC, and the same goes for other desktops with layer shell, such as KDE Plasma. Tested with these commands on Debian 13, Ubuntu 24.04, Linux Mint 22.3 and Pop!_OS 24.04
-on 13 December 2026. How the package is built and published is in [packaging/debian](packaging/debian/).
+- Debian 12, Ubuntu 22.04 and Linux Mint 21 are too old for it: use the Flatpak or the AppImage.
+- On Ubuntu 24.04 and the systems built on it, the package brings its own gtk4-layer-shell, so the
+  captions can dock (on COSMIC and KDE Plasma, for example).
+- Tested on Debian 13, Ubuntu 24.04, Linux Mint 22.3 and Pop!_OS 24.04 on 13 December 2026. How the
+  package is built: [packaging/debian](packaging/debian/).
 
 ### Fedora
-
-NowCaption has its own dnf repository: not an official Fedora one, and not a COPR. It is signed
-with the same key as NowCaption's Flatpak repository. Add it once and install:
 
 ```sh
 sudo dnf config-manager addrepo --from-repofile=https://github.com/Techlm77/NowCaption/releases/download/fedora-repo/repodata/nowcaption.repo
 sudo dnf install nowcaption
 ```
 
-dnf asks once whether to import NowCaption's key: answer `y` only if the fingerprint it shows is
-`04FF 7B3C 2EDD 17A3 8227 99E3 4A42 F3B1 1594 45C2`. dnf then installs nothing from this
-repository that the key did not sign. Updates come with the rest of the system: `sudo dnf upgrade`.
-To uninstall: `sudo dnf remove nowcaption`. For Fedora 44 and 45, x86_64 and aarch64; how the
-package is built and published is in [packaging/rpm](packaging/rpm/).
+- dnf asks once whether to import NowCaption's key: answer `y` only if it shows `04FF 7B3C 2EDD 17A3 8227 99E3 4A42 F3B1 1594 45C2`.
+- **Updates:** `sudo dnf upgrade`. **Uninstall:** `sudo dnf remove nowcaption`.
+- How the package is built: [packaging/rpm](packaging/rpm/).
 
 ### openSUSE Tumbleweed
-
-NowCaption has its own zypper repository: not an official openSUSE one, and not on the Open Build
-Service. It is signed with the same key as NowCaption's Flatpak repository. Add it once and
-install:
 
 ```sh
 sudo zypper addrepo https://github.com/Techlm77/NowCaption/releases/download/opensuse-repo/repodata/nowcaption.repo
 sudo zypper install nowcaption
 ```
 
-zypper shows NowCaption's key and asks whether to trust it: answer `a` (trust always) only if its
-fingerprint is `04FF 7B3C 2EDD 17A3 8227 99E3 4A42 F3B1 1594 45C2`. zypper then installs nothing
-from this repository that the key did not sign. Updates come with the rest of the system:
-`sudo zypper dup`. To uninstall: `sudo zypper remove nowcaption`. For x86_64 and aarch64; the same
-[packaging/rpm](packaging/rpm/).
+- zypper asks whether to trust NowCaption's key: answer `a` (trust always) only if it shows `04FF 7B3C 2EDD 17A3 8227 99E3 4A42 F3B1 1594 45C2`.
+- **Updates:** `sudo zypper dup`. **Uninstall:** `sudo zypper remove nowcaption`.
 
 ### NixOS
 
-NowCaption is a Nix flake, built from this repository with the same speech engine (sherpa-onnx
-2.0.1) and models as the packages above; it is not part of nixpkgs. Its commands need flakes, which
-NixOS has but leaves off: add `nix.settings.experimental-features = [ "nix-command" "flakes" ];` to
-`/etc/nixos/configuration.nix` and run `sudo nixos-rebuild switch` once. Then install it for your
-user, with its entry in the app menu (listed there from your next login):
+NowCaption is a Nix flake (not part of nixpkgs), with the same speech engine and models as the
+packages above. Flakes are off by default: turn them on once by adding
+`nix.settings.experimental-features = [ "nix-command" "flakes" ];` to `/etc/nixos/configuration.nix`
+and running `sudo nixos-rebuild switch`. Then install it for your user:
 
 ```sh
 nix profile add github:Techlm77/NowCaption
 ```
 
-`nix run github:Techlm77/NowCaption` starts it without installing it. Updates:
-`nix profile upgrade NowCaption`. To uninstall: `nix profile remove NowCaption` (the menu entry goes
-at your next login; your settings and downloaded languages stay in your home folder).
-
-For the whole system, in a configuration that is a flake:
+- **Try it without installing:** `nix run github:Techlm77/NowCaption`.
+- **Updates:** `nix profile upgrade NowCaption`. **Uninstall:** `nix profile remove NowCaption`
+  (your settings and languages stay in your home folder).
+- **For the whole system**, in a configuration that is a flake (or use
+  `nixpkgs.overlays = [ inputs.nowcaption.overlays.default ];` and `pkgs.nowcaption`):
 
 ```nix
 # flake.nix
@@ -147,8 +140,7 @@ inputs.nowcaption = {
 environment.systemPackages = [ inputs.nowcaption.packages.${pkgs.stdenv.hostPlatform.system}.default ];
 ```
 
-(or `nixpkgs.overlays = [ inputs.nowcaption.overlays.default ];` and `pkgs.nowcaption`). Without
-flakes, a `configuration.nix` can build it from the source:
+- **Without flakes**, in `configuration.nix`, then `sudo nixos-rebuild switch`:
 
 ```nix
 environment.systemPackages = [
@@ -156,85 +148,69 @@ environment.systemPackages = [
 ];
 ```
 
-Then `sudo nixos-rebuild switch`. For x86_64 and aarch64; the package is
-[packaging/nix/package.nix](packaging/nix/package.nix). Tested with these commands on NixOS 26.05
-(GNOME) on 13 December 2026.
+Tested on NixOS 26.05 (GNOME) on 13 December 2026. The package is
+[packaging/nix/package.nix](packaging/nix/package.nix).
 
 ## In a web browser
 
 Not on Linux? [web.nowcaption.co.uk](https://web.nowcaption.co.uk/) runs the same speech models in
 Chrome, Edge or Firefox, on Windows, ChromeOS, Android or Linux, in the same 22 languages.
-Like the app, it makes the captions on your own device: the browser downloads a language's model
-once and keeps it, there is no account, audio never leaves your device, and it works offline after
-the first visit. It captions your microphone, the sound of a browser tab (Chrome and Edge) or your
-whole computer's sound (Chrome and Edge on Windows), and can float the captions over other windows
-(Chrome and Edge) or show them on a second screen.
 
-I don't have any Apple devices to test it on, so Macs, iPhones and iPads (and Safari) are untested.
-If something doesn't work there, or anywhere else, please
-[open an issue](https://github.com/Techlm77/NowCaption/issues).
+- **Private:** captions are made on your own device, with no account, and it works offline after
+  the first visit. The [privacy page](https://web.nowcaption.co.uk/privacy.html) says exactly what it downloads.
+- **Listens to:** your microphone, a browser tab (Chrome and Edge), or your whole computer's sound
+  (Chrome and Edge on Windows).
+- **Shows captions:** in the page, floating over other windows (Chrome and Edge), or on a second screen.
+- **Untested:** Macs, iPhones and iPads (and Safari), as I don't have any Apple devices. If
+  something doesn't work, please [open an issue](https://github.com/Techlm77/NowCaption/issues).
 
-These browser captions started inside [chat.techlm77.co.uk](https://chat.techlm77.co.uk/), an
-invite-only chat, where only its members could use them. Now they are free for everyone. The web
-version's code is MIT licensed at [Techlm77/nowcaption-web](https://github.com/Techlm77/nowcaption-web),
-and its [privacy page](https://web.nowcaption.co.uk/privacy.html) says exactly what it downloads.
+It started inside [chat.techlm77.co.uk](https://chat.techlm77.co.uk/), an invite-only chat, and
+is now free for everyone. Its code is MIT licensed at
+[Techlm77/nowcaption-web](https://github.com/Techlm77/nowcaption-web).
 
 ## Languages
 
-NowCaption understands English out of the box. Twenty-one more languages can be downloaded under
+English is built in. Twenty-one more languages can be downloaded under
 **More options… → Languages**, about 120 MB each:
 
 Chinese (Mandarin), Croatian, Czech, Danish, Dutch, Finnish, French, German, Greek, Hungarian,
 Italian, Japanese, Persian, Polish, Portuguese, Romanian, Russian, Slovak, Spanish, Swedish and
 Ukrainian.
 
-Japanese needs NowCaption 1.2.18 or later. It writes kanji and kana, and NowCaption brings its own
-Japanese font for it, so it shows in Japanese shapes even on systems that have no Japanese font.
-Since 1.2.19 it is written as Japanese is, with no space around numbers or English words (10月1日,
-Tシャツ), and no row starts with a small kana or ー.
-
-Persian needs NowCaption 1.2.16 or later, which shows right-to-left captions from the right.
-
-Chinese (Mandarin) needs NowCaption 1.2.6 or later. It writes Simplified Chinese characters, and
-NowCaption brings its own Chinese font, so they show even on systems that have none and look the
-same on every system.
+| Language | Needs | Notes |
+|---|---|---|
+| Chinese (Mandarin) | 1.2.6 or later | Simplified Chinese characters, in NowCaption's own Chinese font |
+| Persian | 1.2.16 or later | Right-to-left captions, from the right |
+| Japanese | 1.2.18 or later | Kanji and kana, in NowCaption's own Japanese font; written without spaces around numbers and English words since 1.2.19 (10月1日, Tシャツ) |
 
 Choose the language being spoken under **Language spoken** and press **Apply**: captions switch
-straight away, with no restart, and are written in that language with its own punctuation and
-capital letters. Only that language's speech model is loaded, so NowCaption stays as light as
-with English. **Check for updates** looks for newer versions of your languages, and **Remove** (the
-bin button) frees a language's space. NowCaption goes online only when you press **Download**,
-**Update** or **Check for updates**.
+straight away, with no restart. Only that language's model is loaded, so NowCaption stays as light
+as with English. It goes online only when you press **Download**, **Update** or **Check for updates**.
 
 ### Coming next
 
-Every language has to pass the same four checks as English before it's released: fewer than 14
-wrong words in every 100 on everyday speech, less than a fifth of one CPU core, under 380 MB of
-memory and a download under 150 MB. Each one is trained only from freely licensed recordings
-(CC0, CC BY or Apache-2.0).
+Every language must pass the same four checks as English before it's released: under 14 wrong
+words in 100 on everyday speech, under a fifth of one CPU core, under 380 MB of memory and a
+download under 150 MB. Each is trained only from freely licensed recordings (CC0, CC BY or Apache-2.0).
 
 - **Being trained:** Hebrew, then Turkish.
 - **Planned, roughly in this order:** Bulgarian, Indonesian, Vietnamese, Catalan and Hindi.
 - **To try after that:** Estonian, Latvian, Lithuanian, Slovenian, Norwegian (Bokmål) and Arabic.
-- **Need a different accuracy check**, like Chinese, which counts wrong characters instead of
-  wrong words: Korean and Thai.
+- **Need a different accuracy check** (counting wrong characters, like Chinese): Korean and Thai.
 - **Waiting for more freely licensed recordings:** Welsh, Irish and Maltese. Recordings
   donated to [Mozilla Common Voice](https://commonvoice.mozilla.org/) help most.
 
-The order can change, and asking for a language moves it up. The live status and the full plan are
-at [nowcaption.co.uk/languages](https://nowcaption.co.uk/languages/).
-
-Is your language missing? [Ask for it on GitHub](https://github.com/Techlm77/NowCaption/issues/new?template=language-request.yml).
+The order can change, and asking for a language moves it up. Live status and the full plan:
+[nowcaption.co.uk/languages](https://nowcaption.co.uk/languages/). Is your language missing?
+[Ask for it on GitHub](https://github.com/Techlm77/NowCaption/issues/new?template=language-request.yml).
 
 ## Tested on
 
-Every system below was installed fresh in a virtual machine, fully updated, and then tested
-in November and December 2026 with both the Flatpak and the AppImage: installing them as above, captioning
-speech played on the desktop (90–94% of words right on the test clips everywhere), the launch
-options, the windows, and docking. All passed. **Docks** means the captions can dock along an
-edge like a panel (see **Position** below); **Floats** means they are an ordinary window that
-your desktop places, because it has no way for apps to dock (GNOME, Cinnamon and every X11
-session).
+Every system below was installed fresh in a virtual machine, fully updated, and tested in November
+and December 2026 with both the Flatpak and the AppImage: installing, captioning speech played on
+the desktop (90–94% of words right everywhere), the launch options, the windows and docking. All
+passed. **Docks**: the captions can dock along an edge like a panel. **Floats**: they're an ordinary
+window, because the desktop has no way for apps to dock (GNOME, Cinnamon and every X11 session).
 
 | Distro | Desktop environment | Window manager | Session | Flatpak | AppImage | Before installing |
 |---|---|---|---|---|---|---|
@@ -261,20 +237,14 @@ session).
 | SteamOS 3.9 (Desktop Mode) | KDE Plasma 6.7 | KWin 6.7 | X11 | Floats | Floats | – |
 | NixOS 26.05 | GNOME 50 | Mutter 50 | Wayland | Floats | Floats | See NixOS below |
 
-**Docking on COSMIC, Hyprland and Sway.** These desktops keep docking from sandboxed apps, so
-the Flatpak floats there. The AppImage docks there, and the Flatpak can too with one optional
-command (see **Hyprland, Sway and COSMIC** below).
-
-**Installing Flatpak.** Only needed for the Flatpak: `sudo apt install flatpak` on Ubuntu and
-Debian, or `sudo pacman -S flatpak` on Arch, CachyOS and EndeavourOS; then log out and back in.
-
-**NixOS.** NowCaption's own flake needs neither: with flakes on,
-`nix profile add github:Techlm77/NowCaption` installs it (see [NixOS](#nixos) above). For the
-Flatpak, add `services.flatpak.enable = true;` to your configuration; for the AppImage,
-`programs.appimage = { enable = true; binfmt = true; };`. Then run `sudo nixos-rebuild switch`.
-
-Rolling distros were tested as they were on 16 November 2026; Hyprland, Sway and Mango again
-on 13 December 2026, with NowCaption 1.2.9.
+- **COSMIC, Hyprland and Sway:** the Flatpak floats there, as these desktops keep docking from
+  sandboxed apps. The AppImage docks, and the Flatpak can too with one optional command (see
+  [Desktop notes](#desktop-notes)).
+- **Installing Flatpak** (only for the Flatpak): `sudo apt install flatpak` on Ubuntu and Debian, or
+  `sudo pacman -S flatpak` on Arch, CachyOS and EndeavourOS, then log out and back in.
+- **NixOS:** NowCaption's own flake needs neither (see [NixOS](#nixos)). For the Flatpak, add
+  `services.flatpak.enable = true;` to your configuration; for the AppImage,
+  `programs.appimage = { enable = true; binfmt = true; };`. Then run `sudo nixos-rebuild switch`.
 
 ## Use
 
@@ -444,15 +414,14 @@ Tests: `python3 tests/run.py` (fast, no models; `--gui` for the GTK tests under 
 | Profanity filter lists | [List of Dirty, Naughty, Obscene, and Otherwise Bad Words](https://github.com/LDNOOBW/List-of-Dirty-Naughty-Obscene-and-Otherwise-Bad-Words) by Shutterstock | CC-BY-4.0 |
 | Other languages (downloaded) | NowCaption's own, one per language, trained from the same NVIDIA model; each writes its own punctuation and capital letters | CC-BY-4.0 |
 
-NowCaption's own code is MIT licensed. Everything else it ships with, and the speech its model
-was trained on, is listed in [MODEL-LICENSES.md](MODEL-LICENSES.md). Each language you download
-lists its own sources and their licences in NowCaption's **About** window. How speech model v4 was trained,
-chosen and exported is in its [model card](MODEL-CARD-v4.md). Speech model v3, used by 1.2.0 and
-1.2.1, has its own card: [MODEL-CARD-v3.md](MODEL-CARD-v3.md).
-
-All the speech models are also on Hugging Face at
-[Techlm77/nowcaption-models](https://huggingface.co/Techlm77/nowcaption-models), one folder per
-language (int8 ONNX for sherpa-onnx). The web version downloads them from there.
+- **Code:** MIT licensed. Everything NowCaption ships with, and the speech its model was trained
+  on, is listed in [MODEL-LICENSES.md](MODEL-LICENSES.md); each downloaded language lists its own
+  sources in NowCaption's **About** window.
+- **Model cards:** how speech model v4 was trained, chosen and exported is in
+  [MODEL-CARD-v4.md](MODEL-CARD-v4.md) (v3, used by 1.2.0 and 1.2.1: [MODEL-CARD-v3.md](MODEL-CARD-v3.md)).
+- **Hugging Face:** every speech model is also at
+  [Techlm77/nowcaption-models](https://huggingface.co/Techlm77/nowcaption-models), one folder per
+  language (int8 ONNX for sherpa-onnx). The web version downloads them from there.
 
 ## Official NowCaption
 
