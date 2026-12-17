@@ -1,4 +1,5 @@
-"""NowCaption's own fonts: a Chinese one, for systems that have no font with Chinese characters.
+"""NowCaption's own fonts: a Chinese one and a Japanese one, for systems that have no font with
+Chinese characters.
 
 Many systems install none (Arch, for one), and Chinese captions then show as boxes; the ones
 systems have differ (Korean or Traditional Chinese forms, a full stop in the middle of the line,
@@ -6,7 +7,9 @@ taller rows). NowCaption brings NowCaptionSansSC.ttf (Noto Sans SC cut down to t
 Chinese captions need; see tools/make-chinese-font.py and OFL.txt beside it) and adds it to
 fontconfig's application fonts for this process only, before GTK lays out any text. The caption
 box and the transcript put it first for Chinese text (CHINESE_FAMILY, ui/fonts.py); nothing is
-installed on the system.
+installed on the system. Japanese captions get NowCaptionSansJP.ttf the same way (Noto Sans JP cut
+down, tools/make-japanese-font.py; JAPANESE_FAMILY): the Chinese font lacks a third of the
+characters Japanese uses, ー among them, and draws the kanji it shares in their Chinese shapes.
 
 Uses nothing else in NowCaption. fontconfig is the system's (the Flatpak runtime's, or the host's
 for the AppImage, which leaves fontconfig out on purpose), loaded with ctypes as Pango loads it.
@@ -21,8 +24,9 @@ from pathlib import Path
 
 LOG = logging.getLogger(__name__)
 
-FONTS = ('NowCaptionSansSC.ttf',)
+FONTS = ('NowCaptionSansSC.ttf', 'NowCaptionSansJP.ttf')
 CHINESE_FAMILY = 'NowCaption Sans SC'  # NowCaptionSansSC.ttf's family
+JAPANESE_FAMILY = 'NowCaption Sans JP'  # NowCaptionSansJP.ttf's family
 
 
 def font_dirs() -> tuple[Path, ...]:

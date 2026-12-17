@@ -14,6 +14,8 @@ nowcaption: spelling-error-in-binary * [usr/lib/nowcaption/vendor/sherpa_onnx/li
 # without one; it is not for other programs
 nowcaption: font-in-non-font-package [usr/share/nowcaption/fonts/NowCaptionSansSC.ttf]
 nowcaption: font-outside-font-dir [usr/share/nowcaption/fonts/NowCaptionSansSC.ttf]
+nowcaption: font-in-non-font-package [usr/share/nowcaption/fonts/NowCaptionSansJP.ttf]
+nowcaption: font-outside-font-dir [usr/share/nowcaption/fonts/NowCaptionSansJP.ttf]
 
 # Each model and the font keep their notices beside them, as in the Flatpak (debian/copyright has
 # them too); tokens.txt is the speech model's vocabulary, which the app loads

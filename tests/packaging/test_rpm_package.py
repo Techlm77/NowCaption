@@ -158,6 +158,7 @@ class SpecTests(unittest.TestCase):
         self.assertIn('share=%{buildroot}%{_datadir}/%{name}\n', SPEC)
         self.assertIn('models=$share/models\n', SPEC)
         self.assertIn('install -Dpm644 -t "$share/fonts" data/fonts/NowCaptionSansSC.ttf', SPEC)
+        self.assertIn('NowCaptionSansSC.ttf data/fonts/NowCaptionSansJP.ttf', SPEC)
         self.assertIn('%global vendor %{_libdir}/%{name}/vendor\n', SPEC)
         self.assertIn('ExclusiveArch:  x86_64 aarch64\n', SPEC)
         # the smoke test %check runs is in the release's own files

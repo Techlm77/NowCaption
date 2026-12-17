@@ -12,7 +12,7 @@ from nowcaption.engine import catalogue
 from support import fake_packs
 
 LANGUAGES = {'es', 'pt', 'fr', 'de', 'it', 'ru', 'uk', 'pl', 'nl', 'sv', 'da', 'cs', 'el', 'fi', 'hu', 'ro', 'zh',
-             'sk', 'hr', 'fa'}
+             'sk', 'hr', 'fa', 'ja'}
 
 
 def entry(**change):
@@ -46,13 +46,22 @@ class CatalogueTests(unittest.TestCase):
     def test_chinese_comes_with_its_character_error_rate(self):
         # Format 2 (1.2.6): a language without spaces is scored by characters, and only versions
         # that can show it read this list; 1.2.5 reads format 1's languages.json, without it.
-        self.assertEqual(catalogue.FILE_NAME, 'languages-3.json')
+        self.assertEqual(catalogue.FILE_NAME, 'languages-4.json')
         zh = catalogue.built_in().offers['zh']
         self.assertEqual(zh.title, 'Chinese (普通话)')
         self.assertIsNone(zh.wer_youtube)
         self.assertLess(zh.cer_youtube, 12)
         older = catalogue.parse(json.dumps({'catalogue': 1, 'packs': [entry()]}).encode())
         self.assertEqual(set(older.offers), {'fr'})
+
+    def test_japanese_needs_format_4(self):
+        # Format 4 (1.2.18): Japanese needs the Japanese font 1.2.18 brings, so only versions that
+        # have it read the list with Japanese; 1.2.16 and 1.2.17 read languages-3.json, without it.
+        self.assertEqual(catalogue.VERSION, 4)
+        ja = catalogue.built_in().offers['ja']
+        self.assertEqual((ja.title, ja.version), ('Japanese (日本語)', 1))
+        self.assertIsNone(ja.wer_youtube)
+        self.assertLess(ja.cer_youtube, 14)
 
     def test_entries_that_name_anything_but_their_own_pack_file_are_left_out(self):
         bad = {

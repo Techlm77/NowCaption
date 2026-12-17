@@ -105,6 +105,7 @@ class DebianPackageTests(unittest.TestCase):
         self.assertIn('SHARE = $(PKG)/usr/share/nowcaption\n', rules)
         self.assertIn('VENDOR = $(PKG)/usr/lib/nowcaption/vendor\n', rules)
         self.assertIn('install -Dm644 -t $(SHARE)/fonts data/fonts/NowCaptionSansSC.ttf', rules)
+        self.assertIn('NowCaptionSansSC.ttf data/fonts/NowCaptionSansJP.ttf', rules)
         for var in ('ASR', 'PUNCT', 'SOUND'):
             self.assertIn(f'install -Dm644 -t $(SHARE)/models/$({var})', rules)
         self.assertIn('install -Dm755 debian/nowcaption.sh $(PKG)/usr/bin/nowcaption', rules)

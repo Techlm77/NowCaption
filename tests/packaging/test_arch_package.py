@@ -119,6 +119,7 @@ class ArchPackageTests(unittest.TestCase):
         text = (ARCH / 'PKGBUILD').read_text()
         self.assertIn('local share="$pkgdir/usr/share/nowcaption"', text)
         self.assertIn('install -Dm644 -t "$share/fonts" data/fonts/NowCaptionSansSC.ttf', text)
+        self.assertIn('NowCaptionSansSC.ttf data/fonts/NowCaptionSansJP.ttf', text)
         self.assertIn('local models="$share/models"', text)
         for folder in (engine.ASR_DIR, engine.PUNCT_DIR, engine.SOUND_DIR):
             self.assertIn(f'model={folder}\n', text)

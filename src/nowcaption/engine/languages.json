@@ -1,6 +1,6 @@
 {
- "catalogue": 3,
- "updated": "2026-12-15",
+ "catalogue": 4,
+ "updated": "2026-12-17",
  "packs": [
   {
    "id": "nowcaption-zh-v3",
@@ -165,6 +165,21 @@
    "wer_youtube": 10.55,
    "cpu_cores": 0.175,
    "ram_mb": 314,
+   "licence": "CC-BY-4.0"
+  },
+  {
+   "id": "nowcaption-ja-v1",
+   "language": "ja",
+   "name": "Japanese",
+   "native": "日本語",
+   "version": 1,
+   "file": "nowcaption-ja-v1.tar.gz",
+   "bytes": 121418952,
+   "sha256": "369d00519dd6304b9f50f22d40e144ff0bb080b6e05e8e73c9a35e07b69153bc",
+   "unpacked_bytes": 132858495,
+   "cer_youtube": 6.55,
+   "cpu_cores": 0.063,
+   "ram_mb": 324,
    "licence": "CC-BY-4.0"
   },
   {

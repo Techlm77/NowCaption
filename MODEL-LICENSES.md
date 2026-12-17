@@ -93,9 +93,11 @@ gives the same credit.
 | Font | By | License |
 |---|---|---|
 | NowCaption Sans SC (`data/fonts/NowCaptionSansSC.ttf`): [Noto Sans SC](https://github.com/google/fonts/tree/main/ofl/notosanssc) cut down to the characters Chinese captions need, by [`tools/make-chinese-font.py`](tools/make-chinese-font.py) | Adobe, for Google's Noto project | SIL Open Font License 1.1 ([OFL.txt](data/fonts/OFL.txt)) |
+| NowCaption Sans JP (`data/fonts/NowCaptionSansJP.ttf`): [Noto Sans JP](https://github.com/google/fonts/tree/main/ofl/notosansjp) cut down to the characters Japanese captions need, by [`tools/make-japanese-font.py`](tools/make-japanese-font.py) | Adobe, for Google's Noto project | SIL Open Font License 1.1 ([OFL.txt](data/fonts/OFL.txt), the same license text) |
 
-NowCaption puts it first for Chinese captions, so they show on systems with no Chinese font and
-look the same on every system. As a modified version it has a name of its own, as the license asks.
+NowCaption puts them first for Chinese and Japanese captions, so they show on systems with no such
+font and look the same on every system, Japanese in its own shapes. As modified versions they have
+names of their own, as the license asks.
 
 The AppImage also contains Python 3.12, GTK 4, libadwaita, GStreamer, PyGObject, the Adwaita
 icons and the libraries they need, taken from Ubuntu 24.04. Each keeps its own license, such as

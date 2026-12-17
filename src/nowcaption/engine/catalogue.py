@@ -1,4 +1,4 @@
-"""The list of languages that can be downloaded (languages-3.json, "the catalogue"): each language's
+"""The list of languages that can be downloaded (languages-4.json, "the catalogue"): each language's
 newest pack, its file, size, SHA-256 and test results. A copy comes with NowCaption, so More options
 lists the languages without going online; installer.py fetches the live one only when the user
 presses Download, Update or Check for updates, and the last one fetched is kept in the cache folder.
@@ -23,7 +23,9 @@ LOG = logging.getLogger(__name__)
 # they read format 1's languages.json, which leaves those languages out, and never see this one.
 # Format 3 (1.2.16) adds languages written right to left (Persian), which 1.2.6 to 1.2.15 would
 # show against the left edge and, with some word effects, back to front: they read languages-2.json.
-VERSION = 3
+# Format 4 (1.2.18) adds Japanese, which needs the Japanese font 1.2.18 brings (the Chinese one
+# lacks a third of its characters): 1.2.16 and 1.2.17 read languages-3.json.
+VERSION = 4
 FILE_NAME = f'languages-{VERSION}.json'
 MAX_BYTES = 256 * 1024
 MAX_PACK = 1_000_000_000  # bytes, download or unpacked: packs are about 130 MB
@@ -153,8 +155,8 @@ def built_in() -> Catalogue:
 
 
 def cache_file() -> Path:
-    """The last catalogue fetched: $XDG_CACHE_HOME/nowcaption/languages-3.json (older versions
-    keep theirs in languages-2.json or languages.json)."""
+    """The last catalogue fetched: $XDG_CACHE_HOME/nowcaption/languages-4.json (older versions
+    keep theirs in languages-3.json, languages-2.json or languages.json)."""
     return cache_dir() / FILE_NAME
 
 

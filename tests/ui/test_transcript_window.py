@@ -22,7 +22,7 @@ from support.windows import SKIP, nc, screen_size, shared_app
 if nc:  # GTK and a display are there
     from gi.repository import Pango
 
-    from nowcaption.desktop import CHINESE_FAMILY
+    from nowcaption.desktop import CHINESE_FAMILY, JAPANESE_FAMILY
     from nowcaption.ui import transcript_window
 
 
@@ -113,6 +113,27 @@ class TranscriptWindowTests(unittest.TestCase):
         for family, part in runs:
             latin = part.strip().isascii()
             self.assertEqual(family != CHINESE_FAMILY, latin, (family, part))
+
+    def test_japanese_lines_get_the_japanese_font(self):
+        # 1.2.18: a line with kana is Japanese; one with only kanji is Japanese while Japanese is spoken
+        self.app.settings.set('language', 'ja')
+        self.addCleanup(self.app.settings.set, 'language', 'en')
+        self.newer.write_text('[13:00:00] コーヒーは五百円です。\n[13:00:04] 本日晴天\n[13:00:08] Welcome back.\n')
+        self.window.reload()
+        buffer, tag = self.window.buffer, self.window.japanese_tag
+        self.assertEqual(tag.get_property('family').split(',')[:2], [JAPANESE_FAMILY, CHINESE_FAMILY])
+        for word, japanese in (('コーヒー', True), ('本日', True), ('Welcome', False)):
+            found = buffer.get_start_iter().forward_search(word, 0, None)
+            where = found[1] if len(found) == 3 else found[0]
+            self.assertEqual(where.has_tag(tag), japanese, word)
+        self.app.settings.set('language', 'zh')
+        self.window.reload()
+        found = self.window.buffer.get_start_iter().forward_search('本日', 0, None)
+        where = found[1] if len(found) == 3 else found[0]
+        self.assertTrue(where.has_tag(self.window.chinese_tag), 'kanji alone follow the language spoken')
+        found = self.window.buffer.get_start_iter().forward_search('コーヒー', 0, None)
+        where = found[1] if len(found) == 3 else found[0]
+        self.assertTrue(where.has_tag(self.window.japanese_tag), 'kana are always Japanese')
 
     def test_turning_history_off_says_so(self):
         self.app.settings.set('history', False)

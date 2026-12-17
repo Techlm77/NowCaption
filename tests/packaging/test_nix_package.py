@@ -126,6 +126,7 @@ class NixPackageTests(unittest.TestCase):
         fonts = (ROOT / 'src/nowcaption/desktop/fonts.py').read_text()  # desktop/ imports GTK
         self.assertIn("dirs.append(Path(models).parent / 'fonts')", fonts)
         self.assertIn('install -Dm644 -t "$share/fonts" data/fonts/NowCaptionSansSC.ttf', self.text)
+        self.assertIn('NowCaptionSansSC.ttf data/fonts/NowCaptionSansJP.ttf', self.text)
         self.assertIn('share=$out/share/nowcaption vendor=$out/lib/nowcaption/vendor', self.text)
         self.assertIn('install -Dm644 -t "$share/models/$model"', self.text)
         self.assertIn('"${out}/share/nowcaption:${out}/lib/nowcaption/vendor"', self.text)

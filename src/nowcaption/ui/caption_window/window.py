@@ -17,7 +17,7 @@ from gi.repository import Adw, Gdk, GLib, Gtk, Pango
 from ...style import BOTTOM_GAP, COLOURS, FADE_IN_MS, MIN_WIDTH, PAD_X, PAD_Y, ROWS, STATUS_MS
 from ...words import has_cjk
 from ..caption_text import CaptionText, StyledLabel
-from ..fonts import chinese_first, desktop_family
+from ..fonts import JAPANESE, chinese_first, desktop_family
 from . import layer_shell
 from .docking import Docking
 from .menu import CaptionMenu
@@ -28,6 +28,7 @@ from .stylesheet import caption_css
 # Many systems have no font with Chinese characters until one is installed (most call the package
 # noto-fonts-cjk, fonts-noto-cjk or google-noto-sans-cjk-fonts).
 CJK_FONT_HINT = 'To see Chinese, install a Chinese font such as Noto Sans CJK'
+JAPANESE_FONT_HINT = 'To see Japanese, install a Japanese font such as Noto Sans CJK'
 FONT_CHECK_US = 5_000_000  # how often Chinese captions are checked for characters without a font
 
 
@@ -342,9 +343,9 @@ class CaptionWindow(Gtk.ApplicationWindow):
             self.fit()
 
     def chinese_font(self, font: str) -> str:
-        """The font to put before font (empty: the desktop's) for Chinese captions: NowCaption's
-        own (ui/fonts.py), unless font has Chinese characters itself."""
-        return chinese_first(self.label.get_pango_context(), font)
+        """The font to put before font (empty: the desktop's) for Chinese or Japanese captions:
+        NowCaption's own for the language spoken (ui/fonts.py), unless font has its characters itself."""
+        return chinese_first(self.label.get_pango_context(), font, self.settings.get('language'))
 
     def row_sample(self) -> str:
         """Text as tall as a caption row: Chinese characters stand taller than Latin letters in
@@ -440,6 +441,8 @@ class CaptionWindow(Gtk.ApplicationWindow):
         if not self.cjk_rows:
             self.cjk_rows = True
             self.restyle()
+        elif self.look[2] != self.chinese_font(self.settings.get('font')):  # Chinese, then Japanese
+            self.restyle()
         self.check_font(text)
 
     def check_font(self, text: str) -> None:
@@ -453,7 +456,8 @@ class CaptionWindow(Gtk.ApplicationWindow):
         self.font_checked = now
         if self.missing_glyphs(text):
             self.font_hinted = True
-            self.show_status(CJK_FONT_HINT, seconds=15)
+            japanese = self.settings.get('language') == JAPANESE
+            self.show_status(JAPANESE_FONT_HINT if japanese else CJK_FONT_HINT, seconds=15)
 
     def missing_glyphs(self, text: str) -> bool:
         """Whether no font here has some of text's characters (Pango shows them as boxes)."""
