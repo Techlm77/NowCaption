@@ -22,8 +22,18 @@
       "repositoryUrl": {
         "url": "https://github.com/Techlm77/NowCaption"
       },
-      "licenses": ["spdx:MIT", "spdx:CC-BY-4.0"],
-      "tags": ["accessibility", "captions", "speech-recognition", "offline", "multilingual", "linux"]
+      "licenses": [
+        "spdx:MIT",
+        "spdx:CC-BY-4.0"
+      ],
+      "tags": [
+        "accessibility",
+        "captions",
+        "speech-recognition",
+        "offline",
+        "multilingual",
+        "linux"
+      ]
     }
   ],
   "funding": {
@@ -53,10 +63,13 @@
         "status": "active",
         "name": "Full-time development",
         "description": "Lets me work on NowCaption full time: training the 15 planned languages, building live translation, and testing and fixing problems people report.",
-        "amount": 1000,
-        "currency": "GBP",
-        "frequency": "monthly",
-        "channels": ["bank", "github-sponsors"]
+        "amount": 25000,
+        "currency": "USD",
+        "frequency": "yearly",
+        "channels": [
+          "bank",
+          "github-sponsors"
+        ]
       }
     ],
     "history": []
