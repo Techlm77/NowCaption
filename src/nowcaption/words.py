@@ -167,8 +167,9 @@ class WordFixes:
 
     @staticmethod
     def phrase(text: str) -> re.Pattern[str]:
-        """A pattern for these words as whole words, with any spaces between them."""
-        return re.compile(r"(?<![\w'])" + r'\s+'.join(map(re.escape, units(text))) + r"(?![\w'])")
+        """A pattern for these words as whole words, with any spaces between them, in any case: the English
+        model writes lower case, but a language pack writes Latin words as they are ("OB" in Japanese)."""
+        return re.compile(r"(?<![\w'])" + r'\s+'.join(map(re.escape, units(text))) + r"(?![\w'])", re.IGNORECASE)
 
     def heard(self, raw: str) -> str:
         """The model's raw words with each misheard phrase replaced (still lower case). A phrase

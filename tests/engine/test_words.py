@@ -21,6 +21,12 @@ class WordFixTests(unittest.TestCase):
         self.assertEqual(fixes.heard('clips in videos'), 'clips in videos')  # "videos" is another word
         self.assertEqual(fixes.heard('within video'), 'within video')
 
+    def test_a_latin_word_written_in_capitals_is_fixed_too(self):
+        fixes = words.WordFixes([('OB', 'OBS'), ('ナウキャプション', 'NowCaption')])
+        raw = words.spaced('ナウキャプションっていうOBのプラグイン')
+        self.assertEqual(words.unspaced(fixes.heard(raw), tight=True), 'nowcaptionっていうobsのプラグイン')
+        self.assertEqual(fixes.heard('the OB plugin'), 'the obs plugin')
+
     def test_spelling_keeps_punctuation_and_possessives(self):
         fixes = words.WordFixes([('', 'NVIDIA'), ('', 'KDE Plasma')])
         out = fixes.spelled('I like nvidia. "Nvidia\'s" drivers, kde plasma!'.split())  # noqa: SIM905 - reads as text
