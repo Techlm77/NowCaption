@@ -70,6 +70,17 @@
     <color type="primary" scheme_preference="dark">#7a5214</color>
   </branding>
   <releases>
+    <release version="1.2.20" date="2026-12-18">
+      <description>
+        <p>
+          Word fixes work on English words in every language.
+        </p>
+        <ul>
+          <li>A word fix such as OB to OBS now also works when the word is written in capitals, as
+            language packs such as Japanese write English words</li>
+        </ul>
+      </description>
+    </release>
     <release version="1.2.19" date="2026-12-17">
       <description>
         <p>
