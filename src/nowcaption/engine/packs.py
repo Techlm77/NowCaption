@@ -29,8 +29,6 @@ FILE_NAME = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$')  # a plain name, in
 SHA256 = re.compile(r'^[0-9a-f]{64}$')
 MAX_MANIFEST = 256 * 1024
 MAX_FILE = 2_000_000_000
-LICENCE_NAMES = {'CC-BY-4.0': 'Creative Commons Attribution 4.0 International (CC-BY-4.0)'}
-
 
 class ManifestError(ValueError):
     """A manifest that is not a NowCaption language pack's, in plain words."""
@@ -194,13 +192,11 @@ def find_pack(language: str) -> Pack | None:
     return installed_packs().get(language)
 
 
-def credit(pack: Pack) -> tuple[str, str]:
-    """What the About window says of a pack: (who made it, its licence and sources)."""
+def credit(pack: Pack) -> tuple[list[str], str, dict[str, list[tuple[str, str]]]]:
+    """What the About window says of a pack: (the models it started from, its licence, {use:
+    [(source, its licence), ...]} with every source in its manifest)."""
     starts = [name for use, name, _ in pack.sources if use.lower() in ('starting model', 'starting point')]
-    by = f'Trained by NowCaption from {starts[0]}' if starts else 'Trained by NowCaption'
-    licence = LICENCE_NAMES.get(pack.licence, pack.licence or 'See the pack\'s README.txt')
-    uses: dict[str, list[str]] = {}
+    uses: dict[str, list[tuple[str, str]]] = {}
     for use, name, terms in pack.sources:
-        uses.setdefault(use or 'Source', []).append(f'{name} ({terms})' if terms else name)
-    sources = '; '.join(f'{use}: {", ".join(names)}' for use, names in uses.items())
-    return by, f'{licence}. Version {pack.version}.' + (f' Sources: {sources}.' if sources else '')
+        uses.setdefault(use or 'Source', []).append((name, terms))
+    return starts, pack.licence, uses

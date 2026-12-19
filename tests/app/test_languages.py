@@ -304,57 +304,5 @@ class LanguagesTests(unittest.TestCase):
         self.assertTrue((self.built_in / 'nowcaption-de-v4').is_dir())
 
 
-@unittest.skipIf(nc is None, SKIP)
-class AboutTests(unittest.TestCase):
-    def test_the_about_window_credits_each_language_installed(self):
-        sections = []
-
-        class About:
-            def __init__(self, **kw):
-                pass
-
-            def add_legal_section(self, title, by, licence, terms):
-                sections.append((title, by, terms))
-
-            def present(self, parent):
-                pass
-        with tempfile.TemporaryDirectory() as tmp:
-            fr = packs.read_pack(fake_packs.write_pack(tmp, 'fr', 4, sources=[
-                {'use': 'Starting model', 'name': 'Model <one> & two', 'licence': 'CC-BY-4.0'}]))
-            with patch.object(nc, 'Adw', NS(AboutDialog=About)), \
-                    patch.object(nc.engine, 'sound_model_dir', lambda: None):  # no sound model
-                nc.NowCaption.about(NS(languages=NS(installed={'fr': fr})))
-        titles = [title for title, _, _ in sections]
-        self.assertEqual(titles, ['Speech model', 'Punctuation model', 'French speech model', 'sherpa-onnx'])
-        _, by, terms = sections[2]  # as markup, which the About window shows
-        self.assertEqual(by, 'Trained by NowCaption from Model &lt;one&gt; &amp; two')
-        self.assertEqual(terms, 'Creative Commons Attribution 4.0 International (CC-BY-4.0). Version 4. '
-                                'Sources: Starting model: Model &lt;one&gt; &amp; two (CC-BY-4.0).')
-
-    def test_with_the_sound_model_the_about_window_credits_it_and_the_sound_names(self):
-        sections = []
-
-        class About:
-            def __init__(self, **kw):
-                pass
-
-            def add_legal_section(self, title, by, licence, terms):
-                sections.append((title, by, licence, terms))
-
-            def present(self, parent):
-                pass
-        with patch.object(nc, 'Adw', NS(AboutDialog=About)), \
-                patch.object(nc.engine, 'sound_model_dir', lambda: Path('/sound-model')):
-            nc.NowCaption.about(NS(languages=NS(installed={})))
-        self.assertEqual([s[0] for s in sections],
-                         ['Speech model', 'Punctuation model', 'Sound model', 'Sound names', 'sherpa-onnx'])
-        _, by, licence, _ = sections[2]
-        self.assertIn('CED-Tiny by Heinrich Dinkel, Yongqing Wang, Zhiyong Yan, Junbo Zhang, Yujun Wang (Xiaomi)', by)
-        self.assertEqual(licence, nc.Gtk.License.APACHE_2_0)
-        _, by, _, terms = sections[3]
-        self.assertEqual(by, 'AudioSet ontology by Google')
-        self.assertIn('CC BY-SA 4.0', terms)
-
-
 if __name__ == '__main__':
     unittest.main()

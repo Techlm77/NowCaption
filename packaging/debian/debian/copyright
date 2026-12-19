@@ -105,7 +105,10 @@ Copyright: Xiaomi Corporation and the sherpa-onnx contributors
            2014-2021 Steven G. Johnson, Jiahao Chen, Tony Kelman, Jonas Fonseca and other contributors
            2011 Daniel Müllner
            2018 Christoph Dalitz
-License: Apache-2.0 and BSD-2-Clause and BSD-3-Clause and MIT
+           2003-2010 Mark Borgerding
+           2008-2014 Susumu Yata
+           The Eigen authors
+License: Apache-2.0 and BSD-2-Clause and BSD-3-Clause and MIT and MPL-2.0
 Comment: sherpa-onnx's Python binding, one for each CPython. As sherpa-onnx
  2.0.1's CMakeLists.txt builds it, it also contains:
   - kaldi-native-fbank 1.22.4, kaldi-decoder (with kaldifst and OpenFst) and
@@ -114,6 +117,11 @@ Comment: sherpa-onnx's Python binding, one for each CPython. As sherpa-onnx
   - nlohmann/json 3.12.0: MIT
   - utf8proc 2.12.0: MIT, with the Unicode data licence for its tables
   - hclust-cpp (fastcluster): BSD-2-Clause
+  - KISS FFT, in kaldi-native-fbank: BSD-3-Clause
+  - Darts-clone, in simple-sentencepiece: BSD-2-Clause
+  - Eigen 5.0.1, in kaldi-decoder, unchanged: MPL-2.0; its source is at
+    https://gitlab.com/libeigen/eigen/-/archive/5.0.1/eigen-5.0.1.tar.gz
+ THIRD-PARTY-NOTICES.txt, beside this file, has the notice of each.
  The copy of alsa-lib in each wheel is left out: the binding uses the system's
  libasound instead.
 
@@ -204,6 +212,14 @@ License: BSD-3-Clause
  CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
  OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
  OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+License: MPL-2.0
+ This Source Code Form is subject to the terms of the Mozilla Public License,
+ v. 2.0. If a copy of the MPL was not distributed with this file, You can
+ obtain one at https://mozilla.org/MPL/2.0/.
+ .
+ On Debian systems, the full text of the Mozilla Public License 2.0 is in
+ /usr/share/common-licenses/MPL-2.0.
 
 License: HPND-sell-variant
  Permission to use, copy, modify, distribute, and sell this

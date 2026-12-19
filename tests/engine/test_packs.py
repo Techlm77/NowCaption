@@ -143,17 +143,14 @@ class PackTests(unittest.TestCase):
 
     def test_the_about_window_credits_the_starting_model_and_each_source_once(self):
         pack = packs.read_pack(fake_packs.write_pack(self.user, 'fr', 4))
-        by, terms = engine.pack_credit(pack)
-        self.assertEqual(by, 'Trained by NowCaption from A starting model')
-        self.assertEqual(terms, 'Creative Commons Attribution 4.0 International (CC-BY-4.0). Version 4. '
-                                'Sources: Starting model: A starting model (CC-BY-4.0); '
-                                'Audio: Some audio (CC-BY-4.0).')
+        self.assertEqual(engine.pack_credit(pack), (
+            ['A starting model'], 'CC-BY-4.0',
+            {'Starting model': [('A starting model', 'CC-BY-4.0')], 'Audio': [('Some audio', 'CC-BY-4.0')]}))
         other = packs.read_pack(fake_packs.write_pack(self.user, 'de', 4, licence='', sources=[
             {'use': 'Starting point', 'name': 'Model A', 'licence': 'CC-BY-4.0'},
             {'use': 'Starting point', 'name': 'Model B'}]))
-        self.assertEqual(engine.pack_credit(other), ('Trained by NowCaption from Model A',
-                                                     "See the pack's README.txt. Version 4. "
-                                                     'Sources: Starting point: Model A (CC-BY-4.0), Model B.'))
+        self.assertEqual(engine.pack_credit(other), (
+            ['Model A', 'Model B'], '', {'Starting point': [('Model A', 'CC-BY-4.0'), ('Model B', '')]}))
 
 
 if __name__ == '__main__':

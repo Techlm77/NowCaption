@@ -71,12 +71,36 @@ pack:
 
 ## Libraries
 
+The speech engine, in every package:
+
 | Library | By | License |
 |---|---|---|
-| [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) | k2-fsa | Apache-2.0 |
+| [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) | k2-fsa, Xiaomi | Apache-2.0 |
 | [ONNX Runtime](https://github.com/microsoft/onnxruntime), inside sherpa-onnx | Microsoft | MIT |
+| [ALSA library](https://www.alsa-project.org), beside sherpa-onnx (the Debian package uses the system's) | ALSA project | LGPL-2.1-or-later |
+| [Darts-clone](https://github.com/s-yata/darts-clone), inside sherpa-onnx | Susumu Yata | BSD-2-Clause |
+| [Eigen](https://eigen.tuxfamily.org), inside sherpa-onnx | Eigen authors | MPL-2.0 |
+| [fastcluster](https://github.com/csukuangfj/hclust-cpp), inside sherpa-onnx | Daniel Müllner, Christoph Dalitz | BSD-2-Clause |
+| [JSON for Modern C++](https://github.com/nlohmann/json), inside sherpa-onnx | Niels Lohmann | MIT |
+| [kaldi-decoder](https://github.com/k2-fsa/kaldi-decoder), inside sherpa-onnx | k2-fsa | Apache-2.0 |
+| [kaldi-native-fbank](https://github.com/csukuangfj/kaldi-native-fbank), inside sherpa-onnx | Fangjun Kuang | Apache-2.0 |
+| [kaldifst](https://github.com/k2-fsa/kaldifst), inside sherpa-onnx | k2-fsa | Apache-2.0 |
+| [KISS FFT](https://github.com/mborgerding/kissfft), inside sherpa-onnx | Mark Borgerding | BSD-3-Clause |
+| [OpenFst](https://www.openfst.org), inside sherpa-onnx | Google | Apache-2.0 |
+| [pybind11](https://github.com/pybind/pybind11), inside sherpa-onnx | Wenzel Jakob | BSD-3-Clause |
+| [simple-sentencepiece](https://github.com/pkufool/simple-sentencepiece), inside sherpa-onnx | Wei Kang | Apache-2.0 |
+| [utf8proc](https://github.com/JuliaStrings/utf8proc), inside sherpa-onnx | Julia developers | MIT |
+
+In the Flatpak and the AppImage:
+
+| Library | By | License |
+|---|---|---|
 | [NumPy](https://numpy.org) | NumPy developers | BSD-3-Clause |
 | [gtk4-layer-shell](https://github.com/wmww/gtk4-layer-shell) | Sophie Winter | MIT |
+
+Their copyright notices and license texts are in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt),
+which every package contains. `onnxruntime-ThirdPartyNotices.txt`, beside it there, is ONNX
+Runtime's own list for the code inside it.
 
 ## Profanity filter lists
 

@@ -13,9 +13,10 @@ Version:        1.2.21
 Release:        1%{?dist}
 Summary:        On-device live captions for desktop audio, one app or the microphone
 # NowCaption (MIT), the speech model (CC-BY-4.0), sherpa-onnx, the punctuation and sound models
-# (Apache-2.0), the sound names (CC-BY-SA-4.0), the Chinese font (OFL-1.1), ONNX Runtime (MIT)
-# and the copy of alsa-lib inside sherpa-onnx's wheel (LGPL-2.1-or-later).
-License:        MIT AND Apache-2.0 AND CC-BY-4.0 AND CC-BY-SA-4.0 AND OFL-1.1 AND LGPL-2.1-or-later
+# (Apache-2.0), the sound names (CC-BY-SA-4.0), the fonts (OFL-1.1), ONNX Runtime (MIT), and inside
+# sherpa-onnx's wheel a copy of alsa-lib (LGPL-2.1-or-later), Eigen (MPL-2.0) and small libraries
+# (MIT, BSD-2-Clause, BSD-3-Clause): see THIRD-PARTY-NOTICES.txt.
+License:        MIT AND Apache-2.0 AND BSD-2-Clause AND BSD-3-Clause AND CC-BY-4.0 AND CC-BY-SA-4.0 AND LGPL-2.1-or-later AND MPL-2.0 AND OFL-1.1
 URL:            https://github.com/Techlm77/NowCaption
 # sherpa-onnx's upstream builds exist for these two
 ExclusiveArch:  x86_64 aarch64
@@ -293,7 +294,7 @@ PYTHONDONTWRITEBYTECODE=1 PYTHONSAFEPATH=1 \
   --models %{buildroot}%{_datadir}/%{name}/models
 
 %files
-%license LICENSE MODEL-LICENSES.md NowCaptionSansSC-OFL.txt onnxruntime-LICENSE
+%license LICENSE MODEL-LICENSES.md THIRD-PARTY-NOTICES.txt NowCaptionSansSC-OFL.txt onnxruntime-LICENSE
 %license onnxruntime-ThirdPartyNotices.txt sound-model-LICENSE sound-names-LICENSE.md
 %doc README.md
 %{_bindir}/%{name}

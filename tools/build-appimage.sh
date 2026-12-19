@@ -141,7 +141,11 @@ find /usr/share/mime -maxdepth 1 -type f -exec cp {} "$APPDIR/usr/share/mime/" \
 install -Dm644 data/icons/io.github.Techlm77.NowCaption.svg -t "$APPDIR/usr/share/icons/hicolor/scalable/apps"
 install -Dm644 data/io.github.Techlm77.NowCaption.desktop -t "$APPDIR/usr/share/applications"
 install -Dm644 data/io.github.Techlm77.NowCaption.metainfo.xml -t "$APPDIR/usr/share/metainfo"
-install -Dm644 LICENSE MODEL-LICENSES.md -t "$APPDIR/usr/share/licenses/io.github.Techlm77.NowCaption"
+install -Dm644 LICENSE MODEL-LICENSES.md THIRD-PARTY-NOTICES.txt -t "$APPDIR/usr/share/licenses/io.github.Techlm77.NowCaption"
+# The notices of the code in ONNX Runtime 1.28.2, which sherpa-onnx 2.0.1 contains
+notices=$APPDIR/usr/share/licenses/io.github.Techlm77.NowCaption/onnxruntime-ThirdPartyNotices.txt
+curl -fsSL --retry 3 -o "$notices" https://raw.githubusercontent.com/microsoft/onnxruntime/v1.28.2/ThirdPartyNotices.txt
+echo "0e07b95f3a8d6230037707c5c4a2b554d12c4cb67369669ac255635528ffcee2  $notices" | sha256sum -c -
 # NowCaption's Chinese font, next to the models (desktop/fonts.py finds it from NOWCAPTION_MODELS)
 install -Dm644 data/fonts/NowCaptionSansSC.ttf data/fonts/NowCaptionSansJP.ttf data/fonts/OFL.txt -t "$APPDIR/usr/share/nowcaption/fonts"
 

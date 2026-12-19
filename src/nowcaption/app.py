@@ -17,7 +17,7 @@ gi.require_version('Gtk', '4.0')
 gi.require_version('Adw', '1')
 from gi.repository import Adw, Gio, GLib, Gtk
 
-from . import __version__, engine, words
+from . import engine, words
 from .control import Appearance, History, Languages, Listening, Quitting, Saving, actions, commands, quit_on_signals
 from .desktop import (
     FULLSCREEN_PATH,
@@ -32,7 +32,7 @@ from .desktop import (
     portal_for,
 )
 from .settings import APP_ID, Settings
-from .ui import CaptionWindow, OptionsWindow, TranscriptWindow
+from .ui import CaptionWindow, OptionsWindow, TranscriptWindow, about_window
 
 LOG = logging.getLogger(__name__)
 
@@ -183,34 +183,8 @@ class NowCaption(Adw.Application):
         return False
 
     def about(self) -> None:
-        """Show the About dialog, with the speech models' licences."""
-        about = Adw.AboutDialog(
-            application_name='NowCaption', application_icon=APP_ID, version=__version__,
-            developer_name='Techlm77', license_type=Gtk.License.MIT_X11,
-            copyright='© 2026 Techlm77\nNowCaption™ is a trademark of Techlm77, in use since 11 October 2026.',
-            website='https://github.com/Techlm77/NowCaption',
-            issue_url='https://github.com/Techlm77/NowCaption/issues',
-            comments='Live captions for anything your computer plays, or your microphone. '
-                     'Speech is recognised on this computer; audio never leaves it.')
-        about.add_legal_section('Speech model', '© NVIDIA (stt_en_fastconformer_hybrid_large_streaming_multi); '
-                                'fine-tuned by NowCaption',
-                                Gtk.License.CUSTOM, 'Creative Commons Attribution 4.0 International (CC-BY-4.0). '
-                                'Fine-tuned by NowCaption on CC-BY and CC0 English speech with text from NVIDIA '
-                                'Parakeet TDT 0.6B v2 (CC-BY-4.0), then exported to ONNX and quantized to int8. '
-                                'https://huggingface.co/nvidia/stt_en_fastconformer_hybrid_large_streaming_multi')
-        about.add_legal_section('Punctuation model', 'Edge-Punct-Casing by frankyoujian', Gtk.License.APACHE_2_0, None)
-        if engine.sound_model_dir() is not None:  # sound labels
-            about.add_legal_section('Sound model', 'CED-Tiny by Heinrich Dinkel, Yongqing Wang, Zhiyong Yan, Junbo '
-                                    'Zhang, Yujun Wang (Xiaomi); converted to ONNX by NowCaption',
-                                    Gtk.License.APACHE_2_0, None)
-            about.add_legal_section('Sound names', 'AudioSet ontology by Google', Gtk.License.CUSTOM,
-                                    'Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0), '
-                                    'and so are their translations. https://research.google.com/audioset/ontology/')
-        for pack in sorted(self.languages.installed.values(), key=lambda p: p.name):  # the languages downloaded
-            by, terms = engine.pack_credit(pack)
-            about.add_legal_section(f'{pack.name} speech model', GLib.markup_escape_text(by), Gtk.License.CUSTOM,
-                                    GLib.markup_escape_text(terms))
-        about.add_legal_section('sherpa-onnx', '© k2-fsa', Gtk.License.APACHE_2_0, None)
+        """Show the About window, which credits everything NowCaption contains."""
+        about = about_window(self.languages.installed.values(), engine.sound_model_dir() is not None)
         about.present(None)  # its own window, not squeezed into the caption box
 
     # --- desktop portals --------------------------------------------------------------------

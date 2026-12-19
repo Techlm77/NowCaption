@@ -289,7 +289,7 @@ stdenv.mkDerivation (finalAttrs: {
     installManPage "$NIX_BUILD_TOP/nowcaption.1"
 
     licenses=$out/share/licenses/nowcaption
-    install -Dm644 -t $licenses LICENSE MODEL-LICENSES.md
+    install -Dm644 -t $licenses LICENSE MODEL-LICENSES.md THIRD-PARTY-NOTICES.txt
     install -Dm644 data/fonts/OFL.txt $licenses/NowCaptionSansSC-OFL.txt
     install -Dm644 ${onnxruntimeLicense} $licenses/onnxruntime-LICENSE
     install -Dm644 ${onnxruntimeNotices} $licenses/onnxruntime-ThirdPartyNotices.txt
@@ -371,14 +371,19 @@ stdenv.mkDerivation (finalAttrs: {
     homepage = "https://github.com/Techlm77/NowCaption";
     changelog = "https://github.com/Techlm77/NowCaption/releases/tag/v${finalAttrs.version}";
     # NowCaption (MIT), the speech model (CC-BY-4.0), sherpa-onnx, the punctuation and sound
-    # models (Apache-2.0), the sound names (CC-BY-SA-4.0), the Chinese font (OFL-1.1) and ONNX
-    # Runtime (MIT)
+    # models (Apache-2.0), the sound names (CC-BY-SA-4.0), the fonts (OFL-1.1), ONNX Runtime
+    # (MIT), and inside sherpa-onnx's wheel a copy of alsa-lib (LGPL-2.1-or-later), Eigen (MPL-2.0)
+    # and small libraries (MIT, BSD): see THIRD-PARTY-NOTICES.txt
     license = with lib.licenses; [
       mit
       asl20
       cc-by-40
       cc-by-sa-40
       ofl
+      bsd2
+      bsd3
+      mpl20
+      lgpl21Plus
     ];
     # sherpa-onnx and ONNX Runtime are upstream's builds from PyPI
     sourceProvenance = with lib.sourceTypes; [
