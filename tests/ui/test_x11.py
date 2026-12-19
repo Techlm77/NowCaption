@@ -147,6 +147,34 @@ class X11WindowTests(unittest.TestCase):
         self.assertLessEqual(left + self.window.box_width, geo.x + geo.width)
         self.assertLessEqual(top + self.window.box_height(), geo.y + geo.height)
 
+    def test_the_0_0_that_resizing_saved_up_to_1_2_20_is_not_a_place(self):
+        self.app.settings.set('x', 0)
+        self.app.settings.set('y', 0)
+        self.show()
+        self.assertEqual(x11.position(self.window), self.default_place())
+
+    def test_dragged_into_the_corner_it_comes_back_there(self):
+        self.show()  # at 0, 0 until it is placed, as there is no window manager: show it again, placed
+        self.window.set_visible(False)
+        self.settle()
+        self.show()
+        x11.move(self.window, 0, 0)
+        self.settle()
+        self.window.remember_place()
+        self.window.set_visible(False)
+        self.settle()
+        self.show()
+        left, top = x11.position(self.window)
+        self.assertEqual(left, 0)
+        self.assertLessEqual(top, 1)
+
+    def test_resizing_does_not_save_0_0(self):
+        self.show()
+        pointer = self.window.pointer
+        pointer.resizing = ('e', 0, 0, self.window.box_width, self.window.caption_height())
+        pointer.on_drag_end(None, 0, 0)
+        self.assertEqual((self.app.settings.get('x'), self.app.settings.get('y')), (-1, -1))
+
     def test_without_xlib_the_captions_still_show(self):
         with patch.object(x11, 'xlib', side_effect=OSError('no libX11.so.6')), self.assertLogs(x11.log, 'WARNING'):
             self.show()

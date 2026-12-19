@@ -304,6 +304,8 @@ class CaptionWindow(Gtk.ApplicationWindow):
         here = None if self.layer else x11.position(self)
         if here and self.monitor:
             x, y = self.settings.get('x'), self.settings.get('y')
+            if x == y == 0:  # what resizing saved here up to 1.2.20, wherever the captions were
+                x = y = -1
             geo, (left, top) = self.monitor.get_geometry(), self.clamp(x if x >= 0 else None, y if y >= 0 else None)
             self.asked = here, (geo.x + left, geo.y + top)
             x11.move(self, *self.asked[1])
@@ -324,8 +326,9 @@ class CaptionWindow(Gtk.ApplicationWindow):
                 self.watch_monitor()
                 break
         geo = self.monitor.get_geometry()
-        self.settings.set('x', max(0, here[0] - geo.x))
-        self.settings.set('y', max(0, here[1] - geo.y))
+        x, y = max(0, here[0] - geo.x), max(0, here[1] - geo.y)
+        self.settings.set('x', x)
+        self.settings.set('y', y if x or y else 1)  # 0, 0 means no place: see move_window
 
     def update_input(self) -> None:
         """Only the caption box takes pointer input; the rest of the overlay clicks through."""
