@@ -168,12 +168,17 @@ class X11WindowTests(unittest.TestCase):
         self.assertEqual(left, 0)
         self.assertLessEqual(top, 1)
 
-    def test_resizing_does_not_save_0_0(self):
+    def test_resized_it_comes_back_where_it_was(self):
         self.show()
-        pointer = self.window.pointer
+        place, pointer = x11.position(self.window), self.window.pointer
         pointer.resizing = ('e', 0, 0, self.window.box_width, self.window.caption_height())
-        pointer.on_drag_end(None, 0, 0)
-        self.assertEqual((self.app.settings.get('x'), self.app.settings.get('y')), (-1, -1))
+        pointer.resize_by(-200, 0)
+        pointer.on_drag_end(None, -200, 0)
+        self.assertEqual((self.app.settings.get('x'), self.app.settings.get('y')), place)
+        self.window.set_visible(False)
+        self.settle()
+        self.show()
+        self.assertEqual(x11.position(self.window), place)  # not centred again at its new width
 
     def test_without_xlib_the_captions_still_show(self):
         with patch.object(x11, 'xlib', side_effect=OSError('no libX11.so.6')), self.assertLogs(x11.log, 'WARNING'):

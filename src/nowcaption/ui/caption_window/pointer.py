@@ -182,9 +182,12 @@ class Pointer:
             self.resizing = None
             settings.set('width', win.box_width)
             settings.set('rows', win.rows)
-            if win.layer:  # elsewhere x, y are not the window's place (see CaptionWindow.remember_place)
+            if win.layer:
                 settings.set('x', win.x)
                 settings.set('y', win.y)
+            else:  # x, y are not the window's place here: it keeps the one it has, not its old middle
+                win.asked = ()
+                win.remember_place()
             return
         if not self.dragging:
             return
