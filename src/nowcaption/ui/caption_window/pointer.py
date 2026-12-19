@@ -182,8 +182,9 @@ class Pointer:
             self.resizing = None
             settings.set('width', win.box_width)
             settings.set('rows', win.rows)
-            settings.set('x', win.x)
-            settings.set('y', win.y)
+            if win.layer:  # elsewhere x, y are not the window's place (see CaptionWindow.remember_place)
+                settings.set('x', win.x)
+                settings.set('y', win.y)
             return
         if not self.dragging:
             return

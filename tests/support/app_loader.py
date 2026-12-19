@@ -139,6 +139,7 @@ def app_with_fakes():
     a.window.show_status = lambda text, seconds=None, sticky=False: a.window.statuses.append(text)
     a.window.show_failure = lambda scope, text: a.window.statuses.append(text)
     a.window.clear_failure = lambda scope: None
+    a.window.remember_place = lambda: None
     a.closing = False
     a.hidden = False
     a.shortcuts = None

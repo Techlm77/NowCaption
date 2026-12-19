@@ -1,6 +1,7 @@
 """Launcher. Loads gtk4-layer-shell before GTK when it is available, so nothing here imports GTK, or
-app.py, before preload_layer_shell() has run. Also keeps a terminal free of notices about the
-graphics stack that are not NowCaption's and need nothing done (quiet_logs)."""
+app.py, before preload_layer_shell() has run. On GNOME, picks X11 (prefer_x11_on_gnome). Also keeps
+a terminal free of notices about the graphics stack that are not NowCaption's and need nothing done
+(quiet_logs)."""
 from __future__ import annotations
 
 import ctypes.util
@@ -32,6 +33,19 @@ def preload_layer_shell() -> None:
                    NOWCAPTION_HOST_LD_PRELOAD=os.environ.get('LD_PRELOAD', ''),
                    LD_PRELOAD=(lib + ' ' + os.environ.get('LD_PRELOAD', '')).strip())
         os.execve(sys.executable, [sys.executable, '-m', 'nowcaption'] + sys.argv[1:], env)
+
+
+def prefer_x11_on_gnome() -> None:
+    """GNOME has no layer shell and no other way for a Wayland window to stay above the rest, so the
+    captions went behind any window clicked, fullscreen videos included (issue #13). It does keep
+    X11 windows on top when they ask (ui/caption_window/x11.py), so run through XWayland there,
+    or on Wayland as before without it. GDK_BACKEND, if set, still decides."""
+    desktop = os.environ.get('XDG_CURRENT_DESKTOP', '').split(':')  # such as "ubuntu:GNOME"
+    if 'GNOME' in desktop and 'Budgie' not in desktop:  # "Budgie:GNOME" has layer shell on Wayland
+        import gi
+        gi.require_version('Gdk', '4.0')
+        from gi.repository import Gdk
+        Gdk.set_allowed_backends('x11,wayland')  # before GTK is imported: that connects to the display
 
 
 # Notices that need nothing done, from libraries under NowCaption: GDK's frame timing warnings
@@ -80,5 +94,6 @@ def main() -> int:
     """Start NowCaption (see preload_layer_shell); returns its exit status."""
     preload_layer_shell()
     quiet_logs()
+    prefer_x11_on_gnome()
     from .app import main as run
     return run()

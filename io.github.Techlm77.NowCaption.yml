@@ -6,7 +6,9 @@ command: nowcaption
 finish-args:
   - --share=ipc
   - --socket=wayland
-  - --socket=fallback-x11
+  # GNOME lets no Wayland window stay above a fullscreen one, only X11 windows that ask, so there
+  # the captions run through XWayland. (fallback-x11 would give no X11 on a Wayland desktop.)
+  - --socket=x11
   - --device=dri
   # Captions are made from desktop audio (the PulseAudio/PipeWire monitor), the microphone, or
   # one app's sound: its playback stream alone, recorded through this same socket (PulseAudio's

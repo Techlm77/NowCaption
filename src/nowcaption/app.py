@@ -110,6 +110,8 @@ class NowCaption(Adw.Application):
         """The app is ending: stop watching for fullscreen apps, let the panels float again, close
         the shortcut session and stop listening."""
         self.closing = True
+        if self.window:
+            self.window.remember_place()
         self.fullscreen_watch.stop(sync=True)
         self.panel_float.stop()
         if self.shortcuts:
@@ -149,6 +151,7 @@ class NowCaption(Adw.Application):
         self.hidden = not self.hidden
         if self.hidden:
             window.popover.popdown()
+            window.remember_place()
             window.set_visible(False)
             self.panel_float.dock(None)  # a hidden strip does not touch the panels
         else:

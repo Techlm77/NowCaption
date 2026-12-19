@@ -321,8 +321,7 @@ Changes show in the sample first, and **Apply** uses them.
 - **Motion:** new lines glide up, and "Listening…" gently pulses. Turn animations off for your
   desktop (Plasma: **Animation speed** → **Instant**; GNOME: **Reduce Animation**) and NowCaption
   follows.
-- **Floating:** the captions stay wherever you drag them, above all windows. On GNOME, press
-  Alt+Space on them and choose **Always on Top**.
+- **Floating:** the captions stay wherever you drag them, above all windows, fullscreen ones too.
 - **Docked:** at the top, bottom, left or right, the captions take that strip of the screen like
   a panel, and maximised windows make room for them. Drag the edge between them to resize both.
   Where the captions can dock is under **Docks** in [Tested on](#tested-on).
@@ -342,6 +341,15 @@ Changes show in the sample first, and **Apply** uses them.
   `--toggle`). Hidden captions keep captioning into the transcript.
 
 ### Desktop notes
+
+**GNOME.** GNOME lets no Wayland app keep its window above others, only X11 apps that ask, so there
+NowCaption runs through XWayland, GNOME's support for X11 apps. To run it on Wayland instead, where
+the captions go behind the window you click unless you press Alt+Space on them and choose
+**Always on Top** each time they appear, start it with `GDK_BACKEND=wayland`. For the Flatpak:
+
+```
+flatpak override --user --env=GDK_BACKEND=wayland io.github.Techlm77.NowCaption
+```
 
 **Hyprland, Sway and COSMIC.** These desktops don't let sandboxed apps such as Flatpaks dock, by
 design, so there the Flatpak's captions float and the menu has no **Position**. The AppImage docks

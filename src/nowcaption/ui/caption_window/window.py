@@ -18,7 +18,7 @@ from ...style import BOTTOM_GAP, COLOURS, FADE_IN_MS, MIN_WIDTH, PAD_X, PAD_Y, R
 from ...words import has_cjk, tight
 from ..caption_text import CaptionText, StyledLabel
 from ..fonts import JAPANESE, chinese_first, desktop_family
-from . import layer_shell
+from . import layer_shell, x11
 from .docking import Docking
 from .menu import CaptionMenu
 from .pointer import Pointer
@@ -64,6 +64,7 @@ class CaptionWindow(Gtk.ApplicationWindow):
         self.monitor = self.pick_monitor(self.settings.get('monitor'))
         self.box_width = self.width_for(self.monitor)
         self.edge = self.span = self.fitted = None  # see Docking.dock(), on_layout() and fit()
+        self.asked = ()  # on X11, where the window was and where it was asked to go (see remember_place)
         self.docking = Docking(self)  # floating or docked, and moving between them
 
         self.css = Gtk.CssProvider()
@@ -104,6 +105,8 @@ class CaptionWindow(Gtk.ApplicationWindow):
             self.set_resizable(True)  # or the compositor cannot stretch it across the edges it is anchored to
             self.docking.dock()
             self.connect('realize', lambda *a: self.get_surface().connect('layout', self.on_layout))
+        else:
+            self.connect('map', self.on_map)
         self.restyle()
 
         drag = Gtk.GestureDrag()  # primary button
@@ -290,6 +293,40 @@ class CaptionWindow(Gtk.ApplicationWindow):
         self.stage.move(self.x, self.y)
         self.update_input()
 
+    def on_map(self, window) -> None:
+        """Without layer shell, the captions were shown: on X11, above other windows and where they
+        were last, or else near the bottom, out of the way of the windows opened from them."""
+        x11.keep_above(self)
+        self.move_window()
+
+    def move_window(self) -> None:
+        """Without layer shell, the box is the whole window: on X11, move that to the saved place."""
+        here = None if self.layer else x11.position(self)
+        if here and self.monitor:
+            x, y = self.settings.get('x'), self.settings.get('y')
+            geo, (left, top) = self.monitor.get_geometry(), self.clamp(x if x >= 0 else None, y if y >= 0 else None)
+            self.asked = here, (geo.x + left, geo.y + top)
+            x11.move(self, *self.asked[1])
+
+    def remember_place(self) -> None:
+        """Save where the user dragged the captions on X11: the window manager moves them there
+        and does not say where they ended up, so this is called before they are hidden, closed or
+        placed again. Where they were asked to go, or were just before, is not the user's choice."""
+        here = None if self.layer else x11.position(self)
+        if not here or not self.monitor or here in self.asked:
+            return
+        self.asked = (here,)
+        middle = here[0] + self.box_width // 2, here[1] + self.box_height() // 2
+        for monitor in self._monitors:
+            if monitor != self.monitor and monitor.get_geometry().contains_point(*middle):
+                self.monitor = monitor  # dragged to another screen: the box keeps its size there
+                self.settings.set('monitor', monitor.get_connector() or '')
+                self.watch_monitor()
+                break
+        geo = self.monitor.get_geometry()
+        self.settings.set('x', max(0, here[0] - geo.x))
+        self.settings.set('y', max(0, here[1] - geo.y))
+
     def update_input(self) -> None:
         """Only the caption box takes pointer input; the rest of the overlay clicks through."""
         surface = self.get_surface()
@@ -305,6 +342,7 @@ class CaptionWindow(Gtk.ApplicationWindow):
         self.settings.set('x', -1)
         self.settings.set('y', -1)
         self.place()
+        self.move_window()
 
     def reset_size(self) -> None:
         """The floating box's size, or docked, the strip's."""
@@ -369,6 +407,7 @@ class CaptionWindow(Gtk.ApplicationWindow):
         the top or bottom: the strip's rows across the whole edge. Docked at a side: a column of
         its width with as many rows as the strip's height holds."""
         before = self.fitted
+        self.remember_place()
         self.row_height, self.status_height = self.font_heights()
         geo = self.monitor.get_geometry() if self.monitor else None
         if self.edge in ('top', 'bottom'):
@@ -395,6 +434,7 @@ class CaptionWindow(Gtk.ApplicationWindow):
             self.settings.set('y', self.y)
         else:
             self.place(x if x >= 0 else None, y if y >= 0 else None)
+        self.move_window()
         self.fitted = (self.edge, self.caption_height())
         self.render()
 

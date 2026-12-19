@@ -116,7 +116,7 @@ from gi.repository import GIRepository
 GIRepository.Repository.prepend_search_path(sys.argv[2])  # gtk4-layer-shell's
 repo = GIRepository.Repository.get_default()
 for namespace, version in (('Gtk', '4.0'), ('Adw', '1'), ('Gst', '1.0'), ('GstApp', '1.0'),
-                           ('Gtk4LayerShell', '1.0'), ('PangoCairo', '1.0')):
+                           ('Gtk4LayerShell', '1.0'), ('PangoCairo', '1.0'), ('GdkX11', '4.0')):
     repo.require(namespace, version, 0)
 for name in repo.get_loaded_namespaces():
     path = repo.get_typelib_path(name)
