@@ -81,6 +81,7 @@ BuildRequires:  python3-gobject
 BuildRequires:  python3-gobject-cairo
 BuildRequires:  typelib(Adw) = 1
 BuildRequires:  typelib(GLibUnix) = 2.0
+BuildRequires:  typelib(GdkX11) = 4.0
 BuildRequires:  typelib(Graphene) = 1.0
 BuildRequires:  typelib(Gst) = 1.0
 BuildRequires:  typelib(GstApp) = 1.0
@@ -122,6 +123,7 @@ Requires:       libpulse0
 Requires:       python3-gobject-cairo
 Requires:       typelib(Adw) = 1
 Requires:       typelib(GLibUnix) = 2.0
+Requires:       typelib(GdkX11) = 4.0
 Requires:       typelib(Graphene) = 1.0
 Requires:       typelib(Gst) = 1.0
 Requires:       typelib(GstApp) = 1.0

@@ -343,13 +343,18 @@ Changes show in the sample first, and **Apply** uses them.
 ### Desktop notes
 
 **GNOME.** GNOME lets no Wayland app keep its window above others, only X11 apps that ask, so there
-NowCaption runs through XWayland, GNOME's support for X11 apps. To run it on Wayland instead, where
-the captions go behind the window you click unless you press Alt+Space on them and choose
-**Always on Top** each time they appear, start it with `GDK_BACKEND=wayland`. For the Flatpak:
+NowCaption runs through XWayland, GNOME's support for X11 apps. That is the only reason the Flatpak
+has the **x11** permission ("legacy windowing system" in GNOME Software): NowCaption uses it to ask
+for its own window to stay on top and to place it, and other desktops don't need it. X11 gives its
+apps less protection from each other than Wayland does, so you can take the permission away:
 
 ```
-flatpak override --user --env=GDK_BACKEND=wayland io.github.Techlm77.NowCaption
+flatpak override --user --nosocket=x11 --socket=fallback-x11 io.github.Techlm77.NowCaption
 ```
+
+On GNOME the captions then go behind the window you click, unless you press Alt+Space on them and
+choose **Always on Top** each time they appear. For the AppImage and the packages, starting
+NowCaption with `GDK_BACKEND=wayland` does the same.
 
 **Hyprland, Sway and COSMIC.** These desktops don't let sandboxed apps such as Flatpaks dock, by
 design, so there the Flatpak's captions float and the menu has no **Position**. The AppImage docks

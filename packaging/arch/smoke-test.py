@@ -160,8 +160,9 @@ def main():
             layer_shell = False
             print('skip  gtk4-layer-shell is not installed: captions float')
     namespaces = [('Gtk', '4.0'), ('Adw', '1'), ('Gst', '1.0'), ('GstApp', '1.0'), ('Pango', '1.0'),
-                  ('PangoCairo', '1.0'), ('Graphene', '1.0'), ('GLibUnix', '2.0')]
-    libraries = ['libpulse.so.0', 'libfontconfig.so.1']
+                  ('PangoCairo', '1.0'), ('Graphene', '1.0'), ('GLibUnix', '2.0'),
+                  ('GdkX11', '4.0')]  # with libX11, keeps the captions on top on GNOME
+    libraries = ['libpulse.so.0', 'libfontconfig.so.1', 'libX11.so.6']
     if layer_shell:
         namespaces.append(('Gtk4LayerShell', '1.0'))
         libraries.append('libgtk4-layer-shell.so.0')
@@ -176,7 +177,7 @@ def main():
     check(not missing, f'GStreamer elements {", ".join(elements)}' + (f' (missing {missing})' if missing else ''))
     for library in libraries:
         ctypes.CDLL(library)
-    check(True, 'typelibs, PyCairo, libpulse, fontconfig' + (' and gtk4-layer-shell' if layer_shell else '') + ' load')
+    check(True, 'typelibs, PyCairo, libpulse, fontconfig, libX11' + (' and gtk4-layer-shell' if layer_shell else '') + ' load')
     print('PASS')
 
 
