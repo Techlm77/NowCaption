@@ -322,6 +322,8 @@ Changes show in the sample first, and **Apply** uses them.
   desktop (Plasma: **Animation speed** → **Instant**; GNOME: **Reduce Animation**) and NowCaption
   follows.
 - **Floating:** the captions stay wherever you drag them, above all windows, fullscreen ones too.
+  On COSMIC, and in KDE Plasma's X11 session (SteamOS's Desktop Mode), a fullscreen window still
+  covers them.
 - **Docked:** at the top, bottom, left or right, the captions take that strip of the screen like
   a panel, and maximised windows make room for them. Drag the edge between them to resize both.
   Where the captions can dock is under **Docks** in [Tested on](#tested-on).
