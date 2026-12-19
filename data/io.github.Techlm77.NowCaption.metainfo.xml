@@ -70,6 +70,19 @@
     <color type="primary" scheme_preference="dark">#7a5214</color>
   </branding>
   <releases>
+    <release version="1.2.21" date="2026-12-19">
+      <description>
+        <p>
+          On GNOME, the captions now stay on top by themselves, over fullscreen videos too.
+        </p>
+        <ul>
+          <li>On GNOME and Cinnamon the captions stay above other windows, with nothing to set</li>
+          <li>They start near the bottom of the screen there, and come back where you dragged them</li>
+          <li>The Flatpak asks for X11 access: GNOME lets only X11 apps keep a window on top, and
+            NowCaption uses it only to keep its own window there and to place it</li>
+        </ul>
+      </description>
+    </release>
     <release version="1.2.20" date="2026-12-18">
       <description>
         <p>
