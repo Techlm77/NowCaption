@@ -177,7 +177,8 @@ def main():
     check(not missing, f'GStreamer elements {", ".join(elements)}' + (f' (missing {missing})' if missing else ''))
     for library in libraries:
         ctypes.CDLL(library)
-    check(True, 'typelibs, PyCairo, libpulse, fontconfig, libX11' + (' and gtk4-layer-shell' if layer_shell else '') + ' load')
+    shell = ' and gtk4-layer-shell' if layer_shell else ''
+    check(True, f'typelibs, PyCairo, libpulse, fontconfig, libX11{shell} load')
     print('PASS')
 
 

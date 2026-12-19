@@ -28,7 +28,8 @@ if nc:  # GTK and a display are there
 class StartTests(unittest.TestCase):
     def backends(self, desktop):
         """What launch.py tells GTK to use on this desktop; None if it leaves it alone."""
-        with patch.dict(os.environ, {'XDG_CURRENT_DESKTOP': desktop}), patch.object(Gdk, 'set_allowed_backends') as chosen:
+        with (patch.dict(os.environ, {'XDG_CURRENT_DESKTOP': desktop}),
+              patch.object(Gdk, 'set_allowed_backends') as chosen):
             launch.prefer_x11_on_gnome()
         return chosen.call_args.args[0] if chosen.called else None
 
