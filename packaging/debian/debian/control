@@ -76,6 +76,8 @@ Recommends: gir1.2-gtk4layershell-1.0,
             gstreamer1.0-libav,
             libgtk4-layer-shell0,
             pipewire-pulse | pulseaudio,
+# reads .ts and .mpg files too
+Suggests: gstreamer1.0-plugins-bad,
 Description: on-device live captions for desktop audio, apps or the microphone
  NowCaption shows what is being said in videos, calls, streams and games, or
  into the microphone, in a small window that floats over the desktop or docks

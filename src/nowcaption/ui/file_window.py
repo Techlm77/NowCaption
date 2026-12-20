@@ -37,6 +37,13 @@ def left_text(seconds: float) -> str:
     return f'about {hours} h {minutes} min left' if hours else f'about {minutes} min left'
 
 
+def faster(pieces: int) -> str:
+    """What Turbo gains with this many pieces at once: 1.7 times the speed with 2, 2.7 with 4 and 3.6
+    with 6 (a Ryzen 7, English)."""
+    return ('About 3 times faster' if pieces >= 6 else 'About 2.5 times faster' if pieces >= 4 else
+            'About twice as fast' if pieces == 3 else 'About 1.5 times faster')
+
+
 def pill(label: str, *classes: str) -> Gtk.Button:
     """A large round button."""
     return Gtk.Button(label=label, css_classes=['pill', *classes], halign=Gtk.Align.CENTER)
@@ -84,7 +91,7 @@ class FileWindow(Adw.Window):
         group.add(self.language)
         self.turbo = Adw.SwitchRow(title='Turbo', active=self.app.settings.get('file_turbo'))
         cores = engine.turbo_pieces()
-        self.turbo.set_subtitle(f'About 3 times faster, using up to {cores} processor cores instead of 1. Leave it off '
+        self.turbo.set_subtitle(f'{faster(cores)}, using up to {cores} processor cores instead of 1. Leave it off '
                                 'while you play a game or on battery.')
         self.turbo.set_visible(cores > 1)
         group.add(self.turbo)

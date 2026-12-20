@@ -192,6 +192,17 @@ class FileWindowTests(unittest.TestCase):
         self.assertEqual(self.window.times.get_label(), '15:00 of 1:00:00 · less than a minute left')
         self.assertEqual(self.window.line.get_label(), 'Nice to meet you.')
 
+    def test_turbo_promises_what_this_processor_can_give(self):
+        for pieces, gain in ((2, '1.5 times faster'), (3, 'twice as fast'), (4, '2.5 times faster'),
+                             (6, '3 times faster')):
+            with patch.object(file_window.engine, 'turbo_pieces', lambda n=pieces: n):
+                self.window.choose_page()
+            self.assertTrue(self.window.turbo.get_visible())
+            self.assertIn(f'About {gain}, using up to {pieces} processor cores', self.window.turbo.get_subtitle())
+        with patch.object(file_window.engine, 'turbo_pieces', lambda: 1):
+            self.window.choose_page()
+        self.assertFalse(self.window.turbo.get_visible(), 'no Turbo where it would gain nothing')
+
     def test_the_time_left_reads_well(self):
         self.assertEqual([file_window.left_text(s) for s in (5, 59, 61, 240, 3600, 5400)],
                          ['less than a minute left', 'less than a minute left', 'about 1 min left',
