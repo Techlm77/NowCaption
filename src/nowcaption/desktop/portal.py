@@ -32,6 +32,13 @@ def unpack(results: GLib.Variant | dict | None) -> dict:
     return results.unpack() if isinstance(results, GLib.Variant) else dict(results or {})
 
 
+def missing(error: GLib.Error) -> bool:
+    """Whether a call failed because this desktop does not have the portal at all."""
+    return any(error.matches(Gio.dbus_error_quark(), code) for code in (
+        Gio.DBusError.UNKNOWN_INTERFACE, Gio.DBusError.UNKNOWN_METHOD, Gio.DBusError.UNKNOWN_OBJECT,
+        Gio.DBusError.SERVICE_UNKNOWN, Gio.DBusError.NAME_HAS_NO_OWNER))
+
+
 class Portal:
     """Calls to the portal that answer later through a Request object."""
 
@@ -55,7 +62,8 @@ class Portal:
                 on_response: Callable[[int, dict], None]) -> None:
         """Call method with make_args(options), where options already holds a handle_token, and
         pass on_response(code, results) the Response: 0 done, 1 cancelled, 2 failed (also when the
-        call itself fails, with results {'error': message})."""
+        call itself fails, with results {'error': message}, and 'missing' when the desktop has no
+        such portal)."""
         self.register()
         token = f'nowcaption{os.getpid()}_{next(_tokens)}'
         sender = self.bus.get_unique_name()[1:].replace('.', '_')
@@ -84,7 +92,7 @@ class Portal:
             try:
                 handle = bus.call_finish(result).unpack()[0]
             except GLib.Error as e:
-                finish(2, {'error': e.message})
+                finish(2, {'error': e.message, 'missing': missing(e)})
                 return
             if handle != expected and not state['done']:  # portals before 0.9 chose their own path
                 subscribe(handle)

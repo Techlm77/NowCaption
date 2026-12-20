@@ -85,7 +85,7 @@ class FileWindowTests(unittest.TestCase):
         self.addCleanup(patcher.stop)
         self.addCleanup(self.app.settings.set, 'file_turbo', False)
         self.statuses = []
-        had, self.app.window = self.app.window, NS(
+        had, self.app.window = self.app.window, NS(box_height=lambda: 100,
             show_status=lambda text, seconds=None, sticky=False: self.statuses.append(text))
         self.addCleanup(setattr, self.app, 'window', had)
         self.app.open_file_window()
@@ -286,6 +286,25 @@ class FileWindowTests(unittest.TestCase):
         self.assertFalse(self.window.on_drop(None, dropped, 0, 0), 'its subtitles are not saved')
         self.app.file_job.saved = True
         self.assertTrue(self.window.on_drop(None, dropped, 0, 0))
+
+    def test_files_opened_with_nowcaption_start_unless_work_would_be_lost(self):
+        """Issue #17. app.open_media opens the window, or brings it to the front, and hands them over."""
+        toasts = []
+        files = [Gio.File.new_for_path(f'/films/{n}.mkv') for n in 'ab']
+        with patch.object(self.window.toasts, 'add_toast', lambda toast: toasts.append(toast.get_title())):
+            self.app.open_media(files[:1])
+            self.assertEqual((len(FakeTranscriber.made), toasts), (1, []))
+            self.assertEqual(self.page(), 'running')
+            self.app.open_media(files[1:])
+            self.assertEqual(toasts.pop(), 'Still working on another file')
+            self.send(FakeTranscriber.made[-1], 'done', LINES)
+            self.app.open_media(files[1:])
+            self.assertEqual(toasts.pop(), 'Save these subtitles first, then open the next')
+            self.assertEqual(len(FakeTranscriber.made), 1)
+            self.app.file_job.saved = True
+            self.app.open_media(files)
+            self.assertEqual(toasts.pop(), 'One file at a time: only the first was opened')
+            self.assertEqual(len(FakeTranscriber.made), 2)
 
     def test_closing_asks_first_while_a_file_is_worked_on_or_unsaved(self):
         made = self.start()

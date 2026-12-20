@@ -92,6 +92,9 @@ class Autostart:
         """Ask the Background portal (in the Flatpak); done(on, message) gets its answer."""
         def answered(code, results):
             results = unpack(results)
+            if results.get('missing'):
+                return done(False, 'This desktop has no setting for Flatpak apps. Add this command to the programs '
+                                   f'it starts at login: flatpak run {self.app_id}')
             if code != 0:
                 message = 'Not changed.' if code == CANCELLED else \
                     f"The desktop did not allow it: {results.get('error') or 'no reason given'}"

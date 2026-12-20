@@ -40,19 +40,46 @@ class LaunchTests(unittest.TestCase):
     def setUpClass(cls):
         cls.app = shared_app()
 
-    def launch(self, *names, running=False):
-        """What the app does for a launch with these options; running: the captions are up."""
+    def launch(self, *names, running=False, files=()):
+        """What the app does for a launch with these options and files; running: the captions are up."""
         options = nc.GLib.VariantDict.new(None)
         for name in names:
             options.insert_value(name, nc.GLib.Variant('b', True))
+        if files:
+            named = [os.fsencode(f) + b'\0' for f in files]
+            options.insert_value(nc.GLib.OPTION_REMAINING, nc.GLib.Variant('aay', named))
         done = []
         self.app.window = NS() if running else None
         self.addCleanup(setattr, self.app, 'window', None)
         activate = patch.object(self.app, 'activate', lambda: done.append('activate'))
         action = patch.object(self.app, 'activate_action', lambda name, value: done.append(name))
-        with activate, action:
-            self.assertEqual(commands.on_command_line(self.app, NS(get_options_dict=lambda: options)), 0)
+        opened = patch.object(self.app, 'open_media', lambda files: done.append(files))
+        line = NS(get_options_dict=lambda: options, create_file_for_arg=lambda name: f'file:{name}')
+        with activate, action, opened:
+            self.assertEqual(commands.on_command_line(self.app, line), 0)
         return done
+
+    def test_a_file_opens_in_subtitles_from_a_file(self):
+        """Issue #17: "Open with" in a file manager."""
+        name = 'یک فیلم & more.mp4'
+        self.assertEqual(self.launch(files=[name]), ['activate', [f'file:{name}']])
+        self.assertEqual(self.launch(files=[name, 'b.mkv'], running=True), [[f'file:{name}', 'file:b.mkv']])
+
+    def test_a_file_leaves_hidden_captions_hidden(self):
+        shown = []
+        with patch.object(self.app, 'toggle_captions', lambda: shown.append(1)), patch.object(self.app, 'hidden', True):
+            self.launch(files=['a.mp4'], running=True)
+            self.assertEqual(shown, [])
+            self.launch('transcript', running=True)
+            self.assertEqual(shown, [1])
+
+    def test_the_desktop_file_takes_files_but_never_claims_them(self):
+        """With MimeType, NowCaption became what a double-click opens videos with wherever no player was
+        chosen: the first in the alphabet is, and any Flatpak before the system's own apps."""
+        desktop = nc.GLib.KeyFile()
+        desktop.load_from_file(str(ROOT / 'data' / f'{settings.APP_ID}.desktop'), nc.GLib.KeyFileFlags.NONE)
+        self.assertEqual(desktop.get_string('Desktop Entry', 'Exec'), 'nowcaption %F')
+        self.assertNotIn('MimeType', desktop.get_keys('Desktop Entry')[0])
 
     def test_a_plain_launch_starts_or_shows_the_captions_as_before(self):
         self.assertEqual(self.launch(), ['activate'])
@@ -99,7 +126,7 @@ AGAIN = 'import sys; from nowcaption import app as nc; sys.exit(nc.NowCaption().
 codes = []
 
 def launches():
-    for args in (['--transcript'], ['--options'], [], ['--quit']):
+    for args in (['--transcript'], ['--options'], [], ['a film.mp4'], ['--quit']):
         try:
             codes.append(subprocess.run([sys.executable, '-c', AGAIN, *args], timeout=20).returncode)
         except subprocess.TimeoutExpired:
@@ -120,6 +147,7 @@ def quit(self):
 nc.NowCaption.on_activate = started
 nc.NowCaption.open_transcript = lambda self: print('transcript', flush=True)
 nc.NowCaption.open_options = lambda self: print('options', flush=True)
+nc.NowCaption.open_media = lambda self, files: print(files[0].get_basename().replace(' ', '_'), flush=True)
 quitting.Quitting.request_quit = quit
 app = nc.NowCaption()
 app.fullscreen_watch.bus = None
@@ -164,8 +192,8 @@ class RunningInstanceTests(unittest.TestCase):
             except subprocess.TimeoutExpired:  # the bus and every NowCaption on it go too
                 os.killpg(run.pid, signal.SIGKILL)
                 out, err = run.communicate()
-        self.assertEqual(out.split(), ['activate', 'transcript', 'options', 'activate', 'quit', '0', '0', '0', '0'],
-                         err)
+        self.assertEqual(out.split(), ['activate', 'transcript', 'options', 'activate', 'a_film.mp4', 'quit',
+                                       '0', '0', '0', '0', '0'], err)
         self.assertEqual(run.returncode, 0, err)
 
 

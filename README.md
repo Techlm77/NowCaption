@@ -307,8 +307,11 @@ Changes show in the sample first, and **Apply** uses them.
   files are yours to use however you like.
 - **Subtitles from a file** (under **More options… → Tools**): choose a video or sound file (MP4,
   MKV, MP3 and others), or drop it on the window, and save its subtitles as SRT or WebVTT. It isn't
-  played, and it never leaves your computer. An hour of English takes about 4 minutes on one processor core, or about a minute with
-  **Turbo**, which uses up to 6 cores (measured on a Ryzen 7); leave Turbo off while you play a game.
+  played, and it never leaves your computer. An hour of English takes about 4 minutes on one
+  processor core, or about a minute with **Turbo**, which uses up to 6 cores (measured on a Ryzen 7);
+  leave Turbo off while you play a game. From 1.2.24, you can also right-click a file in your file
+  manager, then **Open with**, and choose NowCaption from the list of other apps. NowCaption never
+  makes itself the app that opens your videos.
 - **History:** kept for 7 days, then deleted (or 1, 30 or 90 days, or until you delete it, under
   **More options… → Transcripts**). It stays on your computer, readable only by you, in
   `~/.var/app/io.github.Techlm77.NowCaption/data/nowcaption/history` (Flatpak) or
@@ -380,10 +383,11 @@ On GNOME the captions then go behind the window you click, unless you press Alt+
 choose **Always on Top** each time they appear. For the AppImage and the packages, starting
 NowCaption with `GDK_BACKEND=wayland` does the same.
 
-**Hyprland, Sway and COSMIC.** These desktops don't let sandboxed apps such as Flatpaks dock, by
-design, so there the Flatpak's captions float and the menu has no **Position**. The AppImage docks
-out of the box. To let the Flatpak dock, run this, then log out and back in (it also lets
-NowCaption see the screen and type into other windows, as the AppImage can):
+**Hyprland, Sway, COSMIC and labwc.** These desktops don't let sandboxed apps such as Flatpaks dock, by
+design, so there the Flatpak's captions float and the menu has no **Position**. On labwc they also go
+behind the window you click. The AppImage docks out of the box. To let the Flatpak dock and stay on
+top, run this, then log out and back in (it also lets NowCaption see the screen and type into other
+windows, as the AppImage can):
 
 ```
 flatpak override --user --nosocket=wayland --filesystem=xdg-run/$WAYLAND_DISPLAY io.github.Techlm77.NowCaption

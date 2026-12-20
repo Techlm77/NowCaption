@@ -210,6 +210,11 @@ class NowCaption(Adw.Application):
             self.file_window.connect('close-request', self.on_file_window_closed)
         self.file_window.present()
 
+    def open_media(self, files: list) -> None:
+        """Make subtitles from the first of these files (Gio.File), given to NowCaption by a file manager."""
+        self.open_file_window()
+        self.file_window.take(files)
+
     def on_file_window_closed(self, window):
         """Subtitles from a file is closing, unless it still has something to ask: its file is let go."""
         if window.keep_open():

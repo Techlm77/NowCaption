@@ -5,13 +5,16 @@ autostart file. Needs PyGObject.
 import os
 import tempfile
 import unittest
+from types import SimpleNamespace as NS
 from unittest.mock import patch
 
 import support.sandbox  # noqa: F401 - private XDG folders and a quiet log for this process
 from support.gtk import SKIP, nc
 
 if nc:  # GTK is there
-    from nowcaption.desktop import autostart
+    from gi.repository import Gio
+
+    from nowcaption.desktop import autostart, portal
 else:
     autostart = None
 
@@ -35,6 +38,31 @@ class AutostartTests(unittest.TestCase):
             auto.set(False, lambda on, message: results.append((on, message)))
             self.assertFalse(auto.path().exists())
             self.assertEqual(results, [(True, ''), (False, '')])
+
+    def ask(self, code, results):
+        """What the Flatpak's switch is told when the portal answers so."""
+        told = []
+        portal = NS(request=lambda interface, method, make_args, on_response: on_response(code, results))
+        with patch.object(autostart, 'in_flatpak', lambda: True):
+            autostart.Autostart(portal, 'io.github.Techlm77.NowCaption').set(True, lambda *news: told.append(news))
+        return told[0]
+
+    def test_a_desktop_without_the_portal_gets_advice_not_an_error_from_d_bus(self):
+        """labwc, Sway and others, seen in the lab with 1.2.23."""
+        on, message = self.ask(2, {'error': 'GDBus.Error:org.freedesktop.DBus.Error.UnknownMethod: No such interface',
+                                   'missing': True})
+        self.assertFalse(on)
+        self.assertIn('flatpak run io.github.Techlm77.NowCaption', message)
+        self.assertNotIn('GDBus', message)
+        self.assertEqual(self.ask(2, {'error': 'busy', 'missing': False}),
+                         (False, 'The desktop did not allow it: busy'))
+        self.assertEqual(self.ask(0, {'autostart': True}), (True, ''))
+
+    def test_only_an_unknown_portal_counts_as_missing(self):
+        error = autostart.GLib.Error.new_literal
+        for code, missing in ((Gio.DBusError.UNKNOWN_METHOD, True), (Gio.DBusError.UNKNOWN_INTERFACE, True),
+                              (Gio.DBusError.ACCESS_DENIED, False), (Gio.DBusError.TIMEOUT, False)):
+            self.assertEqual(portal.missing(error(Gio.dbus_error_quark(), 'x', code)), missing, code)
 
 
 if __name__ == '__main__':

@@ -12,7 +12,7 @@ from gi.repository import Adw, Gdk, Gio, GLib, Gtk, Pango
 from .. import engine
 from ..words import has_cjk
 from .fonts import JAPANESE_FAMILY, chinese_families, line_family
-from .screen_fit import fit_height
+from .screen_fit import captions_room, fit_height
 from .weak import weakly
 
 ABOUT = ('Choose a video or sound file, or drop one here. NowCaption listens to it on this computer, much faster '
@@ -63,7 +63,7 @@ class FileWindow(Adw.Window):
     def __init__(self, app) -> None:
         """app: the NowCaption application: its settings, its languages and the file's subtitles."""
         super().__init__(application=app, title='Subtitles from a file', default_width=560)
-        fit_height(self, 640)  # each page scrolls, so on a short screen the window can be shorter
+        fit_height(self, 640, captions_room(app))  # each page scrolls, so on a short screen it can be shorter
         self.app, self.sure = app, False  # sure: the user agreed to close it all the same
         self.codes = []  # the languages listed, in their order
         self.primary = {}  # each page's main button, which Enter presses
@@ -273,6 +273,18 @@ class FileWindow(Adw.Window):
             return False
         self.start(files[0])
         return True
+
+    def take(self, files: list[Gio.File]) -> None:
+        """Files opened with NowCaption: start on the first, unless another is being worked on or its
+        subtitles are not saved yet, and say so."""
+        if self.unfinished():
+            running = self.app.file_job.state == 'running'
+            title = 'Still working on another file' if running else 'Save these subtitles first, then open the next'
+        else:
+            self.start(files[0])
+            title = 'One file at a time: only the first was opened' if len(files) > 1 else ''
+        if title:
+            self.toasts.add_toast(Adw.Toast(title=title))
 
     def start(self, f: Gio.File) -> None:
         """Make subtitles from this file, if it is on this computer: NowCaption never fetches one."""

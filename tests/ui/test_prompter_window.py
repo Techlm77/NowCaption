@@ -124,7 +124,7 @@ class PrompterTests(unittest.TestCase):
         self.addCleanup(app.prompter.keep, '')
         self.toggles = []
         had = app.window, app.hidden
-        app.window, app.hidden = NS(), False
+        app.window, app.hidden = NS(box_height=lambda: 100), False
 
         def toggle():
             app.prompter.hid = False  # as app.toggle_captions

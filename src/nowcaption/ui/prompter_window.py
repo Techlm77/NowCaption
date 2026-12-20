@@ -14,7 +14,7 @@ from .. import engine
 from ..style import COLOURS, PROMPTER_SIZES, PROMPTER_SPEED, PROMPTER_SPEEDS
 from ..words import has_cjk, units
 from .prompter_view import ScriptView
-from .screen_fit import fit_height
+from .screen_fit import captions_room, fit_height
 from .weak import weakly
 
 KEEP_S = 2           # the script is kept this long after the last key, in case the computer goes off
@@ -40,7 +40,7 @@ class PrompterWindow(Adw.Window):
     def __init__(self, app) -> None:
         """app: the NowCaption application: its settings, its languages and the teleprompter."""
         super().__init__(application=app, title='Teleprompter', default_width=920)
-        fit_height(self, 680)
+        fit_height(self, 680, captions_room(app))  # or they cover Start reading on a small screen
         self.app, self.codes, self.moved, self.bars_id, self.keep_id = app, [], None, None, None
         self.speed_labels = []  # each with what comes after the number
         self.heading = Adw.WindowTitle(title='Teleprompter')
