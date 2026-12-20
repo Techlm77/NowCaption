@@ -8,8 +8,9 @@ from .file_subtitles import FileSubtitles
 from .history import History
 from .languages import Languages
 from .listening import Listening
+from .prompter import Prompter
 from .quitting import Quitting, quit_on_signals
 from .saving import Saving
 
-__all__ = ['actions', 'commands', 'Appearance', 'FileSubtitles', 'History', 'Languages', 'Listening', 'Quitting',
-           'quit_on_signals', 'Saving']
+__all__ = ['actions', 'commands', 'Appearance', 'FileSubtitles', 'History', 'Languages', 'Listening', 'Prompter',
+           'Quitting', 'quit_on_signals', 'Saving']

@@ -13,7 +13,7 @@ from contextlib import contextmanager
 import gi
 
 gi.require_version('Gtk', '4.0')
-from gi.repository import Gtk
+from gi.repository import GLib, Gtk
 
 try:
     gi.require_version('GdkX11', '4.0')
@@ -23,7 +23,8 @@ except (ValueError, ImportError):  # GTK built without X11
 
 CLIENT_MESSAGE, FORMAT = 33, 32  # Xlib's ClientMessage, its data as longs
 TO_WINDOW_MANAGER = 1 << 20 | 1 << 19  # SubstructureRedirectMask | SubstructureNotifyMask
-ADD, FROM_APPLICATION = 1, 1  # _NET_WM_STATE_ADD and the source, in the EWMH specification
+REMOVE, ADD, FROM_APPLICATION = 0, 1, 1  # _NET_WM_STATE_REMOVE, _ADD and the source, in the EWMH specification
+QUIET_MS = 800  # long enough for the window manager to have shown the window
 
 log = logging.getLogger(__name__)
 
@@ -80,8 +81,8 @@ def connection(window: Gtk.Window) -> Iterator[tuple | None]:
         x.XCloseDisplay(display)  # sends what was asked first
 
 
-def keep_above(window: Gtk.Window) -> None:
-    """Keep window above others. Window managers forget this once it is hidden: ask each time it shows."""
+def change_state(window: Gtk.Window, change: int, state: bytes) -> None:
+    """Ask the window manager to ADD one of the _NET_WM_STATE_ states to window, or REMOVE it."""
     with connection(window) as connected:
         if not connected:
             return
@@ -89,8 +90,35 @@ def keep_above(window: Gtk.Window) -> None:
         event = Event()
         event.client.type, event.client.window, event.client.format = CLIENT_MESSAGE, xid, FORMAT
         event.client.message_type = x.XInternAtom(display, b'_NET_WM_STATE', False)
-        event.client.data[:] = [ADD, x.XInternAtom(display, b'_NET_WM_STATE_ABOVE', False), 0, FROM_APPLICATION, 0]
+        event.client.data[:] = [change, x.XInternAtom(display, b'_NET_WM_STATE_' + state, False), 0,
+                                FROM_APPLICATION, 0]
         x.XSendEvent(display, x.XDefaultRootWindow(display), False, TO_WINDOW_MANAGER, ctypes.byref(event))
+
+
+def keep_above(window: Gtk.Window) -> None:
+    """Keep window above others. Window managers forget this once it is hidden: ask each time it shows."""
+    change_state(window, ADD, b'ABOVE')
+
+
+def show_quietly(window: Gtk.Window) -> None:
+    """Show window, hidden until now, without taking the keyboard from the window that has it: there,
+    keys meant for that one, Alt+F4 among them, would go to the captions. A window manager shows one
+    that nobody used (user time 0) that way, but GNOME then says "NowCaption" is ready, as for any
+    window that waits for attention, unless it is kept off the taskbar meanwhile."""
+    surface = window.get_surface()
+    if GdkX11 is None or not isinstance(surface, GdkX11.X11Surface):
+        window.set_visible(True)
+        return
+    surface.set_user_time(0)
+    surface.set_skip_taskbar_hint(True)
+    window.set_visible(True)
+
+    def shown():
+        if window.get_surface() is surface:  # not closed meanwhile
+            change_state(window, REMOVE, b'DEMANDS_ATTENTION')
+            surface.set_skip_taskbar_hint(False)
+        return GLib.SOURCE_REMOVE
+    GLib.timeout_add(QUIET_MS, shown)
 
 
 def move(window: Gtk.Window, left: int, top: int) -> None:

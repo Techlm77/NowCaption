@@ -19,6 +19,7 @@ from .memory import release_free_memory
 from .models import load_models
 from .profanity import ProfanityFilter, profanity_filter
 from .sounds import SoundTagger, label, sound_model_dir
+from .transcript import NoTranscript
 
 if TYPE_CHECKING:  # for annotations only
     from pathlib import Path
@@ -69,14 +70,16 @@ class RecognitionWorker(threading.Thread):
 
     def __init__(self, on_event: Callable[[str, object], None], load: Callable[[], tuple] | None = None,
                  on_trace: Callable[[str], None] | None = None, pack: Pack | None = None,
-                 tagger: Callable[..., SoundTagger] | None = None) -> None:
+                 tagger: Callable[..., SoundTagger] | None = None, keep: bool = True) -> None:
         """load() returns (recognizer, punctuation or None) for the language in self.pack; by default
         models.load_models. on_trace(text), for benchmarks only, receives the complete raw text
         after each caption. pack: the language pack to caption with, None for English. tagger:
-        makes the SoundTagger for sound labels (tests pass a fake), given on_sounds and on_failed."""
+        makes the SoundTagger for sound labels (tests pass a fake), given on_sounds and on_failed.
+        keep: whether what is said is kept as the session's transcript; if not, it is written nowhere."""
         super().__init__(name='nowcaption-recognition', daemon=True)
         self.on_event = on_event
         self.on_trace = on_trace  # optional complete-text trace, used only by benchmarks
+        self.keep = keep
         self.pack = pack  # read by load(): the language whose model loads next
         self.load = load or (lambda: load_models(lambda m: self.on_event('warning', m), self.pack))
         self.inbox = deque()  # ordered commands and at most MAX_BACKLOG audio blocks
@@ -267,6 +270,8 @@ class RecognitionWorker(threading.Thread):
                 loaded = self._load()
         if loaded and self.captioner:  # finish() needs no native stream, so a failed one does not matter
             self._safely(self.captioner.finish)  # the last words reach the session's history
+        self.captioner = self.models = None  # whoever still holds this thread holds no model
+        release_free_memory()
 
     def _next(self):
         """Wait for the next command or audio block: (kind, value, discontinuity), or None once
@@ -356,9 +361,10 @@ class RecognitionWorker(threading.Thread):
         self.stream_gen += 1
         rec, punct = self.models
         old = self.captioner
+        store = old.store if old else None if self.keep else NoTranscript()
         new = Captioner(rec, punct, on_update=self._caption,
                         on_warning=lambda m: self.on_event('warning', m),
-                        store=old.store if old else None, keep_raw=self.on_trace is not None,
+                        store=store, keep_raw=self.on_trace is not None,
                         fixes=self.fixes, cased=self.pack is not None and self.pack.cased,
                         profanity=self.profanity_filter(),
                         tight=self.pack is not None and tight(self.pack.language))

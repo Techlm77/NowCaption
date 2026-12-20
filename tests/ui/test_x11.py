@@ -70,7 +70,8 @@ class X11WindowTests(unittest.TestCase):
         return geo.x + (geo.width - w.box_width) // 2, geo.y + geo.height - w.box_height() - BOTTOM_GAP
 
     def requests(self, action):
-        """The _NET_WM_STATE requests the window manager gets while action runs: (window, data)."""
+        """The _NET_WM_STATE requests the window manager gets while action runs, as (window, data),
+        and the data of the two that NowCaption makes: to stay above, and to want no attention."""
         x = x11.xlib()
         x.XSelectInput.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_long]
         x.XSync.argtypes = x.XPending.argtypes = [ctypes.c_void_p]
@@ -79,7 +80,8 @@ class X11WindowTests(unittest.TestCase):
         display = x.XOpenDisplay(Gdk.Display.get_default().get_name().encode())
         self.addCleanup(x.XCloseDisplay, display)
         state = x.XInternAtom(display, b'_NET_WM_STATE', False)
-        above = x.XInternAtom(display, b'_NET_WM_STATE_ABOVE', False)
+        above, attention = (x.XInternAtom(display, b'_NET_WM_STATE_' + name, False)
+                            for name in (b'ABOVE', b'DEMANDS_ATTENTION'))
         x.XSelectInput(display, x.XDefaultRootWindow(display), 1 << 19)  # SubstructureNotifyMask
         x.XSync(display, False)
         action()
@@ -89,14 +91,42 @@ class X11WindowTests(unittest.TestCase):
             x.XNextEvent(display, ctypes.byref(event))
             if event.client.type == x11.CLIENT_MESSAGE and event.client.message_type == state:
                 found.append((event.client.window, list(event.client.data)))
-        return found, [x11.ADD, above, 0, x11.FROM_APPLICATION, 0]
+        return found, [x11.ADD, above, 0, x11.FROM_APPLICATION, 0], [x11.REMOVE, attention, 0, x11.FROM_APPLICATION, 0]
 
     def test_asks_to_stay_above_each_time_the_captions_show(self):
         for _ in range(2):  # window managers forget it when the window is hidden
-            found, wanted = self.requests(self.show)
+            found, wanted, _ = self.requests(self.show)
             self.assertIn((self.window.get_surface().get_xid(), wanted), found)
             self.window.set_visible(False)
             self.settle()
+
+    def test_shown_again_without_taking_the_keyboard_or_asking_for_attention(self):
+        """After the teleprompter's Back, Alt+F4 went to the captions on GNOME, and NowCaption quit."""
+        self.show()
+        self.window.set_visible(False)
+        self.settle()
+        asked = []
+        surface = self.window.get_surface()
+        mapped = self.window.connect('map', lambda window: asked.append('shown'))
+        self.addCleanup(self.window.disconnect, mapped)
+        with (patch.object(type(surface), 'set_user_time', lambda s, t: asked.append(('used', t))),
+              patch.object(type(surface), 'set_skip_taskbar_hint', lambda s, skip: asked.append(('skip', skip))),
+              patch.object(x11, 'QUIET_MS', 50)):
+            found, above, calm = self.requests(lambda: (self.window.show_again(), self.settle()))
+        self.assertEqual(asked, [('used', 0), ('skip', True), 'shown', ('skip', False)])
+        data = [data for _, data in found]
+        self.assertIn(above, data)
+        self.assertIn(calm, data[data.index(above):])
+
+    def test_shown_again_and_closed_at_once(self):
+        self.show()
+        self.window.set_visible(False)
+        with patch.object(x11, 'QUIET_MS', 20):
+            self.window.show_again()
+            self.window.disconnect_monitors()
+            self.window.destroy()
+            self.settle()
+        self.window = self.app.window = caption_window.CaptionWindow(self.app)  # for tearDown
 
     def test_starts_near_the_bottom_and_new_captions_leave_it_there(self):
         self.show()

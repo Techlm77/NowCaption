@@ -143,7 +143,7 @@ def app_with_fakes():
     a.closing = False
     a.hidden = False
     a.shortcuts = None
-    a.transcript = a.file_window = None
+    a.transcript = a.file_window = a.prompter_window = None
     a.started = 1792760700.0
     a.listening = collaborator('Listening', a, worker=None, ready=False, paused=False, source_gen=0, ui_gen=0,
                                capture_failures=0, recognition_failures=0, retry_id=None,
@@ -158,6 +158,7 @@ def app_with_fakes():
     a.languages.on_switched = lambda pack: a.languages.events.append(('language', pack))
     a.languages.on_switch_failed = lambda pack, message: a.languages.events.append(('language-error', pack, message))
     a.file_subtitles = NS(stop=lambda: None, threads_finished=lambda timeout: True)  # no file is being worked on
+    a.prompter = NS(stop=lambda: None, threads_finished=lambda timeout: True)  # nor is a script being read
     a.fullscreen_watch = NS(stop=lambda sync=False: None)  # the KWin script is not these tests' business
     a.panel_float = NS(stop=lambda: None, dock=lambda edge, output='': None)  # nor are Plasma's panels
     return a

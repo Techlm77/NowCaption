@@ -29,7 +29,7 @@ if nc:  # GTK and a display are there
     from nowcaption.ui.options import captions, languages, rows, word_fixes
     from nowcaption.ui.preview import Preview
 
-PAGES = ['Captions', 'Languages', 'Look', 'Word fixes', 'Transcripts', 'Start and shortcuts']
+PAGES = ['Captions', 'Languages', 'Look', 'Word fixes', 'Transcripts', 'Tools', 'Start and shortcuts']
 
 
 def find(widget, kind):
@@ -188,13 +188,32 @@ class OptionsWindowFixTests(OptionsCase):
 
 @unittest.skipIf(nc is None, SKIP)
 class OptionsSidebarTests(OptionsCase):
-    """1.2.5: More options had become one long page. Its options are now in six pages, chosen in
+    """1.2.5: More options had become one long page. Its options are now in pages, chosen in
     a sidebar, with Apply in the page's header; on a narrow window the two take turns."""
 
     def page_rows(self, name):
         """The titles of the rows on a page, group by group."""
         return [[row.get_title() for row in find(group, nc.Adw.PreferencesRow)]
                 for group in find(self.window.pages[name], nc.Adw.PreferencesGroup)]
+
+    def test_a_tool_opens_in_its_own_window_at_once(self):
+        opened, page = [], self.window.pages['tools']
+        theme = nc.Gtk.IconTheme.get_for_display(self.window.get_display())
+        for row in find(page, nc.Adw.ActionRow):
+            button = row.get_activatable_widget()
+            name = button.get_action_name().removeprefix('app.')
+            handler = self.app.lookup_action(name).connect('activate', lambda action, value: opened.append(
+                action.get_name()))
+            with patch.object(self.app, 'open_prompter'), patch.object(self.app, 'open_file_window'):
+                button.emit('clicked')
+            self.app.lookup_action(name).disconnect(handler)
+            icon = next(find(row, nc.Gtk.Image)).get_icon_name()
+            self.assertTrue(theme.has_icon(icon), icon)
+        self.assertEqual(opened, ['teleprompter', 'file-subtitles'])
+        self.assertEqual(page.changed(), {}, 'nothing here waits for Apply')
+        for name in ('prompter_window', 'file_window'):  # the actions hold the methods they were made with
+            if getattr(self.app, name):
+                getattr(self.app, name).close()
 
     def test_the_sidebar_lists_the_pages_and_the_window_opens_on_captions(self):
         listbox = self.window.list
@@ -295,6 +314,7 @@ class OptionsSidebarTests(OptionsCase):
         self.assertEqual(self.page_rows('transcripts'), [['Keep transcripts for'], []])
         self.assertIn('A shorter time deletes the older ones',
                       list(find(self.window.pages['transcripts'], nc.Adw.PreferencesGroup))[1].get_description())
+        self.assertEqual(self.page_rows('tools'), [['Teleprompter', 'Subtitles from a file']])
         self.assertEqual(self.page_rows('start')[0], ['Start when you log in', 'Keyboard shortcuts', 'Change the keys'])
         self.assertIn('--toggle', list(find(self.window.pages['start'], nc.Adw.PreferencesGroup))[1].get_description())
         keep = self.dropdowns()['history-days']

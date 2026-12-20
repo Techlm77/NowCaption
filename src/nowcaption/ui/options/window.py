@@ -19,10 +19,12 @@ from .languages import LanguagesPage
 from .look import LookPage
 from .page import OptionsPage
 from .start import StartPage
+from .tools import ToolsPage
 from .transcripts import TranscriptsPage
 from .word_fixes import WordFixesPage
 
-PAGES = (CaptionsPage, LanguagesPage, LookPage, WordFixesPage, TranscriptsPage, StartPage)  # the sidebar's order
+# the sidebar's order
+PAGES = (CaptionsPage, LanguagesPage, LookPage, WordFixesPage, TranscriptsPage, ToolsPage, StartPage)
 NOTE = 'Changes show in the sample first. Press Apply to use them.'
 # The groups' headings are small and grey, as in the design, and a page chosen in the sidebar
 # shows at once, its row's highlight too. .repaint gives the window a background that looks the
@@ -48,10 +50,10 @@ def keep(split: Adw.NavigationSplitView) -> bool:
 
 
 class OptionsWindow(Adw.Window):
-    """More options: Captions, Languages, Look, Word fixes, Transcripts, and Start and shortcuts.
+    """More options: Captions, Languages, Look, Word fixes, Transcripts, Tools, and Start and shortcuts.
     Choices show on their page (the font and new words in the Look page's sample) and reach the
-    captions only with Apply; closing without it drops them. Downloads, word fixes, starting at
-    login and the shortcuts are not choices to compare, so they happen at once."""
+    captions only with Apply; closing without it drops them. Downloads, word fixes, the
+    tools, starting at login and the shortcuts are not choices to compare, so they happen at once."""
 
     WIDTH, HEIGHT = 820, 640  # px, at first; the pages scroll, so a short screen can have it shorter
     NARROW = 'max-width: 700sp'  # narrower than this, the sidebar and the page take turns

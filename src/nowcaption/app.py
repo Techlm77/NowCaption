@@ -24,6 +24,7 @@ from .control import (
     History,
     Languages,
     Listening,
+    Prompter,
     Quitting,
     Saving,
     actions,
@@ -43,7 +44,7 @@ from .desktop import (
     portal_for,
 )
 from .settings import APP_ID, Settings
-from .ui import CaptionWindow, FileWindow, OptionsWindow, TranscriptWindow, about_window
+from .ui import CaptionWindow, FileWindow, OptionsWindow, PrompterWindow, TranscriptWindow, about_window
 
 LOG = logging.getLogger(__name__)
 
@@ -65,6 +66,7 @@ class NowCaption(Adw.Application):
         self.transcript = None  # the transcript window, while it is open
         self.options = None  # the More options window, while it is open
         self.file_window = None  # the Subtitles from a file window, while it is open
+        self.prompter_window = None  # the teleprompter's window, while it is open
         self.fullscreen_watch = FullscreenWatch(APP_ID)
         self.keyboard_return = KeyboardReturn(self.fullscreen_watch)  # KDE: after the captions' menu
         self.panel_float = PanelFloat(self.settings)
@@ -79,6 +81,7 @@ class NowCaption(Adw.Application):
         self.appearance = Appearance(self)
         self.languages = Languages(self)
         self.file_subtitles = FileSubtitles(self)
+        self.prompter = Prompter(self)
         self.connect('command-line', commands.on_command_line)
         self.connect('activate', self.on_activate)
         self.connect('shutdown', self.on_shutdown)
@@ -131,6 +134,9 @@ class NowCaption(Adw.Application):
             self.shortcuts.stop()
         self.languages.stop()
         self.file_subtitles.stop()
+        if self.prompter_window:
+            self.prompter.keep(self.prompter_window.script())
+        self.prompter.stop()
         self.listening.stop()
 
     def do_dbus_register(self, connection, object_path):
@@ -162,6 +168,7 @@ class NowCaption(Adw.Application):
         window = self.window
         if not window:
             return
+        self.prompter.hid = False  # the teleprompter leaves them as the user now puts them
         self.hidden = not self.hidden
         if self.hidden:
             window.popover.popdown()
@@ -169,7 +176,7 @@ class NowCaption(Adw.Application):
             window.set_visible(False)
             self.panel_float.dock(None)  # a hidden strip does not touch the panels
         else:
-            window.present()
+            window.show_again()
             window.touch_panels()
 
     def open_options(self) -> None:
@@ -209,6 +216,20 @@ class NowCaption(Adw.Application):
             return True
         self.file_window = None
         self.file_subtitles.cancel()
+        return False
+
+    def open_prompter(self) -> None:
+        """Open the teleprompter, or bring it to the front."""
+        if self.prompter_window is None:
+            self.prompter_window = PrompterWindow(self)
+            self.prompter_window.connect('close-request', self.on_prompter_closed)
+        self.prompter_window.present()
+
+    def on_prompter_closed(self, window):
+        """The teleprompter is closing: the script is kept, and nothing listens any more."""
+        self.prompter.keep(window.script())
+        self.prompter_window = None
+        self.prompter.stop()
         return False
 
     def about(self) -> None:
@@ -342,15 +363,40 @@ class NowCaption(Adw.Application):
         """Ask where to save the file's subtitles ('srt' or 'vtt'), and save them there."""
         self.file_subtitles.save(kind)
 
+    def prompter_script(self) -> str:
+        """The teleprompter's script as it was last left."""
+        return self.prompter.script()
+
+    def keep_prompter_script(self, script: str) -> None:
+        """Keep the teleprompter's script for next time."""
+        self.prompter.keep(script)
+
+    def start_prompter(self, script: str, language: str) -> None:
+        """Keep this script, and follow it as it is read aloud in this language."""
+        self.prompter.keep(script)
+        self.prompter.start(script, language)
+
+    def pause_prompter(self, paused: bool) -> None:
+        """Stop following the script but keep the place, or go on."""
+        self.prompter.set_paused(paused)
+
+    def move_prompter(self, place: int) -> None:
+        """Go on from this word of the script."""
+        self.prompter.move(place)
+
+    def stop_prompter(self) -> None:
+        """Stop following the script."""
+        self.prompter.stop()
+
     def quit(self) -> bool:
         """Every quit fades the caption box out first (see Quitting.quit), including PyGObject's
         Ctrl+C fallback, which calls app.quit()."""
         return self.quitting.quit()
 
     def threads_finished(self, timeout: float) -> bool:
-        """After the main loop: whether the worker, the capture and a file's transcriber left native
-        code in time (see Listening.threads_finished)."""
-        finished = self.file_subtitles.threads_finished(timeout)
+        """After the main loop: whether the worker, the capture, a file's transcriber and the
+        teleprompter left native code in time (see Listening.threads_finished)."""
+        finished = self.file_subtitles.threads_finished(timeout) and self.prompter.threads_finished(timeout)
         return self.listening.threads_finished(timeout) and finished
 
     def set_words(self, fixes: Iterable[tuple[str, str]]) -> str:

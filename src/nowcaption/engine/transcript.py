@@ -177,3 +177,20 @@ class TranscriptStore:
                 self.memory = []
         self.file.close()
         self.file = None
+
+
+class NoTranscript(TranscriptStore):
+    """Keeps nothing, anywhere: for listening whose words are wanted only as they come (the
+    teleprompter's)."""
+
+    def __init__(self) -> None:
+        self.count = self.size = 0
+        self.file, self.memory, self.times = None, [], array('d')
+        self.on_warning = self.history = self.history_fd = self.history_written = None
+        self.history_failed = False
+
+    def append(self, ts: float, text: str) -> None:
+        """A finished line: let go."""
+
+    def set_history(self, path: str | Path | None) -> None:
+        """No history either."""

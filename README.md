@@ -257,7 +257,6 @@ drag an edge to resize, and **right-click** (or touch and hold) for the menu.
 |---|---|
 | **Pause captions** | Stops listening until you press **Resume captions** |
 | **Open transcript** | Everything captioned so far |
-| **Subtitles from a file…** | Make a subtitle file for a video or sound file, without playing it (from 1.2.22) |
 | **Appearance** | Text size, background and text colour |
 | **Position** | Floating, or docked along an edge of the screen; reset the position and size |
 | **History** | Keep history, or clear this session |
@@ -275,6 +274,7 @@ Right-clicking NowCaption in your app launcher also gives **Open transcript**, *
 | **Look** | The caption font and how new words appear |
 | **Word fixes** | Word fixes and the profanity filter |
 | **Transcripts** | How long transcripts are kept |
+| **Tools** | The [teleprompter](#teleprompter), and subtitles from a file (in the menu itself in 1.2.22) |
 | **Start and shortcuts** | Start when you log in, and keyboard shortcuts |
 
 Changes show in the sample first, and **Apply** uses them.
@@ -305,15 +305,28 @@ Changes show in the sample first, and **Apply** uses them.
   from when each line was spoken, for your own videos and stream recordings. Times count from
   the start of the session, or from the last **Clear this session**. The captions and subtitle
   files are yours to use however you like.
-- **Subtitles from a file** (from 1.2.22): choose a video or sound file (MP4, MKV, MP3 and others),
-  or drop it on the window, and save its subtitles as SRT or WebVTT. It isn't played, and it never leaves your
-  computer. An hour of English takes about 4 minutes on one processor core, or about a minute with
+- **Subtitles from a file** (under **More options… → Tools**): choose a video or sound file (MP4,
+  MKV, MP3 and others), or drop it on the window, and save its subtitles as SRT or WebVTT. It isn't
+  played, and it never leaves your computer. An hour of English takes about 4 minutes on one processor core, or about a minute with
   **Turbo**, which uses up to 6 cores (measured on a Ryzen 7); leave Turbo off while you play a game.
 - **History:** kept for 7 days, then deleted (or 1, 30 or 90 days, or until you delete it, under
   **More options… → Transcripts**). It stays on your computer, readable only by you, in
   `~/.var/app/io.github.Techlm77.NowCaption/data/nowcaption/history` (Flatpak) or
   `~/.local/share/nowcaption/history` (AppImage). Untick **Keep 7 days of history** in the menu
   to stop keeping it.
+
+### Teleprompter
+
+From 1.2.23, **More options… → Tools → Teleprompter** shows a script in large text and follows your
+voice through it, in every language NowCaption has:
+
+- **It scrolls as you speak:** it stops when you stop, finds your place again when you skip or repeat
+  a sentence, and stays where it is while you talk about something else.
+- **Your script:** type it, paste it or open a text file. It is kept on your computer for next time.
+- **Made to be read:** text size and colour, full screen (F11), and **Mirrored** for teleprompter
+  glass. Space pauses, the arrow keys or a click choose another place.
+- **Private:** it listens to your microphone only while you read (not while paused), and keeps
+  nothing of what it hears. The captions hide meanwhile, unless you want them.
 
 ### Look and position
 

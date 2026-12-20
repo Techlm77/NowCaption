@@ -6,7 +6,9 @@ Fake models (support/fakes.py); no GTK, audio server or downloaded models.
 WorkerTests come from the reliability review (findings 1-6), WorkerRegressions from 1.0.3,
 WorkerCommandTests from 1.1.2 and SustainedOverloadTests from 1.1.6.
 """
+import os
 import threading
+import time
 import unittest
 from pathlib import Path
 from types import SimpleNamespace as NS
@@ -667,6 +669,44 @@ class LanguageSwitchTests(unittest.TestCase):
             self.worker.start()
             events.wait('ready')
         self.assertIs(load.call_args.args[1], fr)
+
+
+class NothingKeptTests(unittest.TestCase):
+    """keep=False (the teleprompter): what is said is written nowhere, and the model goes with the thread."""
+
+    @staticmethod
+    def files_open():
+        """What this process has open under the cache folder, where transcripts are."""
+        names = []
+        for fd in os.listdir('/proc/self/fd'):
+            try:
+                names.append(os.readlink(f'/proc/self/fd/{fd}'))
+            except OSError:  # the listing's own
+                pass
+        return [name for name in names if str(engine.cache_dir()) in name]
+
+    def test_nothing_is_written_and_the_captions_still_come(self):
+        for keep in (False, True):
+            events, before = Events(), len(self.files_open())
+            words = [f'word{i} ' for i in range(30)]
+            worker = engine.RecognitionWorker(events, load=lambda w=words: (FakeRecognizer(w), None), keep=keep)
+            worker.start()
+            events.wait('ready')
+            worker.set_source(1)
+            for _ in range(10):  # enough finished lines that the oldest leave the caption passage
+                worker.feed(1, SPEECH)
+                for _ in range(9):
+                    worker.feed(1, SILENCE)
+                time.sleep(0.02)
+            events.wait('caption', lambda value: 'word9' in value[1])
+            self.assertEqual(len(self.files_open()) - before, 1 if keep else 0)
+            if not keep:
+                self.assertEqual(worker.captioner.store.lines(), [])
+            worker.stop()
+            worker.join(3)
+            self.assertIsNone(worker.models)
+            self.assertIsNone(worker.captioner)
+            del worker
 
 
 if __name__ == '__main__':

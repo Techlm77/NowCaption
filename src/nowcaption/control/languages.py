@@ -380,11 +380,13 @@ class Languages:
 
     def changed(self) -> None:
         """Something More options shows changed: it shows it again, if it is open, and so does the
-        list of languages in Subtitles from a file."""
+        lists of languages in Subtitles from a file and the teleprompter."""
         if self.app.options:
             self.app.options.show_languages()
         if self.app.file_window:
             self.app.file_window.list_languages()
+        if self.app.prompter_window:
+            self.app.prompter_window.list_languages()
 
     def spoken(self) -> list[tuple[str, str, str]]:
         """The languages that can be chosen: (code, title, subtitle), English first."""

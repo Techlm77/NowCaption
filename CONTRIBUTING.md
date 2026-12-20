@@ -10,7 +10,7 @@ src/nowcaption/
   __init__.py  __main__.py  launch.py  app.py      # app.py = the Adw.Application, wiring only
   settings.py  style.py  words.py                  # plain data/config, no GTK imports at module level
   control/     # what the app does, one collaborator per job: Listening, History, Saving, Quitting,
-               # Appearance, Languages, FileSubtitles (media.py reads its files), the actions and menu (actions.py) and launch options (commands.py)
+               # Appearance, Languages, FileSubtitles (media.py reads its files), Prompter, the actions and menu (actions.py) and launch options (commands.py)
   engine/      # speech pipeline + transcript storage, and the language packs: finding them (packs.py),
                # the list of languages (catalogue.py) and installing them (installer.py).
                # No GTK/Adw (GStreamer only in capture.py)
@@ -30,7 +30,7 @@ Dependencies go one way, with no modules importing each other in a circle:
   (`history_days()`, `save_transcript()`, `worker`…), short forwarders to a collaborator, and
   `set_words()`; its start-at-login and shortcut methods (`starts_at_login()`, `set_autostart()`,
   `set_shortcuts()`); its actions (`app.colour`, `lookup_action()`); and the attributes `settings`,
-  `word_list`, `shortcuts`, `fullscreen_watch`, `panel_float`, `closing` and `started`;
+  `word_list`, `shortcuts`, `fullscreen_watch`, `panel_float`, `prompter`, `closing` and `started`;
 - `desktop` uses nothing else in NowCaption;
 - `engine` uses `words` only, and never gi: `engine/capture.py` imports GStreamer inside
   `Capture.__init__`, when a Capture is made, so the engine imports with NumPy alone;
@@ -65,7 +65,8 @@ code can write `engine.RecognitionWorker`. It stays short, with no logic in it.
   list of languages. Tests point it at a local web server by passing `base=`.
 - Only one speech model is loaded at a time for live captions: another language is swapped in by
   `RecognitionWorker.set_language`, which lets the old model go before the new one loads. Subtitles
-  from a file load one of their own while they are made (`engine/file_transcriber.py`).
+  from a file load one of their own while they are made (`engine/file_transcriber.py`), and so does
+  the teleprompter while it is read (`control/prompter.py`).
 - `control/media.py` reads files on this computer only. It refuses GStreamer's elements that fetch
   what a file merely names (a playlist's addresses), so opening a file never goes online.
 - Comments explain *why*, not what the next line does. Plain English, British spelling.

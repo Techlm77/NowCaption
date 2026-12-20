@@ -80,6 +80,7 @@ def add_actions(app: NowCaption) -> dict[str, list[str]]:
     act('toggle', app.toggle_captions)
     act('transcript', app.open_transcript, ['<Control>t'])
     act('file-subtitles', app.open_file_window)
+    act('teleprompter', app.open_prompter)
     act('options', app.open_options, ['<Control>comma'])
     act('restart-listening', listening.restart_listening)
     act('reset', lambda: (app.window.reset_position(), app.window.reset_size()))
@@ -96,8 +97,7 @@ def add_actions(app: NowCaption) -> dict[str, list[str]]:
 
 def build_menu(history_days: int, several_screens: bool = False, layer: bool = False,
                paused: bool = False) -> Gio.Menu:
-    """The caption box's menu: kept short, with what is used most (pausing, the transcript,
-    subtitles from a file), then
+    """The caption box's menu: kept short, with what is used most (pausing, the transcript), then
     Appearance, Position and History, each a submenu that opens beside the menu, then More
     options (a window for the rest) and the app. CaptionMenu.update_menu
     (ui/caption_window/menu.py) fills the 'custom' items with rows of buttons that keep the menu
@@ -107,8 +107,7 @@ def build_menu(history_days: int, several_screens: bool = False, layer: bool = F
     made GTK keep room for a tick beside every item in the menu, a gap on their left."""
     menu = Gio.Menu()
     pause = item('Resume captions' if paused else 'Pause captions', 'app.pause')
-    menu.append_item(section(pause, item('Open transcript', 'app.transcript'),
-                             item('Subtitles from a file…', 'app.file-subtitles')))
+    menu.append_item(section(pause, item('Open transcript', 'app.transcript')))
     menu.append_item(section(Gio.MenuItem.new_submenu('Appearance', appearance_menu()),
                              Gio.MenuItem.new_submenu('Position', position_menu(several_screens, layer)),
                              Gio.MenuItem.new_submenu('History', history_menu(history_days))))

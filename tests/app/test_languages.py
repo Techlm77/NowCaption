@@ -97,7 +97,7 @@ class LanguagesTests(unittest.TestCase):
         self.action, self.window, self.options, self.worker = Action(), Window(), Options(), Worker()
         self.app = NS(settings=Settings(language='en'), lookup_action=lambda name: self.action,
                       listening=NS(worker=None, ready=True, cancel_recognition_retry=lambda reset: None),
-                      window=self.window, options=self.options, file_window=None, closing=False,
+                      window=self.window, options=self.options, file_window=None, prompter_window=None, closing=False,
                       quitting=NS(quit_requested=False))
 
     def offer(self, language, version):

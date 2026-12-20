@@ -4,6 +4,7 @@ settings.py reads it too; the widgets that use it are in ui/."""
 from __future__ import annotations
 
 SIZES = [18, 22, 26, 30, 36, 42, 50, 60]
+PROMPTER_SIZES = [24, 30, 36, 42, 48, 56, 64, 76, 90, 110, 130]  # the teleprompter's: read from further away
 ROWS = 2              # default caption rows; drag an edge for more
 PAD_X, PAD_Y = 22, 12
 BOTTOM_GAP = 80       # default distance from the bottom of the screen
@@ -31,6 +32,7 @@ COLOURS = {'white': ('White', '#ffffff'), 'yellow': ('Yellow', '#ffff00'),
 # messages fade, and a message that waits for speech ("Listening…") breathes until it comes.
 FADE_IN_MS, FADE_OUT_MS = 200, 150
 GLIDE_MS, WORD_MS, STATUS_MS, CHANGE_MS, BREATH_MS = 200, 120, 150, 150, 2000
+SCROLL_MS = 450  # the teleprompter's text glides to its next row
 UNDOCK_MS, DOCK_MS = 220, 260  # docked captions slide into their edge, and out of the new one
 # How new words arrive, chosen under More options. The pixel effects cut the word into small
 # pieces cut from the text itself, so the pieces put together are exactly the word.

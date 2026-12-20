@@ -21,6 +21,7 @@ if nc:  # GTK and a display are there
     from nowcaption.desktop import CHINESE_FAMILY
     from nowcaption.ui import caption_text, caption_window
     from nowcaption.ui.caption_window import window as window_module
+    from nowcaption.ui.caption_window import x11
 
 
 def find_type(widget, name):
@@ -69,6 +70,32 @@ class WindowTests(unittest.TestCase):
                 yield child
             yield from self.buttons(child)
             child = child.get_next_sibling()
+
+    def test_shown_again_a_window_of_ours_takes_the_keyboard_back(self):
+        """COSMIC gives it to the captions of a Flatpak whatever they ask for: after the teleprompter's
+        Back, Alt+F4 went to them, and NowCaption quit."""
+        w, active, calls = self.window, [], []
+        w.present()
+        w.set_visible(False)
+        before = NS(is_active=lambda: True, get_visible=lambda: True, present=lambda: calls.append(1))
+        with (patch.object(self.app, 'get_active_window', lambda: before),
+              patch.object(w, 'is_active', lambda: bool(active)), patch.object(x11, 'QUIET_MS', 50)):
+            w.show_again()
+            w.notify('is-active')
+            self.assertEqual(calls, [], 'not before the captions have it')
+            active.append(1)
+            w.notify('is-active')
+            w.notify('is-active')
+            self.assertEqual(calls, [1], 'once')
+            w.set_visible(False)
+            active.clear()
+            w.show_again()
+            self.settle()
+            time.sleep(0.06)
+            self.settle()
+            active.append(1)
+            w.notify('is-active')
+            self.assertEqual(calls, [1], 'later, the user chose the captions')
 
     def test_text_size_and_background_buttons_keep_the_menu_open(self):
         w = self.window
@@ -158,8 +185,8 @@ class WindowTests(unittest.TestCase):
         w.menu.popover.popup()
         self.wait()
         items = {b.get_property('text'): b for b in find_type(w.menu.popover, 'GtkModelButton') if b.get_mapped()}
-        self.assertEqual(list(items), ['Pause captions', 'Open transcript', 'Subtitles from a file…', 'Appearance',
-                                       'Position', 'History', 'More options…', 'About NowCaption', 'Quit'])
+        self.assertEqual(list(items), ['Pause captions', 'Open transcript', 'Appearance', 'Position', 'History',
+                                       'More options…', 'About NowCaption', 'Quit'])
         content = w.menu.popover.get_child()
         for text, item in items.items():
             label = next(find_type(item, 'GtkLabel'))

@@ -299,6 +299,28 @@ class CaptionWindow(Gtk.ApplicationWindow):
         x11.keep_above(self)
         self.move_window()
 
+    def show_again(self) -> None:
+        """Show the hidden captions, and leave the keyboard where it is. A Wayland desktop without
+        layer shell (COSMIC's, for a Flatpak) gives it to them all the same: a window of NowCaption
+        that had it then takes it back. There is no way to give it back to another program."""
+        before = self.get_application().get_active_window()
+        x11.show_quietly(self)
+        if self.layer or before in (None, self) or not before.is_active():
+            return
+
+        def taken(*_):
+            if self.is_active():
+                stop()
+                if before.get_visible():
+                    before.present()
+
+        def stop():
+            if self.handler_is_connected(watching):
+                self.disconnect(watching)
+            return GLib.SOURCE_REMOVE
+        watching = self.connect('notify::is-active', taken)
+        GLib.timeout_add(x11.QUIET_MS, stop)  # later, the user chose them
+
     def move_window(self) -> None:
         """Without layer shell, the box is the whole window: on X11, move that to the saved place."""
         here = None if self.layer else x11.position(self)
