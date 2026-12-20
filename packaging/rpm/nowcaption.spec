@@ -271,7 +271,7 @@ install -d %{buildroot}%{_bindir}
 sed 's|@LIBDIR@|%{_libdir}|g' %{SOURCE6} > %{buildroot}%{_bindir}/%{name}
 chmod 755 %{buildroot}%{_bindir}/%{name}
 install -Dpm644 -t %{buildroot}%{_datadir}/applications data/io.github.Techlm77.NowCaption.desktop
-install -Dpm644 -t %{buildroot}%{_datadir}/kio/servicemenus data/kio/io.github.Techlm77.NowCaption.desktop
+install -Dpm644 -t %{buildroot}%{_datadir}/kio/servicemenus data/kio/*.desktop
 install -Dpm644 -t %{buildroot}%{_datadir}/metainfo data/io.github.Techlm77.NowCaption.metainfo.xml
 install -Dpm644 -t %{buildroot}%{_datadir}/icons/hicolor/scalable/apps \
   data/icons/io.github.Techlm77.NowCaption.svg
@@ -309,7 +309,7 @@ PYTHONDONTWRITEBYTECODE=1 PYTHONSAFEPATH=1 \
 %{_datadir}/applications/io.github.Techlm77.NowCaption.desktop
 %dir %{_datadir}/kio
 %dir %{_datadir}/kio/servicemenus
-%{_datadir}/kio/servicemenus/io.github.Techlm77.NowCaption.desktop
+%{_datadir}/kio/servicemenus/io.github.Techlm77.NowCaption*.desktop
 %dir %{_datadir}/metainfo
 %{_datadir}/metainfo/io.github.Techlm77.NowCaption.metainfo.xml
 %{_datadir}/icons/hicolor/scalable/apps/io.github.Techlm77.NowCaption.svg

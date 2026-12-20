@@ -288,21 +288,21 @@ class FileWindowTests(unittest.TestCase):
         self.assertTrue(self.window.on_drop(None, dropped, 0, 0))
 
     def test_files_opened_with_nowcaption_start_unless_work_would_be_lost(self):
-        """Issue #17. app.open_media opens the window, or brings it to the front, and hands them over."""
+        """Issue #17. app.open_files opens the window, or brings it to the front, and hands them over."""
         toasts = []
         files = [Gio.File.new_for_path(f'/films/{n}.mkv') for n in 'ab']
         with patch.object(self.window.toasts, 'add_toast', lambda toast: toasts.append(toast.get_title())):
-            self.app.open_media(files[:1])
+            self.app.open_files(files[:1])
             self.assertEqual((len(FakeTranscriber.made), toasts), (1, []))
             self.assertEqual(self.page(), 'running')
-            self.app.open_media(files[1:])
+            self.app.open_files(files[1:])
             self.assertEqual(toasts.pop(), 'Still working on another file')
             self.send(FakeTranscriber.made[-1], 'done', LINES)
-            self.app.open_media(files[1:])
+            self.app.open_files(files[1:])
             self.assertEqual(toasts.pop(), 'Save these subtitles first, then open the next')
             self.assertEqual(len(FakeTranscriber.made), 1)
             self.app.file_job.saved = True
-            self.app.open_media(files)
+            self.app.open_files(files)
             self.assertEqual(toasts.pop(), 'One file at a time: only the first was opened')
             self.assertEqual(len(FakeTranscriber.made), 2)
 

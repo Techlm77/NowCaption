@@ -44,7 +44,7 @@ from .desktop import (
     portal_for,
 )
 from .settings import APP_ID, Settings
-from .ui import CaptionWindow, FileWindow, OptionsWindow, PrompterWindow, TranscriptWindow, about_window
+from .ui import CaptionWindow, FileWindow, OptionsWindow, PrompterWindow, TranscriptWindow, about_window, is_text
 
 LOG = logging.getLogger(__name__)
 
@@ -210,10 +210,15 @@ class NowCaption(Adw.Application):
             self.file_window.connect('close-request', self.on_file_window_closed)
         self.file_window.present()
 
-    def open_media(self, files: list) -> None:
-        """Make subtitles from the first of these files (Gio.File), given to NowCaption by a file manager."""
-        self.open_file_window()
-        self.file_window.take(files)
+    def open_files(self, files: list) -> None:
+        """Files (Gio.File) given to NowCaption by a file manager: a text file opens in the teleprompter, and
+        a video or sound file in Subtitles from a file. The first decides."""
+        if is_text(files[0]):
+            self.open_prompter()
+            self.prompter_window.take(files)
+        else:
+            self.open_file_window()
+            self.file_window.take(files)
 
     def on_file_window_closed(self, window):
         """Subtitles from a file is closing, unless it still has something to ask: its file is let go."""

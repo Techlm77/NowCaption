@@ -15,10 +15,10 @@ from ..style import COLOURS, PROMPTER_SIZES, PROMPTER_SPEED, PROMPTER_SPEEDS
 from ..words import has_cjk, units
 from .prompter_view import ScriptView
 from .screen_fit import captions_room, fit_height
+from .script_file import NoScript, read_script
 from .weak import weakly
 
 KEEP_S = 2           # the script is kept this long after the last key, in case the computer goes off
-LARGEST = 2_000_000  # bytes of a text file: far more than anyone reads aloud
 HINTS = {'loading': 'Getting ready…', 'listening': 'Start reading: the text follows your voice',
          'rolling': 'Space pauses, ← and → change the speed', 'paused': 'Paused'}
 BARS_S = 2.5         # in full screen the buttons go this long after the pointer last moved
@@ -258,18 +258,22 @@ class PrompterWindow(Adw.Window):
 
     def read_file(self, f: Gio.File) -> None:
         """Make this file's text the script; say so if it is not text."""
-        size = f.query_info('standard::size', Gio.FileQueryInfoFlags.NONE, None).get_size()
-        if size > LARGEST:
-            return self.say('That file is too large to be a script')
-        data = f.load_contents(None)[1]
-        for encoding in ('utf-8-sig', 'utf-16' if data[:2] in (b'\xff\xfe', b'\xfe\xff') else 'cp1252'):
-            try:
-                text = data.decode(encoding)
-            except UnicodeDecodeError:
-                continue
-            if '\0' not in text:
-                return self.replace(text.replace('\r\n', '\n'))
-        self.say('That is not a text file. Copy the text and paste it here instead')
+        try:
+            self.replace(read_script(f))
+        except NoScript as e:
+            self.say(str(e))
+
+    def take(self, files: list[Gio.File]) -> None:
+        """Text files opened with NowCaption: the first becomes the script, unless one is being read."""
+        if self.app.prompter.state != 'idle':
+            return self.say('Go back to the script first, then open the next file')
+        before = self.script()
+        try:
+            self.read_file(files[0])
+        except GLib.Error as e:
+            return self.say(f'Could not open the file: {e.message}')
+        if before.strip() and self.script() != before:
+            self.say('Ctrl+Z brings back the script that was here')
 
     def say(self, text: str) -> None:
         """A short message at the bottom."""

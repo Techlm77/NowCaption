@@ -310,11 +310,12 @@ Changes show in the sample first, and **Apply** uses them.
   played, and it never leaves your computer. An hour of English takes about 4 minutes on one
   processor core, or about a minute with **Turbo**, which uses up to 6 cores (measured on a Ryzen 7);
   leave Turbo off while you play a game.
-- **From your file manager** (from 1.2.24): right-click a video or sound file, then **Open with**, and
-  choose NowCaption from the list of other apps. Most file managers then keep it in that menu. In
-  KDE's Dolphin, the packages from NowCaption's own repositories add **Make subtitles with
-  NowCaption** to the right-click menu instead. NowCaption never makes itself the app that opens your
-  videos.
+- **From your file manager** (from 1.2.24): right-click a file, then **Open with**, and choose
+  NowCaption from the list of other apps. A video or sound file opens in Subtitles from a file, and a
+  text file (TXT or Markdown) in the teleprompter. Most file managers then keep NowCaption in that
+  menu. In KDE's Dolphin, the packages from NowCaption's own repositories add **Make subtitles with
+  NowCaption** to the right-click menu instead, and **Open in NowCaption's teleprompter** under
+  **Actions**. NowCaption never makes itself the app that opens your files.
 - **History:** kept for 7 days, then deleted (or 1, 30 or 90 days, or until you delete it, under
   **More options… → Transcripts**). It stays on your computer, readable only by you, in
   `~/.var/app/io.github.Techlm77.NowCaption/data/nowcaption/history` (Flatpak) or
@@ -332,7 +333,8 @@ you:
 - **Steady speed:** it scrolls by itself at 40 to 300 words a minute, in any language, and your
   microphone stays off. For when it can't follow your voice, or the room is loud. The left and right
   arrow keys change the speed as you go.
-- **Your script:** type it, paste it or open a text file. It is kept on your computer for next time.
+- **Your script:** type it, paste it or open a text file (Markdown loses its marks). It is kept on your
+  computer for next time.
 - **Made to be read:** text size and colour, full screen (F11), and **Mirrored** for teleprompter
   glass. Space pauses, and the up and down arrow keys or a click choose another place.
 - **Private:** it listens to your microphone only while it follows you (not while paused), and keeps

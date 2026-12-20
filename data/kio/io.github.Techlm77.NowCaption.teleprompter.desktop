@@ -1,0 +1,12 @@
+# The same for a text file, under Actions: people right-click those far too often for a line of its own.
+[Desktop Entry]
+Type=Service
+MimeType=text/plain;text/markdown;
+X-KDE-Protocol=file
+X-KDE-MaxNumberOfUrls=1
+Actions=teleprompter;
+
+[Desktop Action teleprompter]
+Name=Open in NowCaption's teleprompter
+Icon=io.github.Techlm77.NowCaption
+Exec=nowcaption %f

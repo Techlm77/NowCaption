@@ -53,7 +53,7 @@ class LaunchTests(unittest.TestCase):
         self.addCleanup(setattr, self.app, 'window', None)
         activate = patch.object(self.app, 'activate', lambda: done.append('activate'))
         action = patch.object(self.app, 'activate_action', lambda name, value: done.append(name))
-        opened = patch.object(self.app, 'open_media', lambda files: done.append(files))
+        opened = patch.object(self.app, 'open_files', lambda files: done.append(files))
         line = NS(get_options_dict=lambda: options, create_file_for_arg=lambda name: f'file:{name}')
         with activate, action, opened:
             self.assertEqual(commands.on_command_line(self.app, line), 0)
@@ -73,6 +73,18 @@ class LaunchTests(unittest.TestCase):
             self.launch('transcript', running=True)
             self.assertEqual(shown, [1])
 
+    def test_a_file_opened_with_nowcaption_decides_which_tool_opens(self):
+        """Issues #17 and #18."""
+        opened = []
+        take = NS(take=lambda files: opened.append(files[0].get_basename()))
+        with (patch.object(self.app, 'open_prompter', lambda: opened.append('teleprompter')),
+              patch.object(self.app, 'open_file_window', lambda: opened.append('subtitles')),
+              patch.object(self.app, 'prompter_window', take), patch.object(self.app, 'file_window', take)):
+            for name in ('speech.txt', 'Talk.MD', 'film.mkv', 'song.opus', 'no-name-ending'):
+                self.app.open_files([nc.Gio.File.new_for_path(f'/home/me/{name}')])
+        self.assertEqual(opened, ['teleprompter', 'speech.txt', 'teleprompter', 'Talk.MD', 'subtitles', 'film.mkv',
+                                  'subtitles', 'song.opus', 'subtitles', 'no-name-ending'])
+
     def test_the_desktop_file_takes_files_but_never_claims_them(self):
         """With MimeType, NowCaption became what a double-click opens videos with wherever no player was
         chosen: the first in the alphabet is, and any Flatpak before the system's own apps."""
@@ -87,7 +99,7 @@ class LaunchTests(unittest.TestCase):
         self.assertEqual(kde.get_string('Desktop Entry', 'X-KDE-Protocol'), 'file')
         self.assertEqual(kde.get_string('Desktop Action subtitles', 'Exec'), 'nowcaption %f')
         for package in ('arch/PKGBUILD', 'debian/debian/rules', 'rpm/nowcaption.spec', 'nix/package.nix'):
-            self.assertIn(f'data/kio/{settings.APP_ID}.desktop', (ROOT / 'packaging' / package).read_text(), package)
+            self.assertIn('data/kio/*.desktop', (ROOT / 'packaging' / package).read_text(), package)
 
     def test_a_plain_launch_starts_or_shows_the_captions_as_before(self):
         self.assertEqual(self.launch(), ['activate'])
@@ -155,7 +167,7 @@ def quit(self):
 nc.NowCaption.on_activate = started
 nc.NowCaption.open_transcript = lambda self: print('transcript', flush=True)
 nc.NowCaption.open_options = lambda self: print('options', flush=True)
-nc.NowCaption.open_media = lambda self, files: print(files[0].get_basename().replace(' ', '_'), flush=True)
+nc.NowCaption.open_files = lambda self, files: print(files[0].get_basename().replace(' ', '_'), flush=True)
 quitting.Quitting.request_quit = quit
 app = nc.NowCaption()
 app.fullscreen_watch.bus = None

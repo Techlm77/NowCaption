@@ -1,7 +1,8 @@
 """The launch options (`nowcaption --transcript` and so on, as the desktop file's actions run them),
 for this launch or a later one that GLib hands to the NowCaption already running. Each runs the
 app action of the same name. A file (`nowcaption film.mp4`, as "Open with" in a file manager runs it)
-opens in Subtitles from a file. Never imports the windows (ui), and app.py only for annotations."""
+opens in Subtitles from a file, and a text file in the teleprompter. Never imports the windows (ui),
+and app.py only for annotations."""
 from __future__ import annotations
 
 import os
@@ -24,7 +25,7 @@ def add_launch_options(app: NowCaption) -> None:
     for name, description in LAUNCH_OPTIONS:
         app.add_main_option(name, 0, GLib.OptionFlags.NONE, GLib.OptionArg.NONE, description, None)
     app.add_main_option(GLib.OPTION_REMAINING, 0, GLib.OptionFlags.NONE, GLib.OptionArg.FILENAME_ARRAY,
-                        'A video or sound file to make subtitles from', '[FILE]')
+                        'A video or sound file to make subtitles from, or a text file for the teleprompter', '[FILE]')
 
 
 def files_named(command_line) -> list:
@@ -53,5 +54,5 @@ def on_command_line(app, command_line):
     for name in chosen:
         app.activate_action(name, None)
     if files:
-        app.open_media(files)
+        app.open_files(files)
     return 0

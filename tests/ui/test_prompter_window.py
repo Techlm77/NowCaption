@@ -228,6 +228,39 @@ class WritingTests(PrompterTests):
         self.app.prompter.keep('')
         self.assertTrue(path.exists())
 
+    def test_a_text_file_opened_with_nowcaption_becomes_the_script(self):
+        """Issue #18. The script that was there comes back with Ctrl+Z, also the one kept from last time."""
+        said = []
+        folder = tempfile.mkdtemp()
+        for name, text in (('a.txt', 'First one.'), ('b.md', '# Second\n\n**Two** of them.')):
+            Path(folder, name).write_text(text)
+        files = [Gio.File.new_for_path(os.path.join(folder, name)) for name in ('a.txt', 'b.md', 'gone.txt')]
+        with patch.object(self.window, 'say', said.append):
+            self.app.open_files(files[:1])
+            self.assertEqual((self.window.script(), said), ('First one.', []))
+            self.app.open_files(files[1:2])
+            self.assertEqual((self.window.script(), said.pop()),
+                             ('Second\n\nTwo of them.', 'Ctrl+Z brings back the script that was here'))
+            self.window.text.get_buffer().undo()
+            self.assertEqual(self.window.script(), 'First one.')
+            self.app.open_files(files[2:])
+            self.assertIn('Could not open the file', said.pop())
+            self.read()
+            self.app.open_files(files[:1])
+            self.assertEqual((said.pop(), self.window.script()),
+                             ('Go back to the script first, then open the next file', SCRIPT))
+
+    def test_the_script_kept_from_last_time_comes_back_too(self):
+        self.window.text.get_buffer().set_text('Kept.')
+        self.close()
+        path = Path(tempfile.mkdtemp(), 'new.txt')
+        path.write_text('New.')
+        self.app.open_files([Gio.File.new_for_path(str(path))])
+        self.window = self.app.prompter_window
+        self.assertEqual(self.window.script(), 'New.')
+        self.window.text.get_buffer().undo()
+        self.assertEqual(self.window.script(), 'Kept.')
+
     def test_a_text_file_becomes_the_script_whatever_wrote_it(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / 'speech.txt'

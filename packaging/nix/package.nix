@@ -282,7 +282,7 @@ stdenv.mkDerivation (finalAttrs: {
     install -Dm644 -t "$share/fonts" data/fonts/NowCaptionSansSC.ttf data/fonts/NowCaptionSansJP.ttf data/fonts/OFL.txt
 
     install -Dm644 -t $out/share/applications data/io.github.Techlm77.NowCaption.desktop
-    install -Dm644 -t $out/share/kio/servicemenus data/kio/io.github.Techlm77.NowCaption.desktop
+    install -Dm644 -t $out/share/kio/servicemenus data/kio/*.desktop
     install -Dm644 -t $out/share/metainfo data/io.github.Techlm77.NowCaption.metainfo.xml
     install -Dm644 -t $out/share/icons/hicolor/scalable/apps data/icons/io.github.Techlm77.NowCaption.svg
     # The manual page the Debian and RPM packages have, with this package's folder
