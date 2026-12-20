@@ -70,6 +70,20 @@
     <color type="primary" scheme_preference="dark">#7a5214</color>
   </branding>
   <releases>
+    <release version="1.2.22" date="2026-12-20">
+      <description>
+        <p>
+          Make subtitles straight from a video or sound file, without playing it.
+        </p>
+        <ul>
+          <li>Subtitles from a file, in the menu: choose a video or sound file, or drop one on the
+            window, look through its subtitles and save them as SRT or WebVTT</li>
+          <li>Turbo works on several parts of the file at once: an hour takes about a minute with 6
+            processor cores, or about 4 minutes on one without it</li>
+          <li>The file never leaves your computer, and live captions carry on meanwhile</li>
+        </ul>
+      </description>
+    </release>
     <release version="1.2.21" date="2026-12-19">
       <description>
         <p>
