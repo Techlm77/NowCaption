@@ -70,6 +70,7 @@ class Languages:
         self.app = app
         self.catalogue = engine.current_catalogue()  # no network: NowCaption's own copy, or the last fetched
         self.installed = engine.installed_packs()
+        self.listed = [code for code, _, _ in self.spoken()]  # in the captions' menu, under Language
         self.in_use = None     # the pack the captions use, None for English
         self.target = None     # the pack asked for last, None for English
         self.switching = False  # the worker is loading target's model
@@ -120,8 +121,8 @@ class Languages:
             action.set_state(GLib.Variant('s', code))
 
     def on_language(self, action, value):
-        """The 'language' action (More options' Language spoken, with Apply): caption in that
-        language from now on, if its pack is installed."""
+        """The 'language' action (Language, in the captions' menu): caption in that language from now
+        on, if its pack is installed."""
         code = value.get_string()
         if self.app.closing or self.app.quitting.quit_requested:
             return
@@ -144,7 +145,7 @@ class Languages:
         worker = self.app.listening.worker
         if worker is None:  # not started yet: start_pack reads the setting
             self.in_use, self.switching = pack, False
-            return
+            return self.changed()
         worker.set_language(pack)
         window, message = self.app.window, f'Loading the {engine.language_name(pack)} speech model…'
         if window and self.app.listening.ready:
@@ -279,10 +280,8 @@ class Languages:
             else:
                 for old in older:
                     self.remove_quietly(old)
-                self.message = updated if job.update else (f'{pack.name} is ready: choose it under Language spoken, '
-                                                           'then press Apply.')
-                if not job.update and self.app.options:
-                    self.app.options.pick_language(pack.language)
+                self.message = updated if job.update else (f'{pack.name} is ready: right-click the captions, then '
+                                                           'choose it under Language.')
             self.refresh()
         self.changed()
         return False
@@ -379,8 +378,13 @@ class Languages:
     # --- what More options shows --------------------------------------------------------
 
     def changed(self) -> None:
-        """Something More options shows changed: it shows it again, if it is open, and so does the
-        lists of languages in Subtitles from a file and the teleprompter."""
+        """Something More options shows changed: it shows it again, if it is open, and so do the
+        lists of languages in the captions' menu, Subtitles from a file and the teleprompter."""
+        listed = [code for code, _, _ in self.spoken()]
+        if listed != self.listed:  # not at every step of a download: a menu that is open closes
+            self.listed = listed
+            if self.app.window:
+                self.app.window.refresh_menu()
         if self.app.options:
             self.app.options.show_languages()
         if self.app.file_window:

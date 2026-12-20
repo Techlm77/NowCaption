@@ -18,6 +18,7 @@ from .page import OptionsPage
 
 LANGUAGES_LINK = 'https://nowcaption.co.uk/#languages'
 LANGUAGES_NOTE = 'NowCaption goes online only when you press Download, Update or Check for updates.'
+SWITCH_NOTE = 'To switch between them, right-click the captions and choose Language.'
 
 
 @dataclass
@@ -56,7 +57,8 @@ class LanguagesPage(OptionsPage):
         self.check_button = Gtk.Button(label='Check for updates', valign=Gtk.Align.CENTER, css_classes=['flat'])
         self.check_button.connect('clicked', weakly(self.on_check_languages))
         self.installed.set_header_suffix(self.check_button)
-        self.installed.add(Adw.ActionRow(title='English', subtitle='Comes with NowCaption'))
+        self.english = Adw.ActionRow(title='English')
+        self.installed.add(self.english)
         self.add(self.installed)
         self.downloads = Adw.PreferencesGroup(title='Download a language')
         self.add(self.downloads)
@@ -87,6 +89,9 @@ class LanguagesPage(OptionsPage):
             self.installed_rows = {row.language: self.installed_row(row.language) for row in installed}
         for row in installed:
             self.show_installed(self.installed_rows[row.language], row)
+        self.installed.set_description(SWITCH_NOTE if installed else None)
+        english = installed and not any(row.in_use for row in installed)
+        self.english.set_subtitle('Comes with NowCaption' + (' · in use' if english else ''))
         offered = [row for row in rows if row.offered is not None]
         if [row.language for row in offered] != list(self.language_buttons):
             for buttons in self.language_buttons.values():

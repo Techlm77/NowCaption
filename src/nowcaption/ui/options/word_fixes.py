@@ -55,9 +55,6 @@ class WordFixesPage(OptionsPage):
         self.add(self.profanity_group())
         self.no_list = Adw.PreferencesGroup()  # the note: no list for the language chosen
         self.add(self.no_list)
-        language = chosen.lookup_action('language')  # the Captions page's choice
-        if language is not None:
-            language.connect('notify::state', weakly(self.on_language))
         self.show_choices()
 
     def add_fix(self, *args):
@@ -116,18 +113,9 @@ class WordFixesPage(OptionsPage):
         group.add(self.profanity_row)
         return group
 
-    def language_chosen(self) -> str:
-        """The language spoken as chosen on the Captions page (Apply may not have used it yet)."""
-        action = self.chosen.lookup_action('language')
-        return action.get_state().get_string() if action is not None else str(self.app.settings.get('language'))
-
     def show_choices(self) -> None:
         """The note under the filter, while it is on and the language chosen has no list."""
-        code = self.language_chosen()
+        code = str(self.app.settings.get('language'))
         name = next((title for c, title, _ in self.app.languages_spoken() if c == code), 'this language')
         self.no_list.set_description(GLib.markup_escape_text(NO_LIST.format(name)))
         self.no_list.set_visible(self.choice('profanity') != 'off' and not engine.has_profanity_list(code))
-
-    def on_language(self, action, pspec):
-        """Another language chosen on the Captions page: the note follows it."""
-        self.show_choices()

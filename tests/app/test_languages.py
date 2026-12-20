@@ -43,7 +43,7 @@ class Action:
 
 class Window:
     def __init__(self):
-        self.statuses, self.failures = [], []
+        self.statuses, self.failures, self.menus = [], [], 0
 
     def show_status(self, message, seconds=None, sticky=False):
         self.statuses.append(message)
@@ -51,16 +51,16 @@ class Window:
     def show_failure(self, kind, message):
         self.failures.append((kind, message))
 
+    def refresh_menu(self):
+        self.menus += 1
+
 
 class Options:
     def __init__(self):
-        self.shown, self.picked = 0, []
+        self.shown = 0
 
     def show_languages(self):
         self.shown += 1
-
-    def pick_language(self, code):
-        self.picked.append(code)
 
 
 class Worker:
@@ -189,8 +189,8 @@ class LanguagesTests(unittest.TestCase):
             return False
         self.pump(done)
         self.assertIn('fr', lang.installed)
-        self.assertEqual(lang.message, 'French is ready: choose it under Language spoken, then press Apply.')
-        self.assertEqual(self.options.picked, ['fr'])
+        self.assertEqual(lang.message, 'French is ready: right-click the captions, then choose it under Language.')
+        self.assertEqual(self.window.menus, 1, "the captions' menu lists it, and was not rebuilt at every per cent")
         self.assertEqual(self.installed(), ['nowcaption-fr-v4'])
         self.assertIn(('install', 1.0), stages)
         row = {r.language: r for r in lang.rows()}['fr']

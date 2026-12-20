@@ -88,10 +88,9 @@ class OptionsWindowTests(OptionsCase):
     def test_choices_show_in_the_sample_and_reach_the_captions_only_with_apply(self):
         self.assertEqual(set(self.checks()), {'desktop', 'mic', 'app'})
         dropdowns = self.dropdowns()
-        self.assertEqual(set(dropdowns), {'language', 'word-effect', 'history-days', 'profanity'})
+        self.assertEqual(set(dropdowns), {'word-effect', 'history-days', 'profanity'})
         self.assertEqual(dropdowns['word-effect'].values, list(style.WORD_EFFECTS))
         self.assertEqual(dropdowns['history-days'].values, [str(days) for days in nc.engine.HISTORY_CHOICES])
-        self.assertEqual(dropdowns['language'].values, [nc.engine.ENGLISH])
         self.assertFalse(self.window.apply_button.get_sensitive())
         self.pick('word-effect', 'assemble')
         speeds = {b.get_label(): b for b in find(self.window, nc.Gtk.ToggleButton)
@@ -297,9 +296,9 @@ class OptionsSidebarTests(OptionsCase):
 
     def test_each_page_holds_its_options(self):
         self.assertEqual(self.page_rows('captions'), [['Desktop audio', 'Microphone', 'One app'], [],
-                                                      ['Language spoken'], ['Sound labels'], ['Start again']])
+                                                      ['Sound labels'], ['Start again']])
         groups = list(find(self.window.pages['captions'], nc.Adw.PreferencesGroup))
-        self.assertEqual([group.get_title() for group in groups], ['Listen to', 'App', 'Language', 'Sounds', ''])
+        self.assertEqual([group.get_title() for group in groups], ['Listen to', 'App', 'Sounds', ''])
         self.assertFalse(groups[1].get_visible())  # the apps show only while One app is chosen
         self.assertEqual(self.page_rows('look'), [[], ['Caption font'], ['Effect', 'Speed'], []])
         look = list(find(self.window.pages['look'], nc.Adw.PreferencesGroup))
@@ -378,7 +377,7 @@ class OptionsSidebarTests(OptionsCase):
         gc.collect()
         self.assertIsNone(split())  # then freed
 
-    def test_show_captions_in_goes_under_language_spoken(self):
+    def test_show_captions_in_has_a_group_of_its_own(self):
         """Live translation adds a row here; until then the page has none."""
         self.assertIsNone(self.window.pages['captions'].captions_language_row())
         self.window.close()
@@ -386,7 +385,7 @@ class OptionsSidebarTests(OptionsCase):
                           lambda page: nc.Adw.ActionRow(title='Show captions in')):
             self.app.open_options()
         self.window = self.app.options
-        self.assertEqual(self.page_rows('captions')[2], ['Language spoken', 'Show captions in'])
+        self.assertEqual(self.page_rows('captions')[2], ['Show captions in'])
 
 
 @unittest.skipIf(nc is None, SKIP)
@@ -441,7 +440,7 @@ class OptionsSoundLabelsTests(OptionsCase):
         self.assertIsNone(page.sounds_row)
         titles = [row.get_title() for row in find(page, nc.Adw.PreferencesRow)]
         self.assertNotIn('Sound labels', titles)
-        self.assertIn('Language spoken', titles)
+        self.assertIn('Start again', titles)
 
 
 @unittest.skipIf(nc is None, SKIP)
@@ -493,19 +492,24 @@ class OptionsProfanityTests(OptionsCase):
         self.assertEqual((self.calls, self.app.settings.get('profanity')), ([], 'off'))
 
     def test_a_note_says_when_the_language_chosen_has_no_list(self):
-        note, language = self.page.no_list, self.window.chosen.lookup_action('language')
+        note = self.page.no_list
+        self.addCleanup(self.app.settings.set, 'language', 'en')
+
+        def switch(code):  # as Language in the captions' menu does
+            self.app.settings.set('language', code)
+            self.window.show_languages()
         self.assertFalse(note.get_visible())  # off
         self.pick('profanity', 'mask')
         self.assertFalse(note.get_visible())  # English has a list
-        language.change_state(nc.GLib.Variant('s', 'el'))  # as choosing Greek on the Captions page does
+        switch('el')
         self.assertTrue(note.get_visible())
         self.assertIn('nothing is filtered', note.get_description())
         with patch.object(self.app, 'languages_spoken', lambda: [('en', 'English', ''), ('zh', 'Chinese', '')]):
-            language.change_state(nc.GLib.Variant('s', 'zh'))
+            switch('zh')
         self.assertEqual(note.get_description(), word_fixes.NO_LIST.format('Chinese'))
-        language.change_state(nc.GLib.Variant('s', 'fa'))  # Persian has one
+        switch('fa')  # Persian has one
         self.assertFalse(note.get_visible())
-        language.change_state(nc.GLib.Variant('s', 'uk'))
+        switch('uk')
         self.assertTrue(note.get_visible())
         self.pick('profanity', 'off')
         self.assertFalse(note.get_visible())
@@ -608,8 +612,7 @@ class OptionsAppTests(OptionsCase):
 
 @unittest.skipIf(nc is None, SKIP)
 class OptionsLanguagesTests(unittest.TestCase):
-    """1.2.5: Language spoken lists English and the languages installed, chosen with Apply; the
-    Languages page shows those on this computer, each with Remove, and every language that can be
+    """1.2.5: the Languages page shows those on this computer, each with Remove, and every language that can be
     downloaded, with its state and buttons. Nothing here goes online: a download's thread is
     replaced."""
 
@@ -628,23 +631,18 @@ class OptionsLanguagesTests(unittest.TestCase):
         self.app.open_options()
         self.window = self.app.options
         self.page = self.window.pages['languages']
-        self.spoken = self.window.pages['captions'].spoken
         self.addCleanup(lambda: self.app.options and self.app.options.close())
 
-    def spoken_titles(self):
-        model = self.spoken.get_model()
-        return [model.get_string(i) for i in range(model.get_n_items())]
-
-    def test_english_and_the_languages_installed_can_be_spoken_and_wait_for_apply(self):
-        self.assertEqual(self.spoken_titles(), ['English', 'French (Français)'])
-        self.assertEqual(self.spoken.subtitles, ['Comes with NowCaption', 'Version 3'])
-        self.assertEqual(self.spoken.value(), 'en')
-        self.spoken.set_selected(1)
-        self.assertEqual(self.app.settings.get('language'), 'en')
-        self.assertTrue(self.window.apply_button.get_sensitive())
-        self.window.apply_button.emit('clicked')
+    def test_the_language_spoken_is_not_chosen_here_but_shown(self):
+        """1.2.24: it moved to the captions' menu (issue #19)."""
+        self.assertIsNone(self.window.chosen.lookup_action('language'))
+        self.assertEqual(self.page.installed.get_description(), languages.SWITCH_NOTE)
+        self.assertEqual(self.page.english.get_subtitle(), 'Comes with NowCaption · in use')
+        self.app.lookup_action('language').activate(nc.GLib.Variant('s', 'fr'))
         self.assertEqual(self.app.settings.get('language'), 'fr')
         self.assertEqual(self.languages.in_use.id, 'nowcaption-fr-v3')
+        self.assertEqual(self.page.english.get_subtitle(), 'Comes with NowCaption')
+        self.assertTrue(self.page.installed_rows['fr'].row.get_subtitle().endswith(' · in use'))
 
     def test_every_language_is_listed_by_name_with_its_state(self):
         buttons = self.page.language_buttons
@@ -661,7 +659,7 @@ class OptionsLanguagesTests(unittest.TestCase):
         self.assertEqual((fr.get.get_label(), fr.get.get_visible()), ('Update', True))
         # on this computer: English, then French with its version, size and Remove
         rows = list(find(self.page.installed, nc.Adw.ActionRow))
-        self.assertEqual((rows[0].get_title(), rows[0].get_subtitle()), ('English', 'Comes with NowCaption'))
+        self.assertEqual((rows[0].get_title(), rows[0].get_subtitle()), ('English', 'Comes with NowCaption · in use'))
         self.assertEqual(rows[1].get_title(), 'French (Français)')
         self.assertRegex(rows[1].get_subtitle(), r'^Version 3 · [0-9.]+ [kKMG]?B$')
         remove = self.page.installed_rows['fr'].remove
@@ -707,14 +705,15 @@ class OptionsLanguagesTests(unittest.TestCase):
         self.assertTrue(self.pack.is_dir())
         self.page.on_remove_answer(None, 'remove', 'fr')
         self.assertFalse(self.pack.exists())
-        self.assertEqual(self.spoken_titles(), ['English'])
+        self.assertFalse(self.page.installed.get_description())
+        self.assertEqual(self.page.english.get_subtitle(), 'Comes with NowCaption')
         self.assertNotIn('fr', self.page.installed_rows)
         self.assertEqual([row.get_title() for row in find(self.page.installed, nc.Adw.ActionRow)], ['English'])
         fr = self.page.language_buttons['fr']
         self.assertEqual((fr.get.get_label(), fr.get.get_visible()), ('Download', True))
         self.assertTrue(self.page.downloads.get_description().startswith('French is removed.'))
 
-    def test_a_language_downloaded_is_on_this_computer_and_chosen_to_apply(self):
+    def test_a_language_downloaded_is_on_this_computer_and_not_used_until_chosen(self):
         pack = fake_packs.write_pack(engine.user_models_dir(), 'de', 4)
         self.addCleanup(shutil.rmtree, pack, True)
         self.languages.refresh()
@@ -722,10 +721,9 @@ class OptionsLanguagesTests(unittest.TestCase):
         self.assertEqual(list(self.page.installed_rows), ['fr', 'de'])  # by name: French, German
         self.assertEqual([row.get_title() for row in find(self.page.installed, nc.Adw.ActionRow)],
                          ['English', 'French (Français)', 'German (Deutsch)'])
-        self.assertEqual(self.spoken_titles(), ['English', 'French (Français)', 'German (Deutsch)'])
-        self.assertEqual(self.spoken.value(), 'de')
-        self.assertEqual(self.app.settings.get('language'), 'en')  # until Apply
-        self.assertTrue(self.window.apply_button.get_sensitive())
+        self.assertEqual(self.app.settings.get('language'), 'en')
+        self.assertIn('choose it under Language', self.page.downloads.get_description())
+        self.assertFalse(self.window.apply_button.get_sensitive(), 'nothing here waits for Apply')
 
 
 @unittest.skipIf(nc is None, SKIP)

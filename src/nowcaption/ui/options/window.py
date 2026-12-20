@@ -200,14 +200,9 @@ class OptionsWindow(Adw.Window):
     # --- what the app tells the window --------------------------------------------------------
 
     def show_languages(self) -> None:
-        """The languages changed (a download, a removal, a check): show them again."""
-        self.pages[CaptionsPage.NAME].show_spoken()
+        """The languages changed (another one chosen, a download, a removal, a check): show them again."""
         self.pages[LanguagesPage.NAME].show_languages()
-        self.show_apply()
-
-    def pick_language(self, code: str) -> None:
-        """A language was just downloaded: choose it as the language spoken, so Apply uses it."""
-        self.pages[CaptionsPage.NAME].pick_language(code)
+        self.pages[WordFixesPage.NAME].show_choices()  # which has a list depends on the language
 
     def show_shortcuts(self) -> None:
         """The keyboard shortcuts' keys, or whether they work, changed: show them again."""

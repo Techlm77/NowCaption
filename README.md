@@ -183,8 +183,9 @@ Ukrainian.
 | Persian | 1.2.16 or later | Right-to-left captions, from the right |
 | Japanese | 1.2.18 or later | Kanji and kana, in NowCaption's own Japanese font; written without spaces around numbers and English words since 1.2.19 (10月1日, Tシャツ) |
 
-Choose the language being spoken under **Language spoken** and press **Apply**: captions switch
-straight away, with no restart. Only that language's model is loaded, so NowCaption stays as light
+Once a language is downloaded, right-click the captions and choose it under **Language** (up to 1.2.23:
+**Language spoken** in More options, then **Apply**). Captions switch straight away, with no restart.
+Only that language's model is loaded, so NowCaption stays as light
 as with English. It goes online only when you press **Download**, **Update** or **Check for updates**.
 
 ### Coming next
@@ -269,7 +270,7 @@ Right-clicking NowCaption in your app launcher also gives **Open transcript**, *
 
 | Page | Settings |
 |---|---|
-| **Captions** | Desktop audio, your microphone or one app; the language spoken; sound labels |
+| **Captions** | Desktop audio, your microphone or one app; sound labels |
 | **Languages** | Download, update or remove languages |
 | **Look** | The caption font and how new words appear |
 | **Word fixes** | Word fixes and the profanity filter |

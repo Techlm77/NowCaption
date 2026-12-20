@@ -1,6 +1,6 @@
 """More options' Captions page: what to listen to (the desktop's sound, the microphone, or one app
-picked from those playing sound), the language spoken, sound labels, and starting to listen again.
-Live translation adds its row here too (captions_language_row)."""
+picked from those playing sound), sound labels, and starting to listen again. The language spoken is
+in the captions' menu. Live translation adds its row here (captions_language_row)."""
 from __future__ import annotations
 
 import gi
@@ -12,7 +12,7 @@ from gi.repository import Adw, Gdk, GLib, Gtk
 from ... import engine
 from ..weak import weakly
 from .page import OptionsPage
-from .rows import ChoiceRow, radio_rows
+from .rows import radio_rows
 
 SOURCES = (('desktop', 'Desktop audio', 'Everything your computer plays'),
            ('mic', 'Microphone', 'Your microphone, for the people around you'),
@@ -26,14 +26,13 @@ NO_APPS = ('No app is playing sound right now. Start the sound in the app you wa
 
 
 class CaptionsPage(OptionsPage):
-    """Captions: Listen to (desktop audio, the microphone or one app), the app, Language spoken
-    and Sound labels, choices that wait for Apply, and Start again, which listens again at once.
+    """Captions: Listen to (desktop audio, the microphone or one app), the app and Sound labels,
+    choices that wait for Apply, and Start again, which listens again at once.
     Sound labels show only where the sound model is (see engine.sound_model_dir)."""
 
     NAME, TITLE = 'captions', 'Captions'
     # The app comes before the source: Apply then starts listening to the app chosen with it once.
-    SETTINGS = {'source-app': 'source_app', 'source': 'source', 'language': 'language',
-                'sound-labels': 'sound_labels'}
+    SETTINGS = {'source-app': 'source_app', 'source': 'source', 'sound-labels': 'sound_labels'}
 
     def __init__(self, app, chosen, on_change) -> None:
         """See OptionsPage."""
@@ -46,20 +45,15 @@ class CaptionsPage(OptionsPage):
         self.add(self.apps)
         chosen.lookup_action('source').connect('notify::state', weakly(self.on_source))
         self.show_apps_group()
-        self.language = Adw.PreferencesGroup(title='Language')
-        self.spoken_items = None
-        self.spoken = ChoiceRow('Language spoken', chosen.lookup_action('language'), (),
-                                subtitle='Captions are written in the language spoken')
-        self.language.add(self.spoken)
         shown = self.captions_language_row()
         if shown:
-            self.language.add(shown)
-        self.add(self.language)
+            language = Adw.PreferencesGroup(title='Language')
+            language.add(shown)
+            self.add(language)
         self.sounds_row = None
         if engine.sound_model_dir() is not None:
             self.add(self.sounds_group())
         self.add(self.again_group())
-        self.show_spoken()
 
     # --- the app listened to -----------------------------------------------------------------
 
@@ -130,29 +124,9 @@ class CaptionsPage(OptionsPage):
     # --- Show captions in -------------------------------------------------------------------
 
     def captions_language_row(self) -> Adw.PreferencesRow | None:
-        """Show captions in: the language the captions are shown in, for live translation. Its
-        row goes in the Language group, under Language spoken; None until NowCaption translates."""
+        """Show captions in: the language the captions are shown in, for live translation; None until
+        NowCaption translates."""
         return None
-
-    # --- the language spoken ------------------------------------------------------------------
-
-    def show_spoken(self) -> None:
-        """List English and the languages installed. A language removed meanwhile is no longer
-        chosen: the choice goes back to the one the captions use."""
-        spoken = self.app.languages_spoken()
-        if spoken == self.spoken_items:
-            return
-        self.spoken_items = spoken
-        if self.choice('language') not in {code for code, _, _ in spoken}:
-            in_use = str(self.app.settings.get('language'))
-            self.chosen.lookup_action('language').set_state(GLib.Variant('s', in_use))
-        self.spoken.set_options(spoken)
-
-    def pick_language(self, code: str) -> None:
-        """A language was just downloaded: choose it here, so Apply uses it."""
-        self.show_spoken()
-        if code in {c for c, _, _ in self.spoken_items}:
-            self.chosen.lookup_action('language').activate(GLib.Variant('s', code))
 
     # --- Sound labels -------------------------------------------------------------------------
 

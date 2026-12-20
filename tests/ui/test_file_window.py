@@ -85,7 +85,7 @@ class FileWindowTests(unittest.TestCase):
         self.addCleanup(patcher.stop)
         self.addCleanup(self.app.settings.set, 'file_turbo', False)
         self.statuses = []
-        had, self.app.window = self.app.window, NS(box_height=lambda: 100,
+        had, self.app.window = self.app.window, NS(box_height=lambda: 100, refresh_menu=lambda: None,
             show_status=lambda text, seconds=None, sticky=False: self.statuses.append(text))
         self.addCleanup(setattr, self.app, 'window', had)
         self.app.open_file_window()

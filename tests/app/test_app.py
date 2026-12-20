@@ -150,6 +150,20 @@ class MenuTests(unittest.TestCase):
                     return section.get_item_link(j, 'submenu')
         return None
 
+    def test_the_menu_has_language_once_there_is_one_to_choose(self):
+        """Issue #19: switching took More options and Apply. With English alone the menu stays as it was."""
+        a = AppTests.make(self)
+        self.assertEqual(self.sections(a.build_menu(True))[1], ['Appearance', 'Position', 'History'])
+        spoken = [('en', 'English', ''), ('fa', 'Persian (فارسی)', ''), ('fr', 'French (Français)', '')]
+        with patch.object(a.languages, 'spoken', lambda: spoken):
+            menu = a.build_menu(True)
+        self.assertEqual(self.sections(menu)[1], ['Language', 'Appearance', 'Position', 'History'])
+        listed = self.submenu(menu, 'Language').get_item_link(0, 'section') or self.submenu(menu, 'Language')
+        items = [tuple(listed.get_item_attribute_value(i, name, GLib.VariantType.new('s')).get_string()
+                       for name in ('label', 'action', 'target')) for i in range(listed.get_n_items())]
+        self.assertEqual(items, [(title, 'app.language', code) for code, title, _ in spoken])
+        self.assertEqual(a.lookup_action('language').get_state().get_string(), 'en')  # the one with the tick
+
     def test_the_background_filter_is_gone_from_the_menu_and_actions(self):
         a = AppTests.make(self)
         labels = list(self.labels(a.build_menu(True)))

@@ -96,10 +96,11 @@ def add_actions(app: NowCaption) -> dict[str, list[str]]:
 
 
 def build_menu(history_days: int, several_screens: bool = False, layer: bool = False,
-               paused: bool = False) -> Gio.Menu:
+               paused: bool = False, languages: list[tuple[str, str]] | None = None) -> Gio.Menu:
     """The caption box's menu: kept short, with what is used most (pausing, the transcript), then
-    Appearance, Position and History, each a submenu that opens beside the menu, then More
-    options (a window for the rest) and the app. CaptionMenu.update_menu
+    Language (with more than one to choose from: languages, as (code, title)), Appearance, Position
+    and History, each a submenu that opens beside the menu, then More options (a window for the
+    rest) and the app. CaptionMenu.update_menu
     (ui/caption_window/menu.py) fills the 'custom' items with rows of buttons that keep the menu
     open. history_days is how long sessions are kept.
 
@@ -108,12 +109,19 @@ def build_menu(history_days: int, several_screens: bool = False, layer: bool = F
     menu = Gio.Menu()
     pause = item('Resume captions' if paused else 'Pause captions', 'app.pause')
     menu.append_item(section(pause, item('Open transcript', 'app.transcript')))
-    menu.append_item(section(Gio.MenuItem.new_submenu('Appearance', appearance_menu()),
+    language = [Gio.MenuItem.new_submenu('Language', language_menu(languages))] if len(languages or ()) > 1 else []
+    menu.append_item(section(*language, Gio.MenuItem.new_submenu('Appearance', appearance_menu()),
                              Gio.MenuItem.new_submenu('Position', position_menu(several_screens, layer)),
                              Gio.MenuItem.new_submenu('History', history_menu(history_days))))
     menu.append_item(section(item('More options…', 'app.options'), item('About NowCaption', 'app.about'),
                              item('Quit', 'app.quit')))
     return menu
+
+
+def language_menu(languages: list[tuple[str, str]]) -> Gio.Menu:
+    """Language: those on this computer, with a tick at the one captioned; a click switches at once."""
+    return section_menu(*(item(title, Gio.Action.print_detailed_name('app.language', GLib.Variant('s', code)))
+                          for code, title in languages))
 
 
 def appearance_menu() -> Gio.Menu:

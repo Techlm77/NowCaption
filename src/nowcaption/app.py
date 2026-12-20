@@ -309,7 +309,8 @@ class NowCaption(Adw.Application):
 
     def build_menu(self, several_screens: bool = False, layer: bool = False) -> Gio.Menu:
         """The caption box's menu (see actions.build_menu)."""
-        return actions.build_menu(self.history_days(), several_screens, layer, self.listening.paused)
+        languages = [(code, title) for code, title, _ in self.languages.spoken()]
+        return actions.build_menu(self.history_days(), several_screens, layer, self.listening.paused, languages)
 
     def word_effect(self) -> tuple[str, float]:
         """How new words arrive, and the factor of its speed (see Appearance.word_effect)."""
