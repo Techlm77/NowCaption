@@ -59,6 +59,7 @@ class FileWindow(Adw.Window):
         fit_height(self, 640)  # each page scrolls, so on a short screen the window can be shorter
         self.app, self.sure = app, False  # sure: the user agreed to close it all the same
         self.codes = []  # the languages listed, in their order
+        self.primary = {}  # each page's main button, which Enter presses
         self.asking = None  # the dialog that asks before letting a file go, while it is open
         self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE)
         self.stack.add_named(self.choose_page(), 'choose')
@@ -87,7 +88,7 @@ class FileWindow(Adw.Window):
                                 'while you play a game or on battery.')
         self.turbo.set_visible(cores > 1)
         group.add(self.turbo)
-        choose = pill('Choose a file…', 'suggested-action')
+        choose = self.primary['choose'] = pill('Choose a file…', 'suggested-action')
         choose.connect('clicked', weakly(self.choose))
         self.list_languages()
         return Adw.StatusPage(icon_name='video-x-generic-symbolic', title='Subtitles from a file', description=ABOUT,
@@ -122,6 +123,7 @@ class FileWindow(Adw.Window):
             button.set_name(kind)
             button.connect('clicked', weakly(self.on_save))
             self.save_row.append(button)
+        self.primary['done'] = self.save_row.get_first_child()
         again = pill('Another file', 'flat')
         again.connect('clicked', weakly(self.on_again))
         self.done = Adw.StatusPage(css_classes=['compact'], child=column(self.preview, self.save_row, again))
@@ -129,7 +131,7 @@ class FileWindow(Adw.Window):
 
     def failed_page(self) -> Gtk.Widget:
         """Why there are no subtitles."""
-        again = pill('Choose another file', 'suggested-action')
+        again = self.primary['failed'] = pill('Choose another file', 'suggested-action')
         again.connect('clicked', weakly(self.on_again))
         self.failed = Adw.StatusPage(icon_name='dialog-warning-symbolic', title='Could not make the subtitles',
                                      css_classes=['compact'], child=column(again))
@@ -171,7 +173,12 @@ class FileWindow(Adw.Window):
                 self.show_subtitles(job)
             else:
                 self.failed.set_description(GLib.markup_escape_text(f'{job.name}\n\n{job.message}'))
-        self.stack.set_visible_child_name(state)
+        if self.stack.get_visible_child_name() != state or (state in self.primary and not self.get_focus()):
+            self.stack.set_visible_child_name(state)
+            if state in self.primary:
+                self.primary[state].grab_focus()
+            else:  # GTK chose Cancel: an Enter meant for something else would stop the work
+                self.set_focus(None)
 
     def show_progress(self, job) -> None:
         """How far the file is, and its newest line."""

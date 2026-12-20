@@ -97,6 +97,7 @@ In the Flatpak and the AppImage:
 |---|---|---|
 | [NumPy](https://numpy.org) | NumPy developers | BSD-3-Clause |
 | [gtk4-layer-shell](https://github.com/wmww/gtk4-layer-shell) | Sophie Winter | MIT |
+| [FFmpeg](https://ffmpeg.org)'s sound decoders, in the AppImage, with GStreamer's plugin for them ([gst-libav](https://gstreamer.freedesktop.org/modules/gst-libav.html)) | FFmpeg developers; GStreamer developers | LGPL-2.1-or-later |
 
 Their copyright notices and license texts are in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt),
 which every package contains. `onnxruntime-ThirdPartyNotices.txt`, beside it there, is ONNX
@@ -132,8 +133,9 @@ GNOME runtime instead.
 Inside the AppImage (see it with `./NowCaption-*.AppImage --appimage-extract`),
 `usr/share/licenses/<package>/copyright` has the copyright and license notice of each Ubuntu
 package it contains files from, `usr/share/licenses/ubuntu-packages.txt` lists those packages
-with their exact versions and source packages, and `usr/share/licenses/gtk4-layer-shell` has
-gtk4-layer-shell's license.
+with their exact versions and source packages, `usr/share/licenses/gtk4-layer-shell` has
+gtk4-layer-shell's license, and `usr/share/licenses/ffmpeg` has FFmpeg's, with where its source is
+and how it was built.
 
 ## Speech the model was trained on
 

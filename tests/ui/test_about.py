@@ -132,6 +132,16 @@ class PackagedNoticesTests(unittest.TestCase):
         onnx = re.search(r'onnxruntime/v([\d.]+)/ThirdPartyNotices', flatpak).group(1)
         self.assertIn(f'sherpa-onnx {sherpa}\n', notices)
         self.assertIn(f'ONNX Runtime {onnx}, inside', notices)
+        appimage = (ROOT / 'tools/build-appimage.sh').read_text()
+        ffmpeg, plugin = re.search(r'FFMPEG=ffmpeg-([\d.]+) GSTLIBAV=gst-libav-([\d.]+)', appimage).groups()
+        self.assertIn(f'FFmpeg {ffmpeg} (its sound decoders) and gst-libav {plugin}, in the AppImage', notices)
+
+    def test_the_appimages_ffmpeg_stays_lgpl_and_offline(self):
+        appimage = (ROOT / 'tools/build-appimage.sh').read_text()
+        self.assertNotIn('--enable-gpl', appimage)
+        self.assertNotIn('--enable-nonfree', appimage)
+        for needed in ('--disable-network', "grep -q '^#define CONFIG_GPL 0'", 'COPYING.LGPLv2.1', 'SOURCE.txt'):
+            self.assertIn(needed, appimage)
 
 
 if __name__ == '__main__':

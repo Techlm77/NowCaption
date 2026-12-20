@@ -76,6 +76,7 @@ LIBRARIES = (
         ('utf8proc', 'Julia developers', MIT, 'https://github.com/JuliaStrings/utf8proc'),
     )),
     ('App libraries', (
+        ('FFmpeg', 'FFmpeg developers', LGPL, 'https://ffmpeg.org'),
         ('GStreamer', 'GStreamer developers', LGPL, 'https://gstreamer.freedesktop.org'),
         ('GTK', 'GTK team', LGPL, 'https://www.gtk.org'),
         ('gtk4-layer-shell', 'Sophie Winter', MIT, 'https://github.com/wmww/gtk4-layer-shell'),

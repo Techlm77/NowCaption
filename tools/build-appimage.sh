@@ -3,8 +3,8 @@
 # file that AppImage updaters read. Runs on Ubuntu 24.04 as root or with sudo: a GitHub
 # runner, or from a checkout with
 #   docker run --rm -v "$PWD:/src" -w /src ubuntu:24.04 tools/build-appimage.sh
-# The AppImage bundles Python 3.12, GTK 4, libadwaita, GStreamer, gtk4-layer-shell, sherpa-onnx,
-# NumPy and the models. Graphics drivers, fonts, Wayland, X11 and PipeWire come from the
+# The AppImage bundles Python 3.12, GTK 4, libadwaita, GStreamer, FFmpeg's sound decoders,
+# gtk4-layer-shell, sherpa-onnx, NumPy and the models. Graphics drivers, fonts, Wayland, X11 and PipeWire come from the
 # system, as the AppImage excludelist says. glibc comes from the system where it is 2.39 or
 # newer; on older systems (Ubuntu 22.04, Debian 12, ...) AppRun starts Python with the glibc
 # bundled in usr/lib/compat instead, which older system libraries also work with, together
@@ -47,10 +47,11 @@ $SUDO apt-get update -qq
 $SUDO apt-get install -y -qq --no-install-recommends \
     python3 python3-pip python3-gi python3-gi-cairo gir1.2-gtk-4.0 gir1.2-adw-1 \
     gir1.2-gstreamer-1.0 gir1.2-gst-plugins-base-1.0 gir1.2-girepository-2.0 \
-    gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-pulseaudio \
+    gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-pulseaudio \
     librsvg2-common adwaita-icon-theme shared-mime-info dconf-gsettings-backend libglib2.0-bin \
     patchelf zsync curl ca-certificates file git bzip2 meson ninja-build gcc pkg-config \
     libgtk-4-dev libwayland-dev wayland-protocols libgirepository1.0-dev gobject-introspection \
+    make xz-utils libgstreamer-plugins-base1.0-dev \
     >/dev/null
 rm -rf "$WORK"
 mkdir -p "$APPDIR/usr/bin" "$APPDIR/usr/lib/girepository-1.0" "$APPDIR/usr/lib/gstreamer-1.0" \
@@ -66,6 +67,39 @@ meson compile -C "$WORK/gls/build" >/dev/null
 DESTDIR="$WORK/gls-install" meson install -C "$WORK/gls/build" >/dev/null
 cp -L "$WORK/gls-install/usr/lib/libgtk4-layer-shell.so.0" "$APPDIR/usr/lib/"
 cp "$WORK/gls-install/usr/lib/girepository-1.0/Gtk4LayerShell-1.0.typelib" "$APPDIR/usr/lib/girepository-1.0/"
+
+echo "== FFmpeg's sound decoders, for subtitles from files"
+# Most videos have AAC sound, which GStreamer's own plugins cannot decode. Ubuntu's FFmpeg is a GPL
+# build with every codec there is; this one has the sound decoders alone, under the LGPL, and no
+# way to go online. (No ADPCM: with GStreamer 1.24 half the sound was lost, so every time was wrong.)
+# Its signature was checked with FFmpeg's release key (FCF986EA...D67658D8).
+fetch() {  # url sha256 file
+    curl -fsSL --retry 3 -o "$3" "$1"
+    echo "$2  $3" | sha256sum -c - >/dev/null
+}
+FFMPEG=ffmpeg-7.1.6 GSTLIBAV=gst-libav-1.24.13
+fetch "https://ffmpeg.org/releases/$FFMPEG.tar.xz" \
+    d1406dea139dba8b99409d78222272fe25fe30cc5dad7e11c70874f45e4ed17f "$WORK/$FFMPEG.tar.xz"
+fetch "https://gstreamer.freedesktop.org/src/gst-libav/$GSTLIBAV.tar.xz" \
+    150e2b70588fa32a1294f42665756f2175417ce4b5988e2c2081b683719aa6c1 "$WORK/$GSTLIBAV.tar.xz"
+tar xf "$WORK/$FFMPEG.tar.xz" -C "$WORK"
+tar xf "$WORK/$GSTLIBAV.tar.xz" -C "$WORK"
+FFMPEG_OPTIONS="--enable-shared --disable-static --disable-autodetect --disable-everything --disable-network
+ --disable-programs --disable-doc --disable-avdevice --disable-swscale --disable-swresample --disable-postproc
+ --disable-x86asm --disable-debug
+ --enable-decoder=aac,aac_latm,ac3,eac3,dca,truehd,mlp,alac,mp1,mp2,mp3,wmav1,wmav2,amrnb,amrwb"
+(cd "$WORK/$FFMPEG" && ./configure --prefix="$WORK/ffmpeg" $FFMPEG_OPTIONS >/dev/null &&
+    make -s -j"$(nproc)" >/dev/null 2>&1 && make -s install >/dev/null)
+grep -q '^#define CONFIG_GPL 0' "$WORK/$FFMPEG/config.h" && grep -q '^#define CONFIG_NETWORK 0' "$WORK/$FFMPEG/config.h"
+PKG_CONFIG_PATH=$WORK/ffmpeg/lib/pkgconfig meson setup "$WORK/$GSTLIBAV/build" "$WORK/$GSTLIBAV" \
+    --buildtype=release -Dtests=disabled -Ddoc=disabled >/dev/null
+meson compile -C "$WORK/$GSTLIBAV/build" >/dev/null
+for f in avcodec avformat avfilter avutil; do
+    cp -L "$WORK"/ffmpeg/lib/lib$f.so.[0-9]* "$APPDIR/usr/lib/"
+done
+find "$APPDIR/usr/lib" -maxdepth 1 -name 'libav*.so.*.*' -delete  # the same files under their full versions
+cp "$WORK/$GSTLIBAV/build/ext/libav/libgstlibav.so" "$APPDIR/usr/lib/gstreamer-1.0/"
+strip --strip-unneeded "$APPDIR"/usr/lib/libav*.so.* "$APPDIR/usr/lib/gstreamer-1.0/libgstlibav.so"
 
 echo "== Python and NowCaption $VERSION"
 cp -L /usr/bin/python3.12 "$APPDIR/usr/bin/"
@@ -123,7 +157,11 @@ for name in repo.get_loaded_namespaces():
     if not path.startswith(sys.argv[2]):
         shutil.copy(path, sys.argv[2])
 EOF
-for p in coreelements app audioconvert audioresample pulseaudio; do  # engine.capture.PIPELINE's elements
+# engine.capture.PIPELINE's elements, then control.media's: what opens the files (MP4, MKV, WebM, AVI, FLV,
+# MPEG-TS and PS, MP3, Ogg, FLAC, WAV, AIFF) and decodes their sound, with gst-libav from above
+for p in coreelements app audioconvert audioresample pulseaudio \
+         playback typefindfunctions audiorate isomp4 matroska avi flv mpegtsdemux mpegpsdemux id3demux \
+         apetag icydemux ogg wavparse aiff audioparsers mpg123 vorbis opus opusparse flac; do
     cp -L "$LIB/gstreamer-1.0/libgst$p.so" "$APPDIR/usr/lib/gstreamer-1.0/"
 done
 cp -L "$LIB/gio/modules/libdconfsettings.so" "$APPDIR/usr/lib/gio/modules/"
@@ -204,10 +242,23 @@ echo "== Licenses"
 # usr/share/licenses/<package>, and the packages' exact versions in ubuntu-packages.txt there.
 L=$APPDIR/usr/share/licenses
 install -Dm644 "$WORK/gls/LICENSE" -t "$L/gtk4-layer-shell"
+install -Dm644 "$WORK/$FFMPEG/COPYING.LGPLv2.1" "$WORK/$FFMPEG/LICENSE.md" -t "$L/ffmpeg"
+install -Dm644 "$WORK/$GSTLIBAV/COPYING" -t "$L/gst-libav"
+cat > "$L/ffmpeg/SOURCE.txt" <<EOF
+FFmpeg's sound decoders (libavcodec, libavformat, libavfilter and libavutil in usr/lib), under the
+GNU Lesser General Public License, version 2.1 or later. They are built, unchanged, from
+  https://ffmpeg.org/releases/$FFMPEG.tar.xz
+with ./configure $(echo $FFMPEG_OPTIONS)
+GStreamer's plugin for them (usr/lib/gstreamer-1.0/libgstlibav.so), under the same license, is from
+  https://gstreamer.freedesktop.org/src/gst-libav/$GSTLIBAV.tar.xz
+tools/build-appimage.sh in https://github.com/Techlm77/NowCaption (tag v$VERSION) builds them. To use
+others, unpack the AppImage (--appimage-extract) and replace these files.
+EOF
 find "$APPDIR/usr" -type f | while read -r f; do  # libraries, plugins, Python and typelibs, by name
     wheels "$f" && continue
     case $f in
         */libgtk4-layer-shell.so.0|*/Gtk4LayerShell-1.0.typelib) continue ;;  # built above
+        */usr/lib/libav*.so.*|*/libgstlibav.so) continue ;;                   # and so are these
         *.typelib|*/schemas/*.xml) ;;
         *) file -b "$f" | grep -q '^ELF' || continue ;;
     esac
@@ -233,10 +284,6 @@ echo "== AppImage"
 install -m755 appimage/AppRun "$APPDIR/AppRun"
 cp data/io.github.Techlm77.NowCaption.desktop data/icons/io.github.Techlm77.NowCaption.svg "$APPDIR/"
 ln -s io.github.Techlm77.NowCaption.svg "$APPDIR/.DirIcon"
-fetch() {  # url sha256 file
-    curl -fsSL --retry 3 -o "$3" "$1"
-    echo "$2  $3" | sha256sum -c - >/dev/null
-}
 fetch "https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-$ARCH.AppImage" "$TOOL_SHA" "$WORK/appimagetool"
 fetch "https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-$ARCH" "$RUNTIME_SHA" "$WORK/runtime"
 chmod +x "$WORK/appimagetool"

@@ -163,6 +163,25 @@ class FileWindowTests(unittest.TestCase):
             self.assertEqual(self.start().kwargs['pieces'], 5)
         self.assertTrue(self.app.settings.get('file_turbo'))
 
+    def test_enter_presses_each_pages_main_button_but_never_cancel(self):
+        def focused():
+            return self.window.get_focus().get_label()
+        self.window.present()
+        settle()
+        self.assertEqual(focused(), 'Choose a file…')
+        made = self.start()
+        settle()
+        focus = self.window.get_focus()
+        self.assertFalse(isinstance(focus, nc.Gtk.Button) and focus.get_label() == 'Cancel')
+        self.send(made, 'done', LINES)
+        self.assertEqual(focused(), 'Save as SRT…')
+        self.app.file_job.saved = True
+        self.window.on_again(None)
+        settle()
+        self.assertEqual(focused(), 'Choose a file…')
+        self.send(self.start(), 'failed', 'This file has no sound.')
+        self.assertEqual(focused(), 'Choose another file')
+
     def test_progress_shows_how_far_it_is_and_the_newest_line(self):
         made = self.start()
         self.send(made, 'progress', (0.0, None, ''))
