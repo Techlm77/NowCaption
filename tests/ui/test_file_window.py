@@ -7,6 +7,7 @@ From the subtitles from a file feature (2026-12-20).
 """
 import gc
 import os
+import time
 import unittest
 import weakref
 from pathlib import Path
@@ -32,6 +33,23 @@ def settle():
     for _ in range(50):
         while context.pending():
             context.iteration(False)
+
+
+def until(true, seconds=5):
+    """Run the main loop until true() (a dialog opens or closes with the screen's next frames: at once
+    in newer libadwaita, a moment later in 1.5), or this long; returns whether it became true."""
+    end = time.monotonic() + seconds
+    while not true() and time.monotonic() < end:
+        if not nc.GLib.MainContext.default().iteration(False):
+            time.sleep(0.005)
+    settle()
+    return bool(true())
+
+
+def moment():
+    """As long as anyone takes to read a dialog and press a button: libadwaita 1.5 leaves a dialog open
+    for good if it is answered before its first frames are drawn."""
+    until(lambda: False, 0.4)
 
 
 class FakeTranscriber:
@@ -78,9 +96,12 @@ class FileWindowTests(unittest.TestCase):
     def close(self):
         if self.app.file_window:
             self.app.file_window.sure = True
+            if self.app.file_window.asking:
+                moment()
+                self.app.file_window.asking.force_close()
+                until(lambda: not self.app.file_window.get_visible_dialog())
             self.app.file_window.close()
-            settle()
-        self.assertIsNone(self.app.file_window)
+        self.assertTrue(until(lambda: self.app.file_window is None))
 
     def page(self):
         return self.window.stack.get_visible_child_name()
@@ -110,9 +131,11 @@ class FileWindowTests(unittest.TestCase):
                     return found
                 child = child.get_next_sibling()
             return None
+        self.assertTrue(until(lambda: self.window.get_visible_dialog() and find(self.window.get_visible_dialog())))
+        moment()
         dialog = self.window.get_visible_dialog()
         find(dialog).emit('clicked')
-        settle()
+        self.assertTrue(until(lambda: self.window.asking is None and self.window.get_visible_dialog() is None))
         return dialog.get_heading()
 
     # --- the steps ------------------------------------------------------------------------------
@@ -254,11 +277,11 @@ class FileWindowTests(unittest.TestCase):
         made = self.start()
         self.window.close()
         settle()
-        self.assertIsNotNone(self.window.asking)
+        self.assertTrue(until(self.window.get_visible_dialog))
         self.send(made, 'done', LINES)
-        self.assertIsNone(self.window.asking)
-        self.assertIsNone(self.window.get_visible_dialog())
+        self.assertTrue(until(lambda: self.window.asking is None and self.window.get_visible_dialog() is None))
         self.assertEqual((self.page(), self.app.file_job.lines), ('done', LINES))
+        self.assertTrue(self.window.unfinished(), 'and closing asks about them afresh')
 
     def test_quit_asks_too_but_logging_out_does_not(self):
         quits = []
@@ -281,7 +304,7 @@ class FileWindowTests(unittest.TestCase):
     def test_closing_with_nothing_to_lose_asks_nothing_and_frees_the_window(self):
         gone = weakref.ref(self.window)
         self.window.close()
-        self.assertIsNone(self.app.file_window)
+        self.assertTrue(until(lambda: self.app.file_window is None))
         self.window = None
         settle()
         gc.collect()

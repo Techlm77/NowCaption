@@ -17,6 +17,8 @@ from .weak import weakly
 
 ABOUT = ('Choose a video or sound file, or drop one here. NowCaption listens to it on this computer, much faster '
          'than playing it, and writes its subtitles.')
+# libadwaita 1.5 leaves a dialog open for good if it is closed before its first frames are drawn
+OPENING_MS = 300
 MORE_LANGUAGES = 'Download others under More options → Languages'
 
 
@@ -160,8 +162,9 @@ class FileWindow(Adw.Window):
         if state == 'running':
             self.show_progress(job)
         elif self.stack.get_visible_child_name() != state:  # these are shown once
-            if self.asking:  # what it asked about has just changed
-                self.asking.force_close()
+            if self.asking:  # what it asked about has just changed: its answer no longer counts
+                dialog, self.asking = self.asking, None
+                GLib.timeout_add(OPENING_MS, dialog.force_close)
             if state == 'choose':
                 self.list_languages()
             elif state == 'done':
@@ -308,6 +311,8 @@ class FileWindow(Adw.Window):
         dialog.set_close_response('keep')
 
         def answered(d, response):
+            if self.asking is not d:
+                return
             self.asking = None
             if response == 'go':
                 then()
