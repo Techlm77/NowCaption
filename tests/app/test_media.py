@@ -145,11 +145,15 @@ class MediaTests(unittest.TestCase):
         audio.opened = True  # GStreamer could look inside the file
         aac = ('no suitable plugins found:\nMissing decoder: H.264 (High Profile) (video/x-h264, level=5)\n'
                'Missing decoder: MPEG-4 AAC (audio/mpeg, mpegversion=(int)4)\n')
-        self.assertEqual(audio.reason(aac), "This computer has no decoder for this file's sound (MPEG-4 AAC).")
+        missing = "This computer has no decoder for this file's sound (MPEG-4 AAC)."
+        with patch.dict(os.environ, APPIMAGE='/x.AppImage'):  # installing a package would not help there
+            self.assertEqual(audio.reason(aac), missing)
+        with patch('nowcaption.control.media.self_contained', lambda: False):
+            self.assertEqual(audio.reason(aac), f"{missing} Your system's GStreamer libav package usually has it.")
         self.assertEqual(audio.reason(aac.splitlines()[1]), 'This file has no sound.')
         audio.missing = 'MPEG-4 AAC decoder'
         audio.opened = True
-        self.assertEqual(audio.reason(), "This computer has no decoder for this file's sound (MPEG-4 AAC).")
+        self.assertIn(missing, audio.reason())
         unopened = MediaAudio(self.folder / 'x').reason('Missing decoder: Quicktime (video/quicktime, variant=iso)')
         self.assertEqual(unopened, 'This computer has no GStreamer plugin for this kind of file.')
 

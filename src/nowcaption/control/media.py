@@ -27,6 +27,14 @@ TRY, SKIP = 0, 2  # GstAutoplugSelectResult, which GStreamer has no typelib for
 ONLINE = ('Adaptive', 'Network')  # the kinds of element that fetch what a file only names
 
 
+LIBAV = ' Your system\'s GStreamer libav package usually has it.'  # gst-libav, gstreamer1.0-libav, ...
+
+
+def self_contained() -> bool:
+    """Whether this is the Flatpak or the AppImage, which use none of the system's decoders."""
+    return bool(os.environ.get('APPIMAGE')) or os.path.exists('/.flatpak-info')
+
+
 class MediaError(Exception):
     """A file whose sound cannot be read; its text says why, for the user."""
 
@@ -127,7 +135,8 @@ class MediaAudio:
         missing = re.search(r'Missing decoder: (.+?) \(audio/', debug)
         name = missing.group(1) if missing else self.missing
         if name and 'video' not in name.lower() and (missing or 'Missing decoder' not in debug):
-            return f'This computer has no decoder for this file\'s sound ({name.removesuffix(" decoder")}).'
+            return (f'This computer has no decoder for this file\'s sound ({name.removesuffix(" decoder")}).'
+                    + ('' if self_contained() else LIBAV))
         if 'Missing decoder' in debug and not self.opened:
             return 'This computer has no GStreamer plugin for this kind of file.'
         if self.no_sound or 'Missing decoder' in debug:
