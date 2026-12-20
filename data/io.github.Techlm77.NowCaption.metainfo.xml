@@ -71,6 +71,20 @@
     <color type="primary" scheme_preference="dark">#7a5214</color>
   </branding>
   <releases>
+    <release version="1.2.24" date="2026-12-20">
+      <description>
+        <p>
+          Open a file with NowCaption from your file manager.
+        </p>
+        <ul>
+          <li>Right-click a video or sound file to make its subtitles, or a text file to open it in the
+            teleprompter. NowCaption never makes itself the app that opens your files</li>
+          <li>Markdown files lose the marks that nobody reads aloud</li>
+          <li>On small screens, the captions no longer cover the teleprompter's Start reading button</li>
+          <li>Start at login says what to do on desktops that cannot do it for a Flatpak</li>
+        </ul>
+      </description>
+    </release>
     <release version="1.2.23" date="2026-12-20">
       <description>
         <p>

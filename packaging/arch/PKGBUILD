@@ -6,7 +6,7 @@
 # Flatpak and the AppImage (2.0.1: 2.0.4 makes quiet English worse), kept private to NowCaption.
 
 pkgname=nowcaption
-pkgver=1.2.23
+pkgver=1.2.24
 pkgrel=1
 pkgdesc='On-device live captions for desktop audio, one app or the microphone'
 arch=('x86_64')
