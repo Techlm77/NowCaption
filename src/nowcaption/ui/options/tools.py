@@ -22,7 +22,7 @@ class Tool(NamedTuple):
 
 
 TOOLS = (
-    Tool('Teleprompter', 'Read a script aloud while it scrolls with your voice', 'format-justify-left-symbolic',
+    Tool('Teleprompter', 'A script that scrolls with your voice, or at a steady speed', 'format-justify-left-symbolic',
          'app.teleprompter'),
     Tool('Subtitles from a file', 'Make subtitles for a video or sound file, without playing it',
          'video-x-generic-symbolic', 'app.file-subtitles'),

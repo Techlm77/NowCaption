@@ -1,11 +1,14 @@
 """The teleprompter: listens to the microphone and keeps the place in a script as it is read aloud
-(engine.ScriptFollower). It has a recognition worker and a capture of its own, so the live captions,
+(engine.ScriptFollower), or goes through it at a steady speed and listens to nothing
+(engine.SteadyPace). It has a recognition worker and a capture of its own, so the live captions,
 which may be of something else, carry on; nothing it hears is kept. Uses the app's settings, word
 list, languages and caption box; never imports the windows (ui), and app.py only for annotations."""
 from __future__ import annotations
 
 import logging
+import math
 import os
+import time
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -23,18 +26,22 @@ LOG = logging.getLogger(__name__)
 
 ENOUGH = 600  # characters of what was heard last: more than the follower looks at
 TRIES = 3     # how often recognition is started again after an error, before giving up
+LEAD_S = 3    # at a steady speed, this long to look up before the first word
 
 
 class Prompter:
-    """One script being read. state is 'idle', 'loading', 'listening', 'paused' or 'failed'; message
-    says why it failed, or what is wrong with the microphone meanwhile. All methods run on the GTK
-    thread; the worker's and the capture's news comes with GLib.idle_add, tagged with the reading
-    (run) or the capture (gen) it is of, so late news is dropped."""
+    """One script being read. state is 'idle', 'loading', 'listening', 'rolling' (at a steady speed),
+    'paused' or 'failed'; message says why it failed, or what is wrong with the microphone meanwhile.
+    All methods run on the GTK thread; the worker's and the capture's news comes with GLib.idle_add,
+    tagged with the reading (run) or the capture (gen) it is of, so late news is dropped."""
 
     def __init__(self, app: NowCaption) -> None:
         self.app = app
         self.state, self.message = 'idle', ''
         self.follower = None  # the engine.ScriptFollower of the script being read
+        self.pace = None      # the engine.SteadyPace of the script, when it goes at a steady speed
+        self.done, self.since, self.speed = 0.0, 0.0, 0  # words read of it at the time since, and how many a minute
+        self.roll_id = None
         self.worker = None
         self.stopped = []     # workers told to stop, for threads_finished
         self.run = self.gen = self.moves = self.failures = self.silences = 0
@@ -81,11 +88,16 @@ class Prompter:
     # --- reading ----------------------------------------------------------------------------------
 
     def start(self, script: str, language: str) -> None:
-        """Follow this script, read aloud in this installed language, from its start."""
+        """Follow this script, read aloud in this installed language, from its start; or go through it at
+        a steady speed, if so set."""
         if self.app.closing or self.app.quitting.quit_requested:
             return
         self.stop()
         self.follower = engine.ScriptFollower(script)
+        if self.app.settings.get('prompter_steady'):
+            self.pace = engine.SteadyPace(script, self.follower.spans)
+            self.from_the_top()
+            return self.hide_captions()
         pack = self.app.languages.installed.get(language)
         if pack is None and language != engine.ENGLISH:
             return self.fail(f'{self.app.languages.name(language)} is not installed any more.')
@@ -99,6 +111,10 @@ class Prompter:
             self.worker.set_words(words.WordFixes(self.app.word_list))
         self.show('loading')
         self.worker.start()
+        self.hide_captions()
+
+    def hide_captions(self) -> None:
+        """Hide the captions during the reading, if so set."""
         if self.app.settings.get('prompter_hide') and self.app.window and not self.app.hidden:
             self.app.toggle_captions()
             self.hid = True  # after it: the user's own toggling clears this (app.toggle_captions)
@@ -111,7 +127,7 @@ class Prompter:
             self.worker.stop()
             self.stopped = [w for w in self.stopped if w.is_alive()] + [self.worker]
             self.worker = None
-        self.follower = None
+        self.follower = self.pace = None
         if self.hid:
             self.hid = False
             if self.app.hidden and not self.app.closing:
@@ -120,17 +136,27 @@ class Prompter:
 
     def set_paused(self, paused: bool) -> None:
         """Stop listening but keep the place, or go on from it."""
-        if paused and self.state == 'listening':
+        if paused and self.state in ('listening', 'rolling'):
+            self.done = self.read_by_now()
             self.quiet()
             self.show('paused')
         elif not paused and self.state == 'paused':
-            self.listen()
+            if not self.pace:
+                self.listen()
+            elif self.ended():
+                self.from_the_top()
+            else:
+                self.roll()
 
     def move(self, place: int) -> None:
         """The reader chose this word: go on from there. What was heard before it no longer counts, or
         the next caption, which still has it, would lead straight back."""
         if self.follower:
             self.follower.move(place)
+            if self.pace:
+                self.done, self.since = self.pace.after(self.follower.place), time.monotonic()
+                if self.state == 'rolling':
+                    self.await_word()
             self.moves += 1
             if self.worker:
                 self.worker.clear(self.moves)
@@ -152,8 +178,11 @@ class Prompter:
             self.on_ended(self.gen, str(e))
 
     def quiet(self) -> None:
-        """No more sound from the capture running now, nor another try at one."""
+        """No more sound from the capture running now, nor another try at one, nor a next word."""
         self.gen += 1
+        if self.roll_id:
+            GLib.source_remove(self.roll_id)
+            self.roll_id = None
         if self.retry_id:
             GLib.source_remove(self.retry_id)
             self.retry_id = None
@@ -164,6 +193,59 @@ class Prompter:
         """Give up, and say why."""
         self.quiet()
         self.show('failed', message)
+
+    # --- at a steady speed ------------------------------------------------------------------------
+
+    def from_the_top(self) -> None:
+        """Begin with the first word, after a moment to look up."""
+        self.follower.move(-1)
+        self.done = -LEAD_S * self.app.settings.get('prompter_speed') / 60
+        self.changed(place=True)
+        self.roll()
+
+    def roll(self) -> None:
+        """Go on by itself, at the speed set."""
+        self.speed, self.since = self.app.settings.get('prompter_speed'), time.monotonic()
+        self.show('rolling')
+        self.await_word()
+
+    def new_speed(self) -> None:
+        """Another speed was set: go on from here at that."""
+        if self.state == 'rolling':
+            self.done = self.read_by_now()
+            self.roll()
+        else:
+            self.changed()
+
+    def read_by_now(self) -> float:
+        """How much of the script has gone by, in words (SteadyPace); below 0 before its start."""
+        if self.state != 'rolling':
+            return self.done
+        return self.done + (time.monotonic() - self.since) * self.speed / 60
+
+    def ended(self) -> bool:
+        """Whether it went through all of the script."""
+        return bool(self.pace and self.follower.place >= len(self.follower) - 1)
+
+    def await_word(self) -> None:
+        """Wait until the next word has been read."""
+        if self.roll_id:
+            GLib.source_remove(self.roll_id)
+        left = self.pace.after(self.follower.place + 1) - self.read_by_now()
+        self.roll_id = GLib.timeout_add(max(1, math.ceil(left * 60000 / self.speed)), self.on_word_read)
+
+    def on_word_read(self):
+        """The timer: on to the next word, or to where that is by now. It pauses after the last."""
+        self.roll_id = None
+        place = self.pace.at(self.read_by_now())
+        if place != self.follower.place:
+            self.follower.move(place)
+            self.changed(place=True)
+        if self.ended():
+            self.set_paused(True)
+        else:
+            self.await_word()
+        return False
 
     # --- news from the worker and the capture -------------------------------------------------------
 
@@ -224,7 +306,7 @@ class Prompter:
     def show(self, state: str, message: str = '') -> None:
         """This is the state now."""
         self.state, self.message = state, message
-        self.keep_screen_on(state in ('loading', 'listening'))
+        self.keep_screen_on(state in ('loading', 'listening', 'rolling'))
         self.changed()
 
     def keep_screen_on(self, on: bool) -> None:

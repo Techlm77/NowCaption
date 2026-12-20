@@ -1,16 +1,17 @@
 """The teleprompter's window: write, paste or open a script, then read it aloud while it follows by
-itself. The listening is the app's (start_prompter, pause_prompter, move_prompter, stop_prompter and
-prompter, whose state it shows); it calls show_state() and show_place() with the news."""
+itself, or goes on at a steady speed. The listening and the pace are the app's (start_prompter,
+pause_prompter, move_prompter, pace_prompter, stop_prompter and prompter, whose state it shows); it
+calls show_state() and show_place() with the news."""
 from __future__ import annotations
 
 import gi
 
 gi.require_version('Gtk', '4.0')
 gi.require_version('Adw', '1')
-from gi.repository import Adw, Gdk, Gio, GLib, Gtk
+from gi.repository import Adw, Gdk, Gio, GLib, Gtk, Pango
 
 from .. import engine
-from ..style import COLOURS, PROMPTER_SIZES
+from ..style import COLOURS, PROMPTER_SIZES, PROMPTER_SPEED, PROMPTER_SPEEDS
 from ..words import has_cjk, units
 from .prompter_view import ScriptView
 from .screen_fit import fit_height
@@ -18,20 +19,18 @@ from .weak import weakly
 
 KEEP_S = 2           # the script is kept this long after the last key, in case the computer goes off
 LARGEST = 2_000_000  # bytes of a text file: far more than anyone reads aloud
-A_MINUTE = 140       # words read aloud in a minute, calmly; Chinese and Japanese characters, twice that
 HINTS = {'loading': 'Getting ready…', 'listening': 'Start reading: the text follows your voice',
-         'paused': 'Paused'}
+         'rolling': 'Space pauses, ← and → change the speed', 'paused': 'Paused'}
 BARS_S = 2.5         # in full screen the buttons go this long after the pointer last moved
 
 
-def duration_text(text: str) -> str:
-    """'312 words · about 2 min', '' for no words."""
+def duration_text(text: str, speed: int = PROMPTER_SPEED) -> str:
+    """'312 words · about 2 min' at this many words a minute, '' for no words."""
     count = len(units(text))
     if not count:
         return ''
-    characters = has_cjk(text)
-    minutes = max(1, round(count / (2 * A_MINUTE if characters else A_MINUTE)))
-    what = 'character' if characters else 'word'
+    minutes = max(1, round(engine.SteadyPace(text).total / speed))
+    what = 'character' if has_cjk(text) else 'word'
     return f'{count:,} {what}{"" if count == 1 else "s"} · about {minutes} min'
 
 
@@ -43,6 +42,7 @@ class PrompterWindow(Adw.Window):
         super().__init__(application=app, title='Teleprompter', default_width=920)
         fit_height(self, 680)
         self.app, self.codes, self.moved, self.bars_id, self.keep_id = app, [], None, None, None
+        self.speed_labels = []  # each with what comes after the number
         self.heading = Adw.WindowTitle(title='Teleprompter')
         self.header = Adw.HeaderBar(title_widget=self.heading)
         self.back = self.icon_button('go-previous-symbolic', 'Back to the script', self.on_back)
@@ -75,6 +75,7 @@ class PrompterWindow(Adw.Window):
         self.text.get_buffer().set_text(app.prompter_script())
         self.on_typed(None)  # an empty script changes nothing, so GTK says nothing
         self.list_languages()
+        self.show_speed()
         self.restyle()
         self.show_state()
 
@@ -99,13 +100,20 @@ class PrompterWindow(Adw.Window):
         paper = Gtk.Overlay(child=Gtk.ScrolledWindow(child=self.text, vexpand=True), css_classes=['card'],
                             overflow=Gtk.Overflow.HIDDEN)
         paper.add_overlay(self.hint)
+        self.mode = Gtk.DropDown(model=Gtk.StringList.new(['Follow my voice', 'Steady speed']),
+                                 tooltip_text='How the script scrolls')
+        self.mode.update_property([Gtk.AccessibleProperty.LABEL], ['How the script scrolls'])
+        self.mode.set_selected(self.app.settings.get('prompter_steady'))
+        self.mode.connect('notify::selected', weakly(self.on_mode))
         self.language = Gtk.DropDown(tooltip_text='The language you read in')
         self.language.update_property([Gtk.AccessibleProperty.LABEL], ['The language you read in'])
-        self.length = Gtk.Label(css_classes=['dim-label', 'numeric'], hexpand=True, halign=Gtk.Align.START)
+        self.speed = self.speed_steps(' words/min')
+        self.length = Gtk.Label(css_classes=['dim-label', 'numeric'], hexpand=True, xalign=0,
+                                ellipsize=Pango.EllipsizeMode.END)
         self.start = Gtk.Button(label='Start reading', css_classes=['pill', 'suggested-action'])
         self.start.connect('clicked', weakly(self.on_start))
         row = Gtk.Box(spacing=12)
-        for child in (self.language, self.length, self.start):
+        for child in (self.mode, self.language, self.speed, self.length, self.start):
             row.append(child)
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14, margin_top=6, margin_bottom=18,
                       margin_start=18, margin_end=18)
@@ -114,13 +122,17 @@ class PrompterWindow(Adw.Window):
         return box
 
     def look_page(self) -> Gtk.Widget:
-        """What the menu button opens: the text's size and colour, mirroring, and hiding the captions."""
+        """What the menu button opens: the steady speed, the text's size and colour, mirroring, and hiding
+        the captions."""
         settings = self.app.settings
         group = Adw.PreferencesGroup(width_request=340)
+        self.speed_row = Adw.ActionRow(title='Speed', subtitle='Words a minute')
+        self.speed_row.add_suffix(self.speed_steps(''))
+        group.add(self.speed_row)
         sizes = Adw.ActionRow(title='Text size')
         self.size_label = Gtk.Label(css_classes=['numeric'], width_chars=4)
-        for child in (self.stepper('−', 'Smaller text (Ctrl+−)', -1), self.size_label,
-                      self.stepper('+', 'Larger text (Ctrl++)', +1)):
+        for child in (self.stepper('−', 'Smaller text (Ctrl+−)', self.on_smaller), self.size_label,
+                      self.stepper('+', 'Larger text (Ctrl++)', self.on_larger)):
             sizes.add_suffix(child)
         group.add(sizes)
         self.colour = Adw.ComboRow(title='Text colour',
@@ -137,11 +149,21 @@ class PrompterWindow(Adw.Window):
         group.add(self.hide)
         return group
 
-    def stepper(self, sign: str, label: str, step: int) -> Gtk.Button:
-        """A − or + beside the text size."""
+    def speed_steps(self, unit: str) -> Gtk.Box:
+        """The steady speed, with − and +: on the script's page, and in the menu for while it scrolls."""
+        box = Gtk.Box(spacing=6)
+        label = Gtk.Label(css_classes=['numeric'], width_chars=4, tooltip_text='Words a minute')
+        for child in (self.stepper('−', 'Slower (←, while it scrolls)', self.on_slower), label,
+                      self.stepper('+', 'Faster (→, while it scrolls)', self.on_faster)):
+            box.append(child)
+        self.speed_labels.append((label, unit))
+        return box
+
+    def stepper(self, sign: str, label: str, run) -> Gtk.Button:
+        """A − or + beside a number."""
         button = Gtk.Button(label=sign, tooltip_text=label, valign=Gtk.Align.CENTER, css_classes=['circular'])
         button.update_property([Gtk.AccessibleProperty.LABEL], [label])
-        button.connect('clicked', weakly(self.on_smaller if step < 0 else self.on_larger))
+        button.connect('clicked', weakly(run))
         return button
 
     # --- the script ---------------------------------------------------------------------------------------
@@ -159,8 +181,20 @@ class PrompterWindow(Adw.Window):
             self.keep_id = GLib.timeout_add(KEEP_S * 1000, weakly(self.on_keep))
         text = self.script()
         self.hint.set_visible(not text)
-        self.length.set_label(duration_text(text))
+        self.show_length(text)
         self.start.set_sensitive(bool(units(text)))
+
+    def show_length(self, text: str) -> None:
+        """How many words, and about how long they take at the steady speed, or read calmly."""
+        steady = self.app.settings.get('prompter_steady')
+        speed = self.app.settings.get('prompter_speed') if steady else PROMPTER_SPEED
+        self.length.set_label(duration_text(text, speed))
+        self.length.set_tooltip_text(self.length.get_label() or None)  # where there is no room for it
+
+    def on_mode(self, dropdown, pspec):
+        """With the voice, or at a steady speed."""
+        self.app.settings.set('prompter_steady', bool(dropdown.get_selected()))
+        self.show_speed()
 
     def on_close(self, window):
         """The window is closing (the app keeps the script): no timer comes after it."""
@@ -265,7 +299,7 @@ class PrompterWindow(Adw.Window):
         label = 'Go on (Space)' if paused else 'Pause (Space)'
         self.pause.set_tooltip_text(label)
         self.pause.update_property([Gtk.AccessibleProperty.LABEL], [label])
-        self.pause.set_sensitive(prompter.state in ('listening', 'paused'))
+        self.pause.set_sensitive(prompter.state in ('listening', 'rolling', 'paused'))
         self.show_hint()
         if reading and before == 'script':
             self.view.grab_focus()
@@ -280,6 +314,11 @@ class PrompterWindow(Adw.Window):
         prompter = self.app.prompter
         started = prompter.follower is not None and prompter.follower.place >= 0
         hint = prompter.message or ('' if prompter.state == 'listening' and started else HINTS.get(prompter.state, ''))
+        if prompter.pace and prompter.ended():
+            hint = 'The end. Space starts again from the top'
+        elif prompter.pace and (started or prompter.state == 'paused'):
+            speed = f'{self.app.settings.get("prompter_speed")} words a minute'
+            hint = speed if prompter.state == 'rolling' else f'{hint} · {speed}'
         self.heading.set_subtitle(hint)
 
     def show_place(self, at_once: bool = False) -> None:
@@ -299,7 +338,7 @@ class PrompterWindow(Adw.Window):
 
     def on_pause(self, button=None):
         """Pause, or go on."""
-        self.app.pause_prompter(self.app.prompter.state == 'listening')
+        self.app.pause_prompter(self.app.prompter.state != 'paused')
 
     def on_pick(self, offset):
         """A word was clicked: it is the next one to read."""
@@ -323,8 +362,8 @@ class PrompterWindow(Adw.Window):
             before = there
 
     def on_key(self, controller, key, code, state):
-        """Keys while reading: Space pauses, the arrows move, Escape leaves full screen, then the
-        reading; F11 and Ctrl with + or − any time."""
+        """Keys while reading: Space pauses, up and down move, left and right change the steady speed,
+        Escape leaves full screen, then the reading; F11 and Ctrl with + or − any time."""
         if state & Gdk.ModifierType.CONTROL_MASK:
             step = {Gdk.KEY_plus: 1, Gdk.KEY_equal: 1, Gdk.KEY_KP_Add: 1, Gdk.KEY_minus: -1,
                     Gdk.KEY_KP_Subtract: -1}.get(key)
@@ -340,6 +379,8 @@ class PrompterWindow(Adw.Window):
             self.on_pause()
         elif key in (Gdk.KEY_Up, Gdk.KEY_Down):
             self.step(-1 if key == Gdk.KEY_Up else 1)
+        elif key in (Gdk.KEY_Left, Gdk.KEY_Right) and self.app.prompter.pace:
+            self.change_speed(-1 if key == Gdk.KEY_Left else 1)
         elif key == Gdk.KEY_Escape:
             self.unfullscreen() if self.is_fullscreen() else self.on_back()
         else:
@@ -361,6 +402,31 @@ class PrompterWindow(Adw.Window):
         at = min(range(len(PROMPTER_SIZES)), key=lambda i: abs(PROMPTER_SIZES[i] - size)) + step
         self.app.settings.set('prompter_size', PROMPTER_SIZES[max(0, min(at, len(PROMPTER_SIZES) - 1))])
         self.restyle()
+
+    def show_speed(self) -> None:
+        """The language while it follows the voice, or else the steady speed; and how long that takes."""
+        steady = self.app.settings.get('prompter_steady')
+        self.language.set_visible(not steady)
+        for child in (self.speed, self.speed_row):
+            child.set_visible(steady)
+        for label, unit in self.speed_labels:
+            label.set_label(f"{self.app.settings.get('prompter_speed')}{unit}")
+        self.show_length(self.script())
+
+    def change_speed(self, step: int) -> None:
+        """Slower (-1) or faster (1), and say how fast, also in full screen."""
+        low, high = PROMPTER_SPEEDS[0], PROMPTER_SPEEDS[-1]
+        speed = self.app.settings.get('prompter_speed') + step * PROMPTER_SPEEDS.step
+        self.app.pace_prompter(max(low, min(speed, high)))
+        self.show_speed()
+
+    def on_slower(self, button):
+        """−."""
+        self.change_speed(-1)
+
+    def on_faster(self, button):
+        """+."""
+        self.change_speed(+1)
 
     def on_smaller(self, button):
         """−."""

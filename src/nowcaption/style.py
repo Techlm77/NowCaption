@@ -5,6 +5,8 @@ from __future__ import annotations
 
 SIZES = [18, 22, 26, 30, 36, 42, 50, 60]
 PROMPTER_SIZES = [24, 30, 36, 42, 48, 56, 64, 76, 90, 110, 130]  # the teleprompter's: read from further away
+PROMPTER_SPEED = 140  # words a minute, read aloud calmly
+PROMPTER_SPEEDS = range(40, 301, 10)  # what the steady speed can be
 ROWS = 2              # default caption rows; drag an edge for more
 PAD_X, PAD_Y = 22, 12
 BOTTOM_GAP = 80       # default distance from the bottom of the screen

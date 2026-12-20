@@ -10,7 +10,18 @@ from pathlib import Path
 from gi.repository import GLib
 
 from . import engine
-from .style import COLOURS, MIN_WIDTH, POSITIONS, PROMPTER_SIZES, ROWS, SIZES, WORD_EFFECTS, WORD_SPEEDS
+from .style import (
+    COLOURS,
+    MIN_WIDTH,
+    POSITIONS,
+    PROMPTER_SIZES,
+    PROMPTER_SPEED,
+    PROMPTER_SPEEDS,
+    ROWS,
+    SIZES,
+    WORD_EFFECTS,
+    WORD_SPEEDS,
+)
 
 APP_ID = 'io.github.Techlm77.NowCaption'
 LOG = logging.getLogger(__name__)
@@ -21,9 +32,10 @@ DEFAULTS = {'source': 'desktop', 'size': 30, 'opacity': 0.78, 'x': -1, 'y': -1, 
             'history_days': engine.HISTORY_DAYS, 'font': '', 'shortcuts': False, 'autostart': False,
             'language': engine.ENGLISH, 'source_app': '', 'sound_labels': True, 'profanity': 'off',
             'file_turbo': False, 'prompter_size': 48, 'prompter_colour': 'white', 'prompter_mirror': False,
-            'prompter_hide': True}
+            'prompter_hide': True, 'prompter_steady': False, 'prompter_speed': PROMPTER_SPEED}
 LIMITS = {'size': (SIZES[0], SIZES[-1]), 'opacity': (0.2, 1.0), 'rows': (1, 100), 'dock_rows': (1, 100),
-          'prompter_size': (PROMPTER_SIZES[0], PROMPTER_SIZES[-1])}
+          'prompter_size': (PROMPTER_SIZES[0], PROMPTER_SIZES[-1]),
+          'prompter_speed': (PROMPTER_SPEEDS[0], PROMPTER_SPEEDS[-1])}
 CHOICES = {'source': ('desktop', 'mic', 'app'), 'colour': tuple(COLOURS),
            'prompter_colour': tuple(COLOURS), 'position': tuple(POSITIONS),
            'word_effect': tuple(WORD_EFFECTS), 'word_speed': tuple(WORD_SPEEDS),

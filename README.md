@@ -317,15 +317,19 @@ Changes show in the sample first, and **Apply** uses them.
 
 ### Teleprompter
 
-From 1.2.23, **More options… → Tools → Teleprompter** shows a script in large text and follows your
-voice through it, in every language NowCaption has:
+From 1.2.23, **More options… → Tools → Teleprompter** shows a script in large text and scrolls it for
+you:
 
-- **It scrolls as you speak:** it stops when you stop, finds your place again when you skip or repeat
-  a sentence, and stays where it is while you talk about something else.
+- **Follow my voice:** it scrolls as you speak, in every language NowCaption has. It stops when you
+  stop, finds your place again when you skip or repeat a sentence, and stays where it is while you
+  talk about something else.
+- **Steady speed:** it scrolls by itself at 40 to 300 words a minute, in any language, and your
+  microphone stays off. For when it can't follow your voice, or the room is loud. The left and right
+  arrow keys change the speed as you go.
 - **Your script:** type it, paste it or open a text file. It is kept on your computer for next time.
 - **Made to be read:** text size and colour, full screen (F11), and **Mirrored** for teleprompter
-  glass. Space pauses, the arrow keys or a click choose another place.
-- **Private:** it listens to your microphone only while you read (not while paused), and keeps
+  glass. Space pauses, and the up and down arrow keys or a click choose another place.
+- **Private:** it listens to your microphone only while it follows you (not while paused), and keeps
   nothing of what it hears. The captions hide meanwhile, unless you want them.
 
 ### Look and position

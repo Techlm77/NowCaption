@@ -23,6 +23,7 @@ from support.windows import SKIP, nc, shared_app
 if nc:  # GTK and a display are there
     from gi.repository import Adw, Gdk, Gio
 
+    from nowcaption import engine, settings
     from nowcaption.control import prompter
     from nowcaption.ui import prompter_window
 
@@ -118,7 +119,7 @@ class PrompterTests(unittest.TestCase):
             patcher.start()
             self.addCleanup(patcher.stop)
         for key, value in (('prompter_size', 48), ('prompter_colour', 'white'), ('prompter_mirror', False),
-                           ('prompter_hide', True)):
+                           ('prompter_hide', True), ('prompter_steady', False), ('prompter_speed', 140)):
             self.addCleanup(app.settings.set, key, value)
         self.addCleanup(app.prompter.keep, '')
         self.toggles = []
@@ -181,7 +182,7 @@ class WritingTests(PrompterTests):
         self.assertEqual(FakeWorker.made, [], 'nothing listens until Start reading')
 
     def test_the_length_of_the_reading_shows_as_the_script_is_typed(self):
-        self.window.text.get_buffer().set_text('word ' * 420)
+        self.window.text.get_buffer().set_text('hello ' * 420)
         self.assertEqual(self.window.length.get_label(), '420 words · about 3 min')
         self.assertTrue(self.window.start.get_sensitive())
         self.assertFalse(self.window.hint.get_visible())
@@ -395,6 +396,141 @@ class ReadingTests(PrompterTests):
         self.app.start_prompter('Buenas noches a todos', 'es')
         self.assertEqual((len(FakeWorker.made), self.app.prompter.state), (count, 'failed'))
         self.assertIn('is not installed any more', self.window.heading.get_subtitle())
+
+
+class SteadyTests(PrompterTests):
+    """At a steady speed: nothing listens."""
+
+    def setUp(self):
+        super().setUp()
+        self.window.mode.set_selected(1)
+        for patcher in (patch.dict(settings.LIMITS, prompter_speed=(40, 60000)), patch.object(prompter, 'LEAD_S', 0.2)):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def start(self, speed=6000, script=SCRIPT):
+        """Type the script and start it, at a hundred words a second."""
+        self.app.settings.set('prompter_speed', speed)
+        self.window.text.get_buffer().set_text(script)
+        self.window.start.emit('clicked')
+        return self.app.prompter
+
+    def subtitle(self):
+        return self.window.heading.get_subtitle()
+
+    def test_the_choice_is_kept_and_shows_the_speed_instead_of_the_language(self):
+        w = self.window
+        self.assertTrue(self.app.settings.get('prompter_steady'))
+        self.assertEqual([x.get_visible() for x in (w.language, w.speed, w.speed_row)], [False, True, True])
+        w.mode.set_selected(0)
+        self.assertFalse(self.app.settings.get('prompter_steady'))
+        self.assertEqual([x.get_visible() for x in (w.language, w.speed, w.speed_row)], [True, False, False])
+
+    def test_the_length_is_at_the_speed_chosen(self):
+        self.window.text.get_buffer().set_text('hello ' * 420)
+        self.assertEqual(self.window.length.get_label(), '420 words · about 3 min')
+        for _ in range(7):
+            self.window.on_slower(None)
+        self.assertEqual({label.get_label() for label, _ in self.window.speed_labels}, {'70 words/min', '70'})
+        self.assertEqual(self.window.length.get_label(), '420 words · about 6 min')
+        self.window.mode.set_selected(0)
+        self.assertEqual(self.window.length.get_label(), '420 words · about 3 min')
+
+    def test_it_goes_through_the_script_by_itself_and_listens_to_nothing(self):
+        reading = self.start()
+        self.assertEqual((self.page(), reading.state, reading.follower.place), ('reading', 'rolling', -1))
+        self.assertEqual(self.subtitle(), 'Space pauses, ← and → change the speed')
+        self.assertEqual(self.toggles, [True], 'the captions hide')
+        settle(0.35)
+        here = reading.follower.place
+        self.assertGreater(here, 3)
+        self.assertEqual(self.subtitle(), '6000 words a minute')
+        settle(0.1)
+        self.assertGreater(reading.follower.place, here)
+        settle(1)
+        self.assertEqual((reading.state, reading.follower.place), ('paused', len(reading.follower) - 1))
+        self.assertEqual(self.subtitle(), 'The end. Space starts again from the top')
+        self.assertEqual((FakeWorker.made, FakeMicrophone.made), ([], []))
+        self.assertTrue(self.key(Gdk.KEY_space))
+        self.assertEqual((reading.state, reading.follower.place), ('rolling', -1))
+        self.window.on_back()
+        self.assertEqual((reading.state, reading.pace, reading.roll_id), ('idle', None, None))
+        self.assertEqual(self.toggles, [True, False])
+
+    def test_it_takes_the_time_it_says(self):
+        reading, began = self.start(speed=3000), time.monotonic()
+        while reading.state == 'rolling' and time.monotonic() - began < 5:
+            settle(0.01)
+        wanted = 0.2 + engine.SteadyPace(SCRIPT).total / 3000 * 60
+        self.assertAlmostEqual(time.monotonic() - began, wanted, delta=0.25)
+
+    def test_pausing_keeps_the_place_and_lets_the_screen_go_dark(self):
+        for name, value in (('inhibit', lambda *_: 7), ('uninhibit', lambda cookie: None)):
+            patcher = patch.object(self.app, name, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        reading = self.start()
+        settle(0.35)
+        self.assertEqual(reading.awake, 7)
+        self.key(Gdk.KEY_space)
+        place = reading.follower.place
+        settle(0.15)
+        self.assertEqual((reading.state, reading.follower.place, reading.awake), ('paused', place, 0))
+        self.assertEqual(self.subtitle(), 'Paused · 6000 words a minute')
+        self.key(Gdk.KEY_space)
+        self.assertEqual((reading.state, reading.follower.place), ('rolling', place))
+        settle(0.1)
+        self.assertGreater(reading.follower.place, place)
+        self.assertLess(reading.follower.place, place + 40, 'it went on from there')
+
+    def test_left_and_right_change_the_speed_on_the_way(self):
+        reading = self.start(speed=100)
+        self.assertTrue(self.key(Gdk.KEY_Right))
+        self.assertEqual((self.app.settings.get('prompter_speed'), reading.speed, reading.state), (110, 110, 'rolling'))
+        for _ in range(12):
+            self.key(Gdk.KEY_Left)
+        self.assertEqual((self.app.settings.get('prompter_speed'), reading.speed), (40, 40), 'the slowest')
+        self.app.settings.set('prompter_speed', 295)
+        self.key(Gdk.KEY_Right)
+        self.assertEqual(self.app.settings.get('prompter_speed'), 300, 'the fastest')
+        self.app.pace_prompter(6000)
+        settle(0.4)
+        self.assertGreater(reading.follower.place, 3, 'the new speed holds at once')
+        self.key(Gdk.KEY_space)
+        self.app.pace_prompter(200)
+        self.assertEqual((reading.state, self.subtitle()), ('paused', 'Paused · 200 words a minute'))
+
+    def test_with_the_voice_left_and_right_do_nothing(self):
+        self.window.mode.set_selected(0)
+        self.read()
+        self.assertFalse(self.key(Gdk.KEY_Right))
+        self.assertEqual(self.app.settings.get('prompter_speed'), 140)
+
+    def test_a_place_chosen_is_gone_on_from(self):
+        reading = self.start(speed=100)
+        self.window.on_pick(SCRIPT.index('attic'))
+        place = reading.follower.place
+        start, end = reading.follower.spans[place + 1]
+        self.assertEqual(SCRIPT[start:end], 'attic')
+        self.app.pace_prompter(6000)
+        settle(0.05)
+        self.assertGreater(reading.follower.place, place)
+        self.assertLess(reading.follower.place, place + 15)
+        self.key(Gdk.KEY_space)
+        self.key(Gdk.KEY_Up)
+        place = reading.follower.place
+        self.key(Gdk.KEY_space)
+        self.assertEqual((reading.state, reading.follower.place), ('rolling', place))
+
+    def test_languages_nowcaption_does_not_know_scroll_too(self):
+        reading = self.start(script='สวัสดีตอนเย็น และยินดีต้อนรับสู่พิพิธภัณฑ์')
+        settle(0.5)
+        self.assertEqual((reading.state, reading.follower.place), ('paused', len(reading.follower) - 1))
+
+    def test_closing_the_window_stops_it(self):
+        reading = self.start()
+        self.close()
+        self.assertEqual((reading.state, reading.roll_id), ('idle', None))
 
 
 class TroubleTests(PrompterTests):

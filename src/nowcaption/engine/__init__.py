@@ -51,6 +51,7 @@ from .pulse import PulseError
 from .script_follower import ScriptFollower
 from .sounds import SOUND_DIR, SOUND_FILES, SoundLabels, SoundModel, SoundTagger, sound_model_dir
 from .sounds import label as sound_label
+from .steady_pace import SteadyPace
 from .subtitles import kept_lines, subtitle_file, times_note
 from .tokens import join_tokens
 from .transcript import TranscriptStore, cache_dir, stamp
@@ -70,7 +71,7 @@ __all__ = [
     'load_punctuation', 'load_recognizer', 'models_dir',
     'ENGLISH', 'Pack', 'all_packs', 'find_pack', 'installed_packs', 'user_models_dir', 'pack_credit',
     'PROFANITY_MODES', 'ProfanityFilter', 'has_profanity_list', 'profanity_filter',
-    'ScriptFollower',
+    'ScriptFollower', 'SteadyPace',
     'SOUND_DIR', 'SOUND_FILES', 'SoundLabels', 'SoundModel', 'SoundTagger', 'sound_label', 'sound_model_dir',
     'kept_lines', 'subtitle_file', 'times_note',
     'join_tokens',

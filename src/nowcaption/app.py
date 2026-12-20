@@ -384,6 +384,11 @@ class NowCaption(Adw.Application):
         """Go on from this word of the script."""
         self.prompter.move(place)
 
+    def pace_prompter(self, speed: int) -> None:
+        """Scroll this many words a minute, also from the middle of a reading."""
+        self.settings.set('prompter_speed', speed)
+        self.prompter.new_speed()
+
     def stop_prompter(self) -> None:
         """Stop following the script."""
         self.prompter.stop()
