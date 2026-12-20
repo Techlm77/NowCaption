@@ -192,8 +192,9 @@ stdenv.mkDerivation (finalAttrs: {
     alsa-lib # for sherpa-onnx's binding, in place of the copy in its wheel
     glib
     graphene
-    gst_all_1.gst-plugins-base # audioconvert, audioresample, appsink, GstApp
-    gst_all_1.gst-plugins-good # pulsesrc
+    gst_all_1.gst-libav # subtitles from files with AAC sound, such as most MP4s
+    gst_all_1.gst-plugins-base # audioconvert, audioresample, appsink, GstApp; reading files
+    gst_all_1.gst-plugins-good # pulsesrc; MP4, MKV and MP3 files
     gst_all_1.gstreamer
     gtk4
     gtk4-layer-shell

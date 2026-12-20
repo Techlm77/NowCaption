@@ -39,6 +39,7 @@ depends=(
   'python-numpy'
   'sh'                     # /usr/bin/nowcaption
 )
+optdepends=('gst-libav: subtitles from files with AAC or AC-3 sound, such as most MP4s')
 makedepends=('git')
 # sherpa-onnx's libraries are upstream's builds, kept as they are: nothing to strip or debug
 options=('!strip' '!debug')

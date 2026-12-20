@@ -127,7 +127,8 @@ class Captioner:
     def __init__(self, recognizer, punctuation=None, on_update: Callable[[str], None] | None = None,
                  on_warning: Callable[[str], None] | None = None, store: TranscriptStore | None = None,
                  keep_raw: bool = False, fixes: WordFixes | None = None, cased: bool = False,
-                 profanity: ProfanityFilter | None = None, tight: bool = False) -> None:
+                 profanity: ProfanityFilter | None = None, tight: bool = False,
+                 now: Callable[[], float] | None = None) -> None:
         """recognizer: a sherpa-onnx OnlineRecognizer (see models.load_recognizer); punctuation: an
         OnlinePunctuation, or None for sentence case only. on_warning(message) says when something
         degrades; store keeps the finished lines (a new TranscriptStore by default); keep_raw also
@@ -135,7 +136,10 @@ class Captioner:
         punctuation (a language pack's), so its words are shown as written. A recognizer whose
         rewrites attribute is true (beam search) has its text held steady (see SteadyText).
         profanity: the profanity filter for this recognizer's language (none by default). tight: its
-        language runs Latin words on with its own characters (Japanese, words.TIGHT)."""
+        language runs Latin words on with its own characters (Japanese, words.TIGHT). now: the
+        clock the lines are timed by (time.time by default; a file's own time for its subtitles,
+        see file_transcriber.py)."""
+        self.now = now or (lambda: time.time())  # looked up at each call: tests stand in for time.time
         self.rec, self.punct = recognizer, punctuation
         self.cased, self.tight = cased, tight
         self.fixes = fixes or WordFixes()  # the user's word list
@@ -314,7 +318,7 @@ class Captioner:
         """A finished line, timestamped when it started rather than when it ended."""
         if self.raw is not None:
             self.raw.append(raw)
-        line = (self.partial_since or time.time(), None, self.heard(raw))
+        line = (self.partial_since or self.now(), None, self.heard(raw))
         self.recent.append(line)
         if self.count - self.settled > self.DISPLAY_LINES + self.LIVE_LINES:
             self._settle()  # nothing is showing captions: memory stays bounded all the same
@@ -341,7 +345,7 @@ class Captioner:
     def add_waiting(self) -> None:
         """The sound labels waiting (see add_sound) become lines, after the newest."""
         for label in self.waiting:
-            self.recent.append((time.time(), SOUND, label))
+            self.recent.append((self.now(), SOUND, label))
         self.waiting, self.mark = [], None
         if self.count - self.settled > self.DISPLAY_LINES + self.LIVE_LINES:
             self._settle()
@@ -357,7 +361,7 @@ class Captioner:
             self.steady.hold(self.done)
         self.add_waiting()
         self.partial = self.result[self.done:]
-        self.partial_since = time.time() if self.partial.strip() else None
+        self.partial_since = self.now() if self.partial.strip() else None
 
     def _settle(self, live=None):
         """Freeze the punctuation of all but the newest `live` (LIVE_LINES) lines, and forget
@@ -535,7 +539,7 @@ class Captioner:
             if not new.strip():
                 self.partial_since = None
             elif committed or not self.partial.strip():
-                self.partial_since = time.time()
+                self.partial_since = self.now()
             self.partial = new
             if self.on_update:
                 self.on_update(self.caption_text(growing=not committed))
@@ -678,7 +682,7 @@ class Captioner:
         filter as the store keeps them. Call caption_text() first."""
         pending = list(self.recent[self.settled - self.first:])
         if self.partial.strip():
-            pending.append((self.partial_since or time.time(), None, self.heard(self.partial.strip())))
+            pending.append((self.partial_since or self.now(), None, self.heard(self.partial.strip())))
         last = max((i for i, (_, kind, _) in enumerate(pending) if kind is None), default=-1)
         out, offset = [], 0
         for i, (ts, kind, raw) in enumerate(pending):

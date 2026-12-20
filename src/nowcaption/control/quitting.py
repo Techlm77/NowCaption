@@ -44,6 +44,15 @@ class Quitting:
         if should_quit:
             self.quit()
 
+    def ask_quit(self) -> None:
+        """Quit, as the user asks for it: if a file's subtitles would be lost, their window asks first."""
+        files = self.app.file_window
+        if files and files.unfinished():
+            files.present()
+            files.ask(self.request_quit)
+        else:
+            self.request_quit()
+
     def request_quit(self) -> None:
         """Keep accepted saves alive until their snapshot and async write finish."""
         if self.pending_saves:
@@ -66,7 +75,7 @@ class Quitting:
 
     def on_window_close(self, window):
         """The caption box's close button: quit as Quit does (the window is not closed here)."""
-        self.request_quit()
+        self.ask_quit()
         return True
 
 

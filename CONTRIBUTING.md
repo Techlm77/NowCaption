@@ -10,7 +10,7 @@ src/nowcaption/
   __init__.py  __main__.py  launch.py  app.py      # app.py = the Adw.Application, wiring only
   settings.py  style.py  words.py                  # plain data/config, no GTK imports at module level
   control/     # what the app does, one collaborator per job: Listening, History, Saving, Quitting,
-               # Appearance, Languages, the actions and menu (actions.py) and launch options (commands.py)
+               # Appearance, Languages, FileSubtitles (media.py reads its files), the actions and menu (actions.py) and launch options (commands.py)
   engine/      # speech pipeline + transcript storage, and the language packs: finding them (packs.py),
                # the list of languages (catalogue.py) and installing them (installer.py).
                # No GTK/Adw (GStreamer only in capture.py)
@@ -63,8 +63,11 @@ code can write `engine.RecognitionWorker`. It stays short, with no logic in it.
   Check for updates in More options: never at start or in the background. Its addresses are its
   fixed `BASE_URL` plus a file name that `catalogue.py` has checked, never an address from the
   list of languages. Tests point it at a local web server by passing `base=`.
-- Only one speech model is loaded at a time: another language is swapped in by
-  `RecognitionWorker.set_language`, which lets the old model go before the new one loads.
+- Only one speech model is loaded at a time for live captions: another language is swapped in by
+  `RecognitionWorker.set_language`, which lets the old model go before the new one loads. Subtitles
+  from a file load one of their own while they are made (`engine/file_transcriber.py`).
+- `control/media.py` reads files on this computer only. It refuses GStreamer's elements that fetch
+  what a file merely names (a playlist's addresses), so opening a file never goes online.
 - Comments explain *why*, not what the next line does. Plain English, British spelling.
 - Public classes, functions and methods have a docstring (a class's covers its `__init__`), GTK
   signal handlers and virtual methods (`on_*`, `do_*`) included. Most also have type hints

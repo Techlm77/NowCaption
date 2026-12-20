@@ -4,11 +4,12 @@ and the other collaborators through it.
 Uses engine, words and style only: never ui, nor app but to name NowCaption in annotations (CONTRIBUTING.md)."""
 from . import actions, commands
 from .appearance import Appearance
+from .file_subtitles import FileSubtitles
 from .history import History
 from .languages import Languages
 from .listening import Listening
 from .quitting import Quitting, quit_on_signals
 from .saving import Saving
 
-__all__ = ['actions', 'commands', 'Appearance', 'History', 'Languages', 'Listening', 'Quitting', 'quit_on_signals',
-           'Saving']
+__all__ = ['actions', 'commands', 'Appearance', 'FileSubtitles', 'History', 'Languages', 'Listening', 'Quitting',
+           'quit_on_signals', 'Saving']

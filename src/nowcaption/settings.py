@@ -19,7 +19,8 @@ DEFAULTS = {'source': 'desktop', 'size': 30, 'opacity': 0.78, 'x': -1, 'y': -1, 
             'position': 'floating', 'dock_rows': ROWS, 'dock_width': -1,
             'word_effect': 'fade', 'word_speed': 'normal', 'unfloated': '',
             'history_days': engine.HISTORY_DAYS, 'font': '', 'shortcuts': False, 'autostart': False,
-            'language': engine.ENGLISH, 'source_app': '', 'sound_labels': True, 'profanity': 'off'}
+            'language': engine.ENGLISH, 'source_app': '', 'sound_labels': True, 'profanity': 'off',
+            'file_turbo': False}
 LIMITS = {'size': (SIZES[0], SIZES[-1]), 'opacity': (0.2, 1.0), 'rows': (1, 100), 'dock_rows': (1, 100)}
 CHOICES = {'source': ('desktop', 'mic', 'app'), 'colour': tuple(COLOURS), 'position': tuple(POSITIONS),
            'word_effect': tuple(WORD_EFFECTS), 'word_speed': tuple(WORD_SPEEDS),

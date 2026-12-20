@@ -98,11 +98,15 @@ class Saving:
         cleared = self.app.listening.cleared
         return (cleared, True) if cleared else (self.app.started, False)
 
-    def ask_where(self, title: str, name: str, what: str, then: Callable[[Gio.File], None]) -> None:
+    def ask_where(self, title: str, name: str, what: str, then: Callable[[Gio.File], None],
+                  folder: Gio.File | None = None, parent: Gtk.Window | None = None) -> None:
         """Ask where to save, suggesting this file name. Once a file is chosen, Quit waits for
         the save (Quitting.begin_save) and then(file) starts it, unless NowCaption is closing by
-        then. what: 'transcript' or 'subtitles', for the message if the dialog fails."""
+        then. what: 'transcript' or 'subtitles', for the message if the dialog fails. folder: the
+        one to offer first; parent: the window that asks (the caption box is too small to host a dialog)."""
         dialog = Gtk.FileDialog(title=title, initial_name=name)
+        if folder:
+            dialog.set_initial_folder(folder)
 
         def chosen(d, result):
             try:
@@ -116,7 +120,7 @@ class Saving:
             self.app.quitting.begin_save()
             then(f)
 
-        dialog.save(None, None, chosen)  # its own window: the caption overlay is too small to host it
+        dialog.save(parent, None, chosen)
 
     def write_subtitles(self, f: Gio.File, kind: str, lines: list[tuple[float, str]], origin: float,
                         cleared: bool = False) -> None:
@@ -143,23 +147,23 @@ class Saving:
         self.write_file(f, (text + '\n').encode(), tracked)
 
     def write_file(self, f: Gio.File, data: bytes, tracked: bool = False, what: str = 'transcript',
-                   note: str = '') -> None:
+                   note: str = '', done: Callable[[str], None] | None = None) -> None:
         """Queue data for f after the writes already queued for it, so an older write cannot
         replace a newer one. tracked: Quit already waits for this save (Quitting.begin_save).
         what and note, for the messages: "Transcript saved to <file>.<note>", or "Could not save
-        the transcript: …"."""
+        the transcript: …". done(error) is called once it is written ('') or has failed."""
         if not tracked:
             self.app.quitting.begin_save()
         key = f.get_uri()
         queue = self.save_queues.setdefault(key, [])
-        queue.append((f, data, what, note))
+        queue.append((f, data, what, note, done))
         if len(queue) == 1:
             self.start_save(key)
 
     def start_save(self, key: str) -> None:
         """Write one queued snapshot asynchronously; other destinations can proceed in parallel."""
         queue = self.save_queues[key]
-        f, data, what, note = queue[0]
+        f, data, what, note, done = queue[0]
 
         def finished(success):
             queue.pop(0)
@@ -173,6 +177,8 @@ class Saving:
             LOG.warning('Saving the %s failed: %s', what, error)
             self.app.window.show_status(f'Could not save the {what}: {error}', seconds=8)
             finished(False)
+            if done:
+                done(str(error))
 
         def written(f, result):
             try:
@@ -182,6 +188,8 @@ class Saving:
                 return
             self.app.window.show_status(f'{what.capitalize()} saved to {f.get_basename()}.{note}', seconds=4)
             finished(True)
+            if done:
+                done('')
         try:
             f.replace_contents_bytes_async(GLib.Bytes.new(data), None, False,
                                            Gio.FileCreateFlags.REPLACE_DESTINATION, None, written)

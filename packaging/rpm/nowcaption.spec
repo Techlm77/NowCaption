@@ -119,6 +119,8 @@ Requires:       python3-numpy
 Requires:       gstreamer
 Requires:       gstreamer-plugins-base
 Requires:       gstreamer-plugins-good
+# subtitles from files with AAC sound, such as most MP4s
+Recommends:     gstreamer-plugins-libav
 Requires:       libgtk4-layer-shell0
 Requires:       libpulse0
 Requires:       python3-gobject-cairo
@@ -149,6 +151,8 @@ Requires:       libadwaita%{?_isa}
 Requires:       pango%{?_isa}
 # one app's sound, through ctypes
 Requires:       pulseaudio-libs%{?_isa}
+# subtitles from files with AAC sound, such as most MP4s
+Recommends:     gstreamer1-plugin-libav%{?_isa}
 %endif
 
 # sherpa-onnx's libraries are upstream's builds, kept as they are: nothing to strip, no debug

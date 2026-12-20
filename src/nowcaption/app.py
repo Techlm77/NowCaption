@@ -18,7 +18,18 @@ gi.require_version('Adw', '1')
 from gi.repository import Adw, Gio, GLib, Gtk
 
 from . import engine, words
-from .control import Appearance, History, Languages, Listening, Quitting, Saving, actions, commands, quit_on_signals
+from .control import (
+    Appearance,
+    FileSubtitles,
+    History,
+    Languages,
+    Listening,
+    Quitting,
+    Saving,
+    actions,
+    commands,
+    quit_on_signals,
+)
 from .desktop import (
     FULLSCREEN_PATH,
     FULLSCREEN_XML,
@@ -32,7 +43,7 @@ from .desktop import (
     portal_for,
 )
 from .settings import APP_ID, Settings
-from .ui import CaptionWindow, OptionsWindow, TranscriptWindow, about_window
+from .ui import CaptionWindow, FileWindow, OptionsWindow, TranscriptWindow, about_window
 
 LOG = logging.getLogger(__name__)
 
@@ -53,6 +64,7 @@ class NowCaption(Adw.Application):
         self.started = time.time()
         self.transcript = None  # the transcript window, while it is open
         self.options = None  # the More options window, while it is open
+        self.file_window = None  # the Subtitles from a file window, while it is open
         self.fullscreen_watch = FullscreenWatch(APP_ID)
         self.keyboard_return = KeyboardReturn(self.fullscreen_watch)  # KDE: after the captions' menu
         self.panel_float = PanelFloat(self.settings)
@@ -66,6 +78,7 @@ class NowCaption(Adw.Application):
         self.saving = Saving(self)
         self.appearance = Appearance(self)
         self.languages = Languages(self)
+        self.file_subtitles = FileSubtitles(self)
         self.connect('command-line', commands.on_command_line)
         self.connect('activate', self.on_activate)
         self.connect('shutdown', self.on_shutdown)
@@ -117,6 +130,7 @@ class NowCaption(Adw.Application):
         if self.shortcuts:
             self.shortcuts.stop()
         self.languages.stop()
+        self.file_subtitles.stop()
         self.listening.stop()
 
     def do_dbus_register(self, connection, object_path):
@@ -180,6 +194,21 @@ class NowCaption(Adw.Application):
     def on_transcript_closed(self, window):
         """The transcript window is closing: the next open_transcript makes a new one."""
         self.transcript = None  # the window lets go of the rest itself (TranscriptWindow.on_close)
+        return False
+
+    def open_file_window(self) -> None:
+        """Open Subtitles from a file, or bring it to the front."""
+        if self.file_window is None:
+            self.file_window = FileWindow(self)
+            self.file_window.connect('close-request', self.on_file_window_closed)
+        self.file_window.present()
+
+    def on_file_window_closed(self, window):
+        """Subtitles from a file is closing, unless it still has something to ask: its file is let go."""
+        if window.keep_open():
+            return True
+        self.file_window = None
+        self.file_subtitles.cancel()
         return False
 
     def about(self) -> None:
@@ -296,15 +325,33 @@ class NowCaption(Adw.Application):
         (kind 'srt' or 'vtt'), and save them there (see Saving.save_subtitles)."""
         self.saving.save_subtitles(kind, started)
 
+    @property
+    def file_job(self):
+        """The file whose subtitles are being made or are ready (a FileJob), or None."""
+        return self.file_subtitles.job
+
+    def start_file(self, path: str, language: str, turbo: bool) -> None:
+        """Make subtitles from this file, spoken in this language (see FileSubtitles.start)."""
+        self.file_subtitles.start(path, language, turbo)
+
+    def cancel_file(self) -> None:
+        """Stop making the file's subtitles, or forget them."""
+        self.file_subtitles.cancel()
+
+    def save_file_subtitles(self, kind: str) -> None:
+        """Ask where to save the file's subtitles ('srt' or 'vtt'), and save them there."""
+        self.file_subtitles.save(kind)
+
     def quit(self) -> bool:
         """Every quit fades the caption box out first (see Quitting.quit), including PyGObject's
         Ctrl+C fallback, which calls app.quit()."""
         return self.quitting.quit()
 
     def threads_finished(self, timeout: float) -> bool:
-        """After the main loop: whether the worker and the capture left native code in time (see
-        Listening.threads_finished)."""
-        return self.listening.threads_finished(timeout)
+        """After the main loop: whether the worker, the capture and a file's transcriber left native
+        code in time (see Listening.threads_finished)."""
+        finished = self.file_subtitles.threads_finished(timeout)
+        return self.listening.threads_finished(timeout) and finished
 
     def set_words(self, fixes: Iterable[tuple[str, str]]) -> str:
         """Use and save a new word list ([(heard, write)]). Returns an error message, or ''."""

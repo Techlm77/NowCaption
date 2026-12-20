@@ -158,8 +158,8 @@ class WindowTests(unittest.TestCase):
         w.menu.popover.popup()
         self.wait()
         items = {b.get_property('text'): b for b in find_type(w.menu.popover, 'GtkModelButton') if b.get_mapped()}
-        self.assertEqual(list(items), ['Pause captions', 'Open transcript', 'Appearance', 'Position', 'History',
-                                       'More options…', 'About NowCaption', 'Quit'])
+        self.assertEqual(list(items), ['Pause captions', 'Open transcript', 'Subtitles from a file…', 'Appearance',
+                                       'Position', 'History', 'More options…', 'About NowCaption', 'Quit'])
         content = w.menu.popover.get_child()
         for text, item in items.items():
             label = next(find_type(item, 'GtkLabel'))

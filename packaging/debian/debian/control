@@ -62,6 +62,7 @@ Depends: ${misc:Depends},
          gir1.2-gstreamer-1.0,
          gir1.2-gst-plugins-base-1.0,
          gstreamer1.0-plugins-base,
+         gstreamer1.0-plugins-good,
          gstreamer1.0-pulseaudio,
          libpulse0,
          libfontconfig1,
@@ -69,8 +70,10 @@ Depends: ${misc:Depends},
 # gtk4-layer-shell docks the captions on KDE Plasma, COSMIC, Hyprland, Sway and other desktops that
 # have layer shell: the system's copy is preferred where there is one, and NowCaption's own in
 # /usr/lib/nowcaption/gtk4-layer-shell is used where there is none (Ubuntu 24.04). The sound server
-# is what captions are made from.
+# is what captions are made from. gstreamer1.0-libav decodes the sound of most MP4s (AAC), for
+# subtitles from a file.
 Recommends: gir1.2-gtk4layershell-1.0,
+            gstreamer1.0-libav,
             libgtk4-layer-shell0,
             pipewire-pulse | pulseaudio,
 Description: on-device live captions for desktop audio, apps or the microphone

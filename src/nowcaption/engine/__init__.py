@@ -14,6 +14,7 @@ from .captioner import MAX_LINE, PAUSE_S, RATE, WARMUP_S, Captioner
 from .capture import APP, DESKTOP, MICROPHONE, Capture, app_device
 from .catalogue import Catalogue, CatalogueError, Offer
 from .catalogue import current as current_catalogue
+from .file_transcriber import FileTranscriber, file_subtitles, turbo_pieces
 from .history import (
     HISTORY_CHOICES,
     HISTORY_DAYS,
@@ -59,6 +60,7 @@ __all__ = [
     'App', 'app_title', 'playing_apps', 'PulseError',
     'APP', 'DESKTOP', 'MICROPHONE', 'Capture', 'app_device',
     'Catalogue', 'CatalogueError', 'Offer', 'current_catalogue',
+    'FileTranscriber', 'file_subtitles', 'turbo_pieces',
     'HISTORY_CHOICES', 'HISTORY_DAYS', 'history_cutoff', 'history_dir', 'history_file',
     'history_files', 'history_span', 'history_title', 'prune_history', 'session_heading',
     'Cancelled', 'InstallError', 'fetch_catalogue', 'install_pack', 'megabytes', 'remove_pack',

@@ -257,6 +257,7 @@ drag an edge to resize, and **right-click** (or touch and hold) for the menu.
 |---|---|
 | **Pause captions** | Stops listening until you press **Resume captions** |
 | **Open transcript** | Everything captioned so far |
+| **Subtitles from a file…** | Make a subtitle file for a video or sound file, without playing it (from 1.2.22) |
 | **Appearance** | Text size, background and text colour |
 | **Position** | Floating, or docked along an edge of the screen; reset the position and size |
 | **History** | Keep history, or clear this session |
@@ -304,6 +305,10 @@ Changes show in the sample first, and **Apply** uses them.
   from when each line was spoken, for your own videos and stream recordings. Times count from
   the start of the session, or from the last **Clear this session**. The captions and subtitle
   files are yours to use however you like.
+- **Subtitles from a file** (from 1.2.22): choose a video or sound file (MP4, MKV, MP3 and others),
+  or drop it on the window, and save its subtitles as SRT or WebVTT. It isn't played, and it never leaves your
+  computer. An hour of English takes about 4 minutes on one processor core, or about a minute with
+  **Turbo**, which uses up to 6 cores (measured on a Ryzen 7); leave Turbo off while you play a game.
 - **History:** kept for 7 days, then deleted (or 1, 30 or 90 days, or until you delete it, under
   **More options… → Transcripts**). It stays on your computer, readable only by you, in
   `~/.var/app/io.github.Techlm77.NowCaption/data/nowcaption/history` (Flatpak) or

@@ -161,7 +161,7 @@ class MenuTests(unittest.TestCase):
         Position and History are submenus."""
         a = AppTests.make(self)
         menu = a.build_menu(True, True)
-        self.assertEqual(self.sections(menu), [['Pause captions', 'Open transcript'],
+        self.assertEqual(self.sections(menu), [['Pause captions', 'Open transcript', 'Subtitles from a file…'],
                                                ['Appearance', 'Position', 'History'],
                                                ['More options…', 'About NowCaption', 'Quit']])
         self.assertEqual(list(self.customs(self.submenu(menu, 'Appearance'))),
@@ -190,6 +190,7 @@ class MenuTests(unittest.TestCase):
                     label = section.get_item_attribute_value(j, 'label', GLib.VariantType.new('s'))
                     actions[label.get_string()] = action.get_string()
         self.assertEqual(actions, {'Pause captions': 'app.pause', 'Open transcript': 'app.transcript',
+                                   'Subtitles from a file…': 'app.file-subtitles',
                                    'More options…': 'app.options', 'About NowCaption': 'app.about',
                                    'Quit': 'app.quit'})
         self.assertEqual(a.accels['app.quit'], ['<Control>q'])  # shown beside Quit where it works
