@@ -309,6 +309,14 @@ class Captioner:
         self.shown, self.live = old.shown.copy(), old.live.copy()
         self.live_input, self.live_exact = old.live_input, old.live_exact
 
+    def start_afresh(self) -> None:
+        """Another language from here on: the passage on screen starts empty, or one line would run from
+        one language, and one direction, into the next. The lines so far are in the transcript."""
+        self._settle(0)
+        self.recent, self.first = [], self.settled
+        self.shown, self.live = [], []
+        self.live_input, self.live_exact = None, True
+
     @property
     def count(self) -> int:
         """Finished lines since start or the last clear."""

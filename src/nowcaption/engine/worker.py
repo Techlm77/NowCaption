@@ -352,12 +352,12 @@ class RecognitionWorker(threading.Thread):
                 return False
             self._safely(self._new_captioner, False)
             return True
-        self._safely(self._new_captioner, False)
+        self._safely(self._new_captioner, False, True)
         release_free_memory()
         self.on_event('language', pack)
         return True
 
-    def _new_captioner(self, same_models=True):
+    def _new_captioner(self, same_models=True, afresh=False):
         self.stream_gen += 1
         rec, punct = self.models
         old = self.captioner
@@ -370,6 +370,8 @@ class RecognitionWorker(threading.Thread):
                         tight=self.pack is not None and tight(self.pack.language))
         if old:  # keep the session transcript when recovering from an error or changing language
             new.continue_from(old, same_models)
+            if afresh:
+                new.start_afresh()
         else:
             new.store.set_history(self.history)
         self.captioner = new

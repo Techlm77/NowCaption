@@ -601,7 +601,8 @@ class LanguageSwitchTests(unittest.TestCase):
         self.assertFalse(self.worker.captioner.tight)  # French: words keep their spaces
         self.assertFalse(self.worker.switching)
         self.worker.feed(1, SPEECH)
-        events.wait('caption', lambda v: 'Bonjour' in v[1])
+        shown = events.wait('caption', lambda v: 'Bonjour' in v[1])[1]
+        self.assertNotIn('Hello', shown, 'on screen the new language starts on its own; the transcript has both')
         text = events.snapshot(self.worker)
         self.assertEqual([line.split('] ', 1)[1] for line in text.splitlines()], ['Hello.', 'Bonjour'])
         self.worker.set_language(None)
@@ -629,6 +630,16 @@ class LanguageSwitchTests(unittest.TestCase):
         self.assertIsNone(self.worker.pack)
         self.worker.feed(1, SPEECH)
         events.wait('caption', lambda v: 'Hello' in v[1])
+
+    def test_a_pack_that_will_not_load_leaves_the_words_on_screen_too(self):
+        self.models['fr'] = lambda: (_ for _ in ()).throw(OSError('no such file'))
+        events = self.start()
+        self.worker.feed(1, SPEECH)
+        events.wait('caption', lambda v: 'Hello' in v[1])
+        self.worker.set_language(fake_pack())
+        events.wait('language-error')
+        events.snapshot(self.worker)
+        self.assertIn('Hello', self.worker.captioner.caption_text())
 
     def test_audio_while_the_new_model_loads_is_let_go(self):
         loading, go_on = threading.Event(), threading.Event()
