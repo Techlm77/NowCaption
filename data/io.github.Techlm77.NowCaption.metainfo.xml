@@ -81,6 +81,7 @@
           <li>Turbo works on several parts of the file at once: an hour takes about a minute with 6
             processor cores, or about 4 minutes on one without it</li>
           <li>The file never leaves your computer, and live captions carry on meanwhile</li>
+          <li>AppImage: saving a file no longer ends NowCaption on Debian 12</li>
         </ul>
       </description>
     </release>
