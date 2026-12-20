@@ -9,7 +9,7 @@ mkdir -p "$cache"
 # one the system has.
 export NOWCAPTION_HOST_VARS='NOWCAPTION_MODELS GI_TYPELIB_PATH GIO_MODULE_DIR GIO_LAUNCH_DESKTOP
  GST_PLUGIN_SYSTEM_PATH_1_0 GST_PLUGIN_PATH_1_0 GST_REGISTRY_1_0 GST_REGISTRY_FORK XDG_DATA_DIRS
- PYTHONNOUSERSITE PYTHONDONTWRITEBYTECODE GDK_PIXBUF_MODULE_FILE PYTHONHOME PYTHONPATH GSK_RENDERER'
+ GSETTINGS_SCHEMA_DIR PYTHONNOUSERSITE PYTHONDONTWRITEBYTECODE GDK_PIXBUF_MODULE_FILE PYTHONHOME PYTHONPATH GSK_RENDERER'
 for v in $NOWCAPTION_HOST_VARS; do
     eval "[ -z \"\${$v+set}\" ] || export \"NOWCAPTION_HOST_$v=\$$v\""
 done
@@ -21,7 +21,10 @@ export GI_TYPELIB_PATH="$HERE/usr/lib/girepository-1.0"
 export GIO_MODULE_DIR="$HERE/usr/lib/gio/modules"
 export GST_PLUGIN_SYSTEM_PATH_1_0="$HERE/usr/lib/gstreamer-1.0" GST_PLUGIN_PATH_1_0=
 export GST_REGISTRY_1_0="$cache/gstreamer-appimage-$(uname -m).bin" GST_REGISTRY_FORK=no
-# Last, so the system's own icons, settings schemas and MIME types come first where it has them.
+# GTK's settings schemas are the bundled GTK's own (nothing else is in that folder): an older system's
+# lack keys it reads, and GLib then ends the program (Debian 12, as a file dialog opened).
+export GSETTINGS_SCHEMA_DIR="$HERE/usr/share/glib-2.0/schemas${GSETTINGS_SCHEMA_DIR:+:$GSETTINGS_SCHEMA_DIR}"
+# Last, so the system's own icons, other settings schemas and MIME types come first where it has them.
 export XDG_DATA_DIRS="${XDG_DATA_DIRS:-/usr/local/share:/usr/share}:$HERE/usr/share"
 export PYTHONNOUSERSITE=1 PYTHONDONTWRITEBYTECODE=1
 # The SVG icon loader's path depends on where the AppImage is mounted.

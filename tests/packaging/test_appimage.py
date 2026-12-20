@@ -77,6 +77,8 @@ class AppRunTests(unittest.TestCase):
         changed = {k for k in set(env) | set(self.host) if env.get(k) != self.host.get(k)}
         changed -= SHELL_VARS | {k for k in changed if k.startswith('NOWCAPTION_HOST_')}
         self.assertIn('GIO_MODULE_DIR', changed)
+        self.assertEqual(env['GSETTINGS_SCHEMA_DIR'].split(':')[0], str(self.here / 'usr/share/glib-2.0/schemas'),
+                         "the bundled GTK reads its own settings schemas, never an older system's")
         self.assertLessEqual(changed, set(names))
         for name in names:
             self.assertEqual(env.get('NOWCAPTION_HOST_' + name), self.host.get(name), name)
