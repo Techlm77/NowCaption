@@ -80,6 +80,14 @@ class LaunchTests(unittest.TestCase):
         desktop.load_from_file(str(ROOT / 'data' / f'{settings.APP_ID}.desktop'), nc.GLib.KeyFileFlags.NONE)
         self.assertEqual(desktop.get_string('Desktop Entry', 'Exec'), 'nowcaption %F')
         self.assertNotIn('MimeType', desktop.get_keys('Desktop Entry')[0])
+        kde = nc.GLib.KeyFile()  # KDE's right-click menu: an entry there opens nothing by itself
+        kde.load_from_file(str(ROOT / 'data' / 'kio' / f'{settings.APP_ID}.desktop'), nc.GLib.KeyFileFlags.NONE)
+        self.assertEqual(kde.get_string('Desktop Entry', 'Type'), 'Service')
+        # not X-KDE-Protocols=file; as KDE splits that list at commas, so the entry never showed
+        self.assertEqual(kde.get_string('Desktop Entry', 'X-KDE-Protocol'), 'file')
+        self.assertEqual(kde.get_string('Desktop Action subtitles', 'Exec'), 'nowcaption %f')
+        for package in ('arch/PKGBUILD', 'debian/debian/rules', 'rpm/nowcaption.spec', 'nix/package.nix'):
+            self.assertIn(f'data/kio/{settings.APP_ID}.desktop', (ROOT / 'packaging' / package).read_text(), package)
 
     def test_a_plain_launch_starts_or_shows_the_captions_as_before(self):
         self.assertEqual(self.launch(), ['activate'])

@@ -1,0 +1,14 @@
+# Dolphin's right-click menu on KDE Plasma (/usr/share/kio/servicemenus), for the packages. KDE does not
+# keep apps chosen under "Open With" in that menu, as GNOME does. This opens nothing by itself.
+[Desktop Entry]
+Type=Service
+MimeType=video/*;audio/*;
+X-KDE-Protocol=file
+X-KDE-MaxNumberOfUrls=1
+X-KDE-Priority=TopLevel
+Actions=subtitles;
+
+[Desktop Action subtitles]
+Name=Make subtitles with NowCaption
+Icon=io.github.Techlm77.NowCaption
+Exec=nowcaption %f

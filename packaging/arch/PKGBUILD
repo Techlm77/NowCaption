@@ -145,6 +145,7 @@ package() {
 
   install -Dm755 "$srcdir/nowcaption.sh" "$pkgdir/usr/bin/nowcaption"
   install -Dm644 -t "$pkgdir/usr/share/applications" data/io.github.Techlm77.NowCaption.desktop
+  install -Dm644 -t "$pkgdir/usr/share/kio/servicemenus" data/kio/io.github.Techlm77.NowCaption.desktop
   install -Dm644 -t "$pkgdir/usr/share/metainfo" data/io.github.Techlm77.NowCaption.metainfo.xml
   install -Dm644 -t "$pkgdir/usr/share/icons/hicolor/scalable/apps" \
     data/icons/io.github.Techlm77.NowCaption.svg

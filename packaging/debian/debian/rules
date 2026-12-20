@@ -100,6 +100,7 @@ override_dh_auto_install:
 	install -Dm644 -t $(LAYER_SHELL)/girepository-1.0 debian/layer-shell/girepository-1.0/Gtk4LayerShell-1.0.typelib
 	install -Dm755 debian/nowcaption.sh $(PKG)/usr/bin/nowcaption
 	install -Dm644 -t $(PKG)/usr/share/applications data/io.github.Techlm77.NowCaption.desktop
+	install -Dm644 -t $(PKG)/usr/share/kio/servicemenus data/kio/io.github.Techlm77.NowCaption.desktop
 	install -Dm644 -t $(PKG)/usr/share/metainfo data/io.github.Techlm77.NowCaption.metainfo.xml
 	install -Dm644 -t $(PKG)/usr/share/icons/hicolor/scalable/apps \
 	  data/icons/io.github.Techlm77.NowCaption.svg

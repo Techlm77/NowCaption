@@ -309,9 +309,12 @@ Changes show in the sample first, and **Apply** uses them.
   MKV, MP3 and others), or drop it on the window, and save its subtitles as SRT or WebVTT. It isn't
   played, and it never leaves your computer. An hour of English takes about 4 minutes on one
   processor core, or about a minute with **Turbo**, which uses up to 6 cores (measured on a Ryzen 7);
-  leave Turbo off while you play a game. From 1.2.24, you can also right-click a file in your file
-  manager, then **Open with**, and choose NowCaption from the list of other apps. NowCaption never
-  makes itself the app that opens your videos.
+  leave Turbo off while you play a game.
+- **From your file manager** (from 1.2.24): right-click a video or sound file, then **Open with**, and
+  choose NowCaption from the list of other apps. Most file managers then keep it in that menu. In
+  KDE's Dolphin, the packages from NowCaption's own repositories add **Make subtitles with
+  NowCaption** to the right-click menu instead. NowCaption never makes itself the app that opens your
+  videos.
 - **History:** kept for 7 days, then deleted (or 1, 30 or 90 days, or until you delete it, under
   **More options… → Transcripts**). It stays on your computer, readable only by you, in
   `~/.var/app/io.github.Techlm77.NowCaption/data/nowcaption/history` (Flatpak) or
