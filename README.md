@@ -154,7 +154,7 @@ Tested on NixOS 26.05 (GNOME) on 13 December 2026. The package is
 ## In a web browser
 
 Not on Linux? [web.nowcaption.co.uk](https://web.nowcaption.co.uk/) runs the same speech models in
-Chrome, Edge or Firefox, on Windows, ChromeOS, Android or Linux, in the same 22 languages.
+Chrome, Edge or Firefox, on Windows, ChromeOS, Android or Linux, in the same 23 languages.
 
 - **Private:** captions are made on your own device, with no account, and it works offline after
   the first visit. The [privacy page](https://web.nowcaption.co.uk/privacy.html) says exactly what it downloads.
