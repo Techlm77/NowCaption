@@ -9,7 +9,7 @@
 # Fedora upgrade or Tumbleweed's move to a newer Python needs no new build.
 
 Name:           nowcaption
-Version:        1.2.25
+Version:        1.2.26
 Release:        1%{?dist}
 Summary:        On-device live captions for desktop audio, one app or the microphone
 # NowCaption (MIT), the speech model (CC-BY-4.0), sherpa-onnx, the punctuation and sound models
@@ -315,6 +315,9 @@ PYTHONDONTWRITEBYTECODE=1 PYTHONSAFEPATH=1 \
 %{_datadir}/icons/hicolor/scalable/apps/io.github.Techlm77.NowCaption.svg
 
 %changelog
+* Mon Dec 21 2026 Techlm77 <69091432+Techlm77@users.noreply.github.com> - 1.2.26-1
+- NowCaption 1.2.26: https://github.com/Techlm77/NowCaption/releases/tag/v1.2.26
+
 * Mon Dec 21 2026 Techlm77 <69091432+Techlm77@users.noreply.github.com> - 1.2.25-1
 - NowCaption 1.2.25: https://github.com/Techlm77/NowCaption/releases/tag/v1.2.25
 

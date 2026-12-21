@@ -71,6 +71,17 @@
     <color type="primary" scheme_preference="dark">#7a5214</color>
   </branding>
   <releases>
+    <release version="1.2.26" date="2026-12-21">
+      <description>
+        <p>
+          Hebrew can now be downloaded, NowCaption's second language written right to left.
+        </p>
+        <ul>
+          <li>Download it in More options, under Languages</li>
+          <li>It is a first version: good for following everyday speech, weaker on read-aloud speech</li>
+        </ul>
+      </description>
+    </release>
     <release version="1.2.25" date="2026-12-21">
       <description>
         <p>
