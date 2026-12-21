@@ -1,6 +1,6 @@
 {
  "catalogue": 4,
- "updated": "2026-12-17",
+ "updated": "2026-12-21",
  "packs": [
   {
    "id": "nowcaption-zh-v3",
@@ -135,6 +135,21 @@
    "wer_youtube": 11.33,
    "cpu_cores": 0.171,
    "ram_mb": 314,
+   "licence": "CC-BY-4.0"
+  },
+  {
+   "id": "nowcaption-he-v1",
+   "language": "he",
+   "name": "Hebrew",
+   "native": "עברית",
+   "version": 1,
+   "file": "nowcaption-he-v1.tar.gz",
+   "bytes": 118334357,
+   "sha256": "e6384b630ff842cdc40e4e16ba39baba0c5f089e6b9d28b236adc45b1373fdcb",
+   "unpacked_bytes": 129157133,
+   "wer_youtube": 11.14,
+   "cpu_cores": 0.061,
+   "ram_mb": 316,
    "licence": "CC-BY-4.0"
   },
   {
