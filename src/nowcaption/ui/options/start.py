@@ -1,5 +1,6 @@
 """More options' Start and shortcuts page: starting NowCaption at login and its keyboard shortcuts,
-through the desktop's portals (the app's set_autostart and set_shortcuts). These act at once."""
+through the desktop's portals (the app's set_autostart and set_shortcuts), and NowCaption in the file
+manager's Open with list (desktop/open_with.py). These act at once."""
 from __future__ import annotations
 
 import os
@@ -10,12 +11,13 @@ gi.require_version('Gtk', '4.0')
 gi.require_version('Adw', '1')
 from gi.repository import Adw, GLib, Gtk
 
-from ...desktop import portal
+from ...desktop import open_with, portal
 from ...settings import APP_ID
 from ..weak import weakly
 from .page import OptionsPage
 
 READY = 'Captions are ready straight away'
+OPEN_WITH = 'For the video, sound and text files NowCaption reads. What opens them on a double click stays the same'
 
 
 class StartPage(OptionsPage):
@@ -48,6 +50,13 @@ class StartPage(OptionsPage):
         self.add(Adw.PreferencesGroup(
             description=f'Any desktop can also run these from a shortcut of its own: “{command} --toggle” '
                         f'shows or hides the captions, “{command} --pause” pauses them.'))
+        files = Adw.PreferencesGroup()
+        self.open_row = Adw.SwitchRow(title='Show in Open with')
+        self.open_row.set_active(open_with.is_on())
+        self.open_row.connect('notify::active', weakly(self.on_open_with))
+        files.add(self.open_row)
+        self.add(files)
+        self.show_open_with()
         self.show_shortcuts()
 
     @staticmethod
@@ -73,6 +82,32 @@ class StartPage(OptionsPage):
         self.quiet = False
         self.login_row.set_sensitive(True)
         self.login_row.set_subtitle(GLib.markup_escape_text(message) if message else READY)
+
+    def on_open_with(self, row, pspec):
+        """The Open with switch: add NowCaption to the file manager's Open with list, or take it away
+        (unless set from here)."""
+        if self.quiet:
+            return
+        why = ''
+        try:
+            if row.get_active():
+                on, why = open_with.turn_on(APP_ID)
+            else:
+                open_with.turn_off()
+                on = False
+        except (OSError, ValueError, GLib.Error) as e:
+            on, why = open_with.is_on(), f'Could not change Open with: {e}'
+        self.quiet = True
+        row.set_active(on)
+        self.quiet = False
+        self.show_open_with(why)
+
+    def show_open_with(self, why: str = '') -> None:
+        """Say what the Open with switch does, or why it cannot do it here."""
+        if not why and not open_with.is_on():
+            why = open_with.desktop_id(APP_ID)[1]
+            self.open_row.set_sensitive(not why)
+        self.open_row.set_subtitle(GLib.markup_escape_text(why or OPEN_WITH))
 
     def on_keys(self, row, pspec):
         """The shortcuts switch: turn the keyboard shortcuts on or off (unless set from here)."""
