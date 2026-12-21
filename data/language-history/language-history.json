@@ -154,6 +154,12 @@
    "name": "Japanese",
    "trained": "2026-12-17",
    "released": "2026-12-17"
+  },
+  {
+   "code": "he",
+   "name": "Hebrew",
+   "trained": "2026-12-21",
+   "released": "2026-12-21"
   }
  ]
 }

@@ -170,17 +170,18 @@ is now free for everyone. Its code is MIT licensed at
 
 ## Languages
 
-English is built in. Twenty-one more languages can be downloaded under
+English is built in. Twenty-two more languages can be downloaded under
 **More options… → Languages**, about 120 MB each:
 
-Chinese (Mandarin), Croatian, Czech, Danish, Dutch, Finnish, French, German, Greek, Hungarian,
-Italian, Japanese, Persian, Polish, Portuguese, Romanian, Russian, Slovak, Spanish, Swedish and
-Ukrainian.
+Chinese (Mandarin), Croatian, Czech, Danish, Dutch, Finnish, French, German, Greek, Hebrew,
+Hungarian, Italian, Japanese, Persian, Polish, Portuguese, Romanian, Russian, Slovak, Spanish, Swedish
+and Ukrainian.
 
 | Language | Needs | Notes |
 |---|---|---|
 | Chinese (Mandarin) | 1.2.6 or later | Simplified Chinese characters, in NowCaption's own Chinese font |
 | Persian | 1.2.16 or later | Right-to-left captions, from the right |
+| Hebrew | 1.2.16 or later | Right-to-left captions, from the right. A first version: about 1 word in 9 wrong on everyday speech, more on read speech |
 | Japanese | 1.2.18 or later | Kanji and kana, in NowCaption's own Japanese font; written without spaces around numbers and English words since 1.2.19 (10月1日, Tシャツ) |
 
 Once a language is downloaded, right-click the captions and choose it under **Language** (up to 1.2.23:
@@ -194,7 +195,7 @@ Every language must pass the same four checks as English before it's released: u
 words in 100 on everyday speech, under a fifth of one CPU core, under 380 MB of memory and a
 download under 150 MB. Each is trained only from freely licensed recordings (CC0, CC BY or Apache-2.0).
 
-- **Being trained:** Hebrew, then Turkish.
+- **Being trained:** Turkish.
 - **Planned, roughly in this order:** Bulgarian, Indonesian, Vietnamese, Catalan and Hindi.
 - **To try after that:** Estonian, Latvian, Lithuanian, Slovenian, Norwegian (Bokmål) and Arabic.
 - **Need a different accuracy check** (counting wrong characters, like Chinese): Korean and Thai.
@@ -293,8 +294,8 @@ Changes show in the sample first, and **Apply** uses them.
   set a spelling (NVIDIA, KDE). A fix applies to everything heard after it, so pick words you
   wouldn't otherwise say.
 - **Profanity filter:** off unless you turn it on. Masks (f\*\*\*), hides (\*\*\*\*) or removes
-  swear words everywhere the captions go. 15 of the 22 languages have a list; Chinese, Croatian,
-  Greek, Japanese, Romanian, Slovak and Ukrainian don't yet.
+  swear words everywhere the captions go. 15 of the 23 languages have a list; Chinese, Croatian,
+  Greek, Hebrew, Japanese, Romanian, Slovak and Ukrainian don't yet.
 - **Pause:** nothing is captured, captioned or kept until you resume. The transcript keeps what
   was already heard.
 
