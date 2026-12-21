@@ -71,6 +71,20 @@
     <color type="primary" scheme_preference="dark">#7a5214</color>
   </branding>
   <releases>
+    <release version="1.2.25" date="2026-12-21">
+      <description>
+        <p>
+          NowCaption can now be listed under Open with for your video, sound and text files.
+        </p>
+        <ul>
+          <li>Turn on Show in Open with in More options, under Start and shortcuts. The apps that open your
+            files on a double click stay the same</li>
+          <li>Only the kinds of file this computer can read are listed, and turning it off takes away exactly
+            what it added</li>
+          <li>Not in the Flatpak, which cannot see your other apps</li>
+        </ul>
+      </description>
+    </release>
     <release version="1.2.24" date="2026-12-20">
       <description>
         <p>
