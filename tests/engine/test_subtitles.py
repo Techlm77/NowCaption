@@ -124,6 +124,13 @@ class WebRuleTests(SubtitleTestCase):
         self.assertEqual(c[0].rows, [first])
         self.assertEqual(c[1].rows[0], 'بعد از آن به خانه برگشتیم،')
 
+    def test_hindi_cues_and_rows_break_after_its_danda_then_its_comma(self):
+        first = 'आज मौसम बहुत अच्छा है और हम पार्क गए।'
+        second = 'उसके बाद हम घर लौटे, और रात तक साथ में फ़िल्म देखी।'
+        c = S.cues([(T, f'{first} {second}')], origin=T)
+        self.assertEqual(c[0].rows, [first])
+        self.assertEqual(c[1].rows[0], 'उसके बाद हम घर लौटे,')
+
     def test_a_word_wider_than_a_row_has_one_to_itself(self):
         url = 'See https://example.com/a/very/long/path/that/goes/on/and/on/for/ever for the details.'
         c = S.cues([(T, url)], origin=T)

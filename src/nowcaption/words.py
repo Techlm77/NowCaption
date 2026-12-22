@@ -27,6 +27,8 @@ CJK_OPEN = '（［｛〈《「『【〔〖〘〚〝'
 CJK_CLOSE = '、。，．！？：；）］｝〉》」』】〕〗〙〛〞〟'
 # Persian (and Arabic) comma, semicolon and question mark: they end a clause or sentence as , ; ? do.
 ARABIC_MARKS = '،؛؟'
+# Hindi's full stop (the danda) and the double danda: they end a sentence as . does.
+DEVANAGARI_MARKS = '।॥'
 _ASCII_OPEN, _ASCII_CLOSE = r'(\[{', r'.,!?;:)\]}%'
 # Where a word ends inside text with no space: before a character or opening mark (not straight
 # after an opening mark), and after a character or closing mark (not before a closing mark). It
@@ -34,11 +36,14 @@ _ASCII_OPEN, _ASCII_CLOSE = r'(\[{', r'.,!?;:)\]}%'
 _BOUNDARY = re.compile(rf'(?<=[^\s{CJK_OPEN}{_ASCII_OPEN}])(?=[{CJK}{CJK_OPEN}])'
                        rf'|(?<=[{CJK}{CJK_CLOSE}])(?=[^\s{CJK_CLOSE}{_ASCII_CLOSE}])')
 _CJK_CHAR = re.compile(f'[{CJK}]')
+DEVANAGARI = '\u0900-\u097f\u1cd0-\u1cff\ua8e0-\ua8ff'  # Devanagari (Hindi), Vedic Extensions, Devanagari Extended
+_DEVANAGARI_CHAR = re.compile(f'[{DEVANAGARI}]')
 _LATIN = re.compile(r'[^\W_]', re.ASCII)  # letters and digits
 # Languages written with no space either side of Latin letters and digits: Japanese runs them on with
 # its own characters ("10月1日", "Tシャツ", "OKです"), where Chinese keeps one ("看 YouTube 视频").
 TIGHT = frozenset({'ja'})
-EDGE_MARKS = '.,?!;:"\'()[]¿¡…“”‘’«»-' + CJK_OPEN + CJK_CLOSE + ARABIC_MARKS  # what punctuation may put around a word
+EDGE_MARKS = ('.,?!;:"\'()[]¿¡…“”‘’«»-' + CJK_OPEN + CJK_CLOSE + ARABIC_MARKS
+              + DEVANAGARI_MARKS)  # what punctuation may put around a word
 
 
 def spaced(text: str) -> str:
@@ -50,6 +55,11 @@ def spaced(text: str) -> str:
 def has_cjk(text: str) -> bool:
     """Whether text has a Chinese character (or kana) in it."""
     return _CJK_CHAR.search(text) is not None
+
+
+def has_devanagari(text: str) -> bool:
+    """Whether text has a Devanagari letter or sign in it (Hindi's script)."""
+    return _DEVANAGARI_CHAR.search(text) is not None
 
 
 def right_to_left(text: str) -> bool:

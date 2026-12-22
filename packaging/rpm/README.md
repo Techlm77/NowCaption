@@ -32,7 +32,7 @@ publishes the packages.
 | `/usr/bin/nowcaption` | Sets `PYTHONPATH` to the next two folders, for NowCaption alone, and runs `python3 -m nowcaption`. |
 | `/usr/share/nowcaption/nowcaption` | The app, as in the Flatpak's `/app/share/nowcaption`, with bytecode for each Python the package is for. |
 | `/usr/lib64/nowcaption/vendor` | NowCaption's own copy of sherpa-onnx 2.0.1 (ONNX Runtime 1.28.2 inside): upstream's wheels, unpacked, with the binding for CPython 3.14 and 3.15 (Fedora) or 3.13, 3.14 and 3.15 (Tumbleweed). Never in Python's site-packages. |
-| `/usr/share/nowcaption/models`, `/usr/share/nowcaption/fonts` | The speech, punctuation and sound models, and the Chinese font: the same as in the Flatpak. |
+| `/usr/share/nowcaption/models`, `/usr/share/nowcaption/fonts` | The speech, punctuation and sound models, and the Chinese, Japanese and Devanagari fonts: the same as in the Flatpak. |
 | `/usr/share/applications`, `metainfo`, `icons` | The desktop file, metainfo and icon from `data/`. |
 | `/usr/share/licenses/nowcaption` | NowCaption's licence, MODEL-LICENSES.md, the font's OFL, ONNX Runtime's licence and third-party notices, the sound model's licences. |
 

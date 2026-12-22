@@ -10,8 +10,7 @@ gi.require_version('Adw', '1')
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk, Pango
 
 from .. import engine
-from ..words import has_cjk
-from .fonts import JAPANESE_FAMILY, chinese_families, line_family
+from .fonts import own_families
 from .screen_fit import captions_room, fit_height
 from .weak import weakly
 
@@ -209,8 +208,9 @@ class FileWindow(Adw.Window):
         self.save_row.set_visible(bool(text))
         buffer = self.text.get_buffer()
         buffer.set_text(text.lstrip('\ufeff').replace('\r\n', '\n').rstrip())
-        if has_cjk(text):
-            tag = buffer.create_tag(None, family=self.family(text))
+        own = self.family(text)
+        if own:
+            tag = buffer.create_tag(None, family=own)
             buffer.apply_tag(tag, *buffer.get_bounds())
         self.preview.get_vadjustment().set_value(0)
         self.done.set_title('Subtitles ready' if text else 'No speech found')
@@ -223,16 +223,16 @@ class FileWindow(Adw.Window):
         self.done.set_description(GLib.markup_escape_text(about))
 
     def family(self, text: str) -> str:
-        """The fonts for Chinese or Japanese text, as the captions have them."""
-        japanese = line_family(text, self.chosen_language()) == JAPANESE_FAMILY
-        return chinese_families(JAPANESE_FAMILY) if japanese else chinese_families()
+        """The fonts for Chinese, Japanese or Hindi text, as the captions have them ('' for others)."""
+        return own_families(text, self.chosen_language())
 
     def font_for(self, text: str) -> Pango.AttrList | None:
         """The same, for a label; None for any other text."""
-        if not has_cjk(text):
+        family = self.family(text)
+        if not family:
             return None
         attributes = Pango.AttrList()
-        attributes.insert(Pango.attr_family_new(self.family(text)))
+        attributes.insert(Pango.attr_family_new(family))
         return attributes
 
     def saved(self, error: str) -> None:

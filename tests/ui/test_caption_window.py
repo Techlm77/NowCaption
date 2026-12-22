@@ -18,7 +18,7 @@ if nc:  # GTK and a display are there
     from gi.repository import Gdk, Graphene, Pango
 
     from nowcaption import settings, words
-    from nowcaption.desktop import CHINESE_FAMILY
+    from nowcaption.desktop import CHINESE_FAMILY, DEVANAGARI_FAMILY
     from nowcaption.ui import caption_text, caption_window
     from nowcaption.ui.caption_window import window as window_module
     from nowcaption.ui.caption_window import x11
@@ -680,6 +680,57 @@ class ChineseTests(unittest.TestCase):
             self.window.show_text('的 人 所 以 我 们')
             self.assertEqual(missing.call_count, 2)  # said once: never looked at again
         self.assertFalse(self.window.missing_glyphs('你好'), 'NowCaption brings a Chinese font')
+
+    def test_hindi_is_drawn_in_nowcaptions_own_font_in_rows_that_hold_its_vowel_signs(self):
+        # Hindi's vowel signs reach above and below the line: in rows sized for 'Ag' the second row
+        # was cut off (DejaVu Sans: letters 60 px tall in 57 px rows). Where the system picks a font
+        # by itself it is often GNU FreeSans, and Debian and openSUSE have none.
+        w = self.window
+        w.present()
+        w.show_text('मैं ठीक हूँ, धन्यवाद। हम YouTube पर वीडियो देखते हैं और कृपया शुद्ध हिंदी बोलें। ' * 3)
+        end = time.monotonic() + 5
+        while time.monotonic() < end and (
+                DEVANAGARI_FAMILY not in [f for f, _ in self.runs(w.label.get_layout())]
+                or w.row_height != w.label.create_pango_layout('Agकि').get_pixel_size()[1]):
+            nc.GLib.MainContext.default().iteration(False)
+            time.sleep(0.005)
+        for family, text in self.runs(w.label.get_layout()):
+            if words.has_devanagari(text):
+                self.assertEqual(family, DEVANAGARI_FAMILY, text)
+            elif 'YouTube' in text:
+                self.assertNotEqual(family, DEVANAGARI_FAMILY, 'Latin words keep the desktop font')
+        self.assertEqual(w.row_height, w.label.create_pango_layout('Agकि').get_pixel_size()[1])
+        self.assertGreaterEqual(w.row_height, w.label.create_pango_layout('Ag').get_pixel_size()[1])
+        it = w.label.get_layout().get_iter()
+        lines = 0
+        while True:
+            lines += 1
+            self.assertLessEqual(it.get_line_extents()[1].height / Pango.SCALE, w.row_height)
+            if not it.next_line():
+                break
+        self.assertEqual(lines, w.rows)
+
+    def test_the_first_font_follows_the_newest_captions_script(self):
+        # A session that showed Chinese and then Hindi (or back): the font put first is the one for
+        # the captions shown now, also while the model before keeps captioning as the next one loads.
+        w = self.window
+        w.show_text('的 人 所 以')
+        self.assertEqual(w.look[2], CHINESE_FAMILY)
+        w.show_text('मैं ठीक हूँ')
+        self.assertEqual(w.look[2], DEVANAGARI_FAMILY)
+        self.assertEqual(w.row_sample(), 'Ag国कि', 'rows as tall as both scripts need')
+        w.show_text('的 人')
+        self.assertEqual(w.look[2], CHINESE_FAMILY)
+
+    def test_a_chosen_font_with_devanagari_is_kept(self):
+        self.assertEqual(self.window.devanagari_font(''), DEVANAGARI_FAMILY)
+        self.assertEqual(self.window.devanagari_font(DEVANAGARI_FAMILY), '')
+
+    def test_a_missing_hindi_font_is_pointed_out_with_its_own_hint(self):
+        with patch.object(self.window, 'missing_glyphs', return_value=True):
+            self.window.show_text('नमस्ते दोस्तों')
+        self.assertEqual(self.window.status, window_module.DEVANAGARI_FONT_HINT)
+        self.assertFalse(self.window.missing_glyphs('नमस्ते दोस्तों'), 'NowCaption brings a Devanagari font')
 
     def test_a_new_character_fades_in_on_its_own(self):
         found = words.units('大家好，欢迎来到这里')

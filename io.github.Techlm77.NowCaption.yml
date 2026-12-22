@@ -118,7 +118,7 @@ modules:
       - install -Dm644 data/icons/io.github.Techlm77.NowCaption.svg -t /app/share/icons/hicolor/scalable/apps
       - install -Dm644 LICENSE -t /app/share/licenses/io.github.Techlm77.NowCaption
       - install -Dm644 MODEL-LICENSES.md THIRD-PARTY-NOTICES.txt onnxruntime-ThirdPartyNotices.txt -t /app/share/licenses/io.github.Techlm77.NowCaption
-      - install -Dm644 data/fonts/NowCaptionSansSC.ttf data/fonts/NowCaptionSansJP.ttf data/fonts/OFL.txt -t /app/share/nowcaption/fonts
+      - install -Dm644 data/fonts/NowCaptionSansSC.ttf data/fonts/NowCaptionSansJP.ttf data/fonts/NowCaptionSansDevanagari.ttf data/fonts/OFL.txt -t /app/share/nowcaption/fonts
     sources:
       # The notices of the code in ONNX Runtime 1.28.2, which sherpa-onnx 2.0.1 contains
       - type: file

@@ -149,6 +149,17 @@ class ChineseWordTests(unittest.TestCase):
         self.assertEqual(fixes.spelled(words.units('nowcaption，好')), ['NowCaption，', '好'])
 
 
+class DevanagariTests(unittest.TestCase):
+    def test_hindi_is_found_by_its_script_and_keeps_its_spaces(self):
+        # Hindi is written in Devanagari with spaces between words, so it is split like English
+        self.assertTrue(words.has_devanagari('मैं ठीक हूँ, धन्यवाद। YouTube 10'))
+        self.assertFalse(words.has_devanagari('Hello 10 国 سلام'))
+        self.assertFalse(words.has_cjk('मैं ठीक हूँ'))
+        self.assertEqual(words.units('मैं ठीक हूँ'), ['मैं', 'ठीक', 'हूँ'])
+        self.assertFalse(words.right_to_left('मैं ठीक हूँ'))
+        self.assertEqual(words.WordFixes.core('हूँ।'), ('', 'हूँ', '।'), 'the danda is punctuation, as . is')
+
+
 class RightToLeftTests(unittest.TestCase):
     def test_persian_reads_right_to_left_even_with_an_english_name_or_a_number(self):
         self.assertTrue(words.right_to_left('سلام، حال شما چطور است؟'))

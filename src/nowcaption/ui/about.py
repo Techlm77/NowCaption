@@ -51,6 +51,10 @@ DATA = (
      "© 2014–2021 Adobe, with Reserved Font Name 'Source'",
      (OFL, ('Website', 'https://fonts.google.com/noto')),
      'Cut down by NowCaption to the characters captions need.'),
+    ('Font for Hindi', 'NowCaption Sans Devanagari, from Noto Sans Devanagari\n'
+     '© 2022 The Noto Project Authors',
+     (OFL, ('Website', 'https://fonts.google.com/noto')),
+     'Cut down by NowCaption to the Devanagari captions need.'),
     ('Profanity filter', 'List of Dirty, Naughty, Obscene, and Otherwise Bad Words by Shutterstock',
      (CC_BY, ('Website', 'https://github.com/LDNOOBW/List-of-Dirty-Naughty-Obscene-and-Otherwise-Bad-Words')), ''),
 )

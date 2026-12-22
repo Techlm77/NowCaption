@@ -9,7 +9,9 @@ the pack against its own manifest.json (sizes and SHA-256s), writes a reproducib
 OUT_DIR/nowcaption-<lang>-v<N>.tar.gz (one top folder named like the pack, regular files only,
 owner 0, mode 0644, fixed times) and then the catalogues the app reads from
 https://github.com/Techlm77/NowCaption/releases/download/language-packs/:
-OUT_DIR/languages-4.json (format 4, every language: NowCaption 1.2.18 and later),
+OUT_DIR/languages-5.json (format 5, every language: NowCaption 1.2.27 and later),
+OUT_DIR/languages-4.json (format 4, for 1.2.18 to 1.2.26: without Hindi, which needs the Devanagari
+font that 1.2.27 brings),
 OUT_DIR/languages-3.json (format 3, for 1.2.16 and 1.2.17: without Japanese, which needs the
 Japanese font that 1.2.18 brings),
 OUT_DIR/languages-2.json (format 2, for 1.2.6 to 1.2.15: also without the languages written right to
@@ -44,7 +46,7 @@ NATIVE = {
 # The catalogue format a language needs: 2 for those written without spaces (NowCaption 1.2.6),
 # 3 for those written right to left (NowCaption 1.2.16), 4 for Japanese (NowCaption 1.2.18 brings a
 # Japanese font: a third of the characters it writes are missing from the Chinese one, ー among them).
-FORMAT = {"zh": 2, "ar": 3, "fa": 3, "he": 3, "ur": 3, "ja": 4}
+FORMAT = {"zh": 2, "ar": 3, "fa": 3, "he": 3, "ur": 3, "ja": 4, "hi": 5}
 PACK_RE = re.compile(r"^nowcaption-([a-z]{2,3})-v([0-9]+)$")
 MTIME = 1764547200  # 2025-12-01 00:00 UTC: fixed, so the same pack always gives the same file
 
@@ -124,8 +126,8 @@ def main():
         })
         print(f"{d.name}: {tar.stat().st_size / 1e6:.1f} MB", flush=True)
     packs.sort(key=lambda p: p["name"])
-    for form, name in ((4, "languages-4.json"), (3, "languages-3.json"), (2, "languages-2.json"),
-                       (1, "languages.json")):
+    for form, name in ((5, "languages-5.json"), (4, "languages-4.json"), (3, "languages-3.json"),
+                       (2, "languages-2.json"), (1, "languages.json")):
         listed = [p for p in packs if FORMAT.get(p["language"], 1) <= form]
         cat = {"catalogue": form, "updated": a.updated, "packs": listed}
         (a.out / name).write_text(json.dumps(cat, ensure_ascii=False, indent=1) + "\n")

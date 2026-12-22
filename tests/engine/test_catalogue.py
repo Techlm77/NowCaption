@@ -46,7 +46,7 @@ class CatalogueTests(unittest.TestCase):
     def test_chinese_comes_with_its_character_error_rate(self):
         # Format 2 (1.2.6): a language without spaces is scored by characters, and only versions
         # that can show it read this list; 1.2.5 reads format 1's languages.json, without it.
-        self.assertEqual(catalogue.FILE_NAME, 'languages-4.json')
+        self.assertEqual(catalogue.FILE_NAME, 'languages-5.json')
         zh = catalogue.built_in().offers['zh']
         self.assertEqual(zh.title, 'Chinese (普通话)')
         self.assertIsNone(zh.wer_youtube)
@@ -57,11 +57,22 @@ class CatalogueTests(unittest.TestCase):
     def test_japanese_needs_format_4(self):
         # Format 4 (1.2.18): Japanese needs the Japanese font 1.2.18 brings, so only versions that
         # have it read the list with Japanese; 1.2.16 and 1.2.17 read languages-3.json, without it.
-        self.assertEqual(catalogue.VERSION, 4)
+        self.assertGreaterEqual(catalogue.VERSION, 4)
         ja = catalogue.built_in().offers['ja']
         self.assertEqual((ja.title, ja.version), ('Japanese (日本語)', 1))
         self.assertIsNone(ja.wer_youtube)
         self.assertLess(ja.cer_youtube, 14)
+
+    def test_hindi_needs_format_5(self):
+        # Format 5 (1.2.27): Hindi needs the Devanagari font 1.2.27 brings (Debian and openSUSE have
+        # none), so only versions that have it read the list with Hindi; 1.2.18 to 1.2.26 read
+        # languages-4.json, without it. A list newer than this version understands is refused.
+        self.assertEqual(catalogue.VERSION, 5)
+        hindi = entry(language='hi', version=1, name='Hindi', native='हिन्दी')
+        c = catalogue.parse(json.dumps({'catalogue': 5, 'packs': [hindi]}).encode())
+        self.assertEqual((c.offers['hi'].title, c.offers['hi'].file), ('Hindi (हिन्दी)', 'nowcaption-hi-v1.tar.gz'))
+        with self.assertRaisesRegex(catalogue.CatalogueError, 'newer NowCaption'):
+            catalogue.parse(json.dumps({'catalogue': 6, 'packs': [hindi]}).encode())
 
     def test_entries_that_name_anything_but_their_own_pack_file_are_left_out(self):
         bad = {

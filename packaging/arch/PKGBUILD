@@ -141,7 +141,7 @@ package() {
   model=nowcaption-sound-ced-tiny-v1
   install -Dm644 -t "$models/$model" \
     "$srcdir/$model"/{model.int8.onnx,class_labels_indices.csv,LICENSE,LABELS-LICENSE.md,README.md}
-  install -Dm644 -t "$share/fonts" data/fonts/NowCaptionSansSC.ttf data/fonts/NowCaptionSansJP.ttf data/fonts/OFL.txt
+  install -Dm644 -t "$share/fonts" data/fonts/NowCaptionSansSC.ttf data/fonts/NowCaptionSansJP.ttf data/fonts/NowCaptionSansDevanagari.ttf data/fonts/OFL.txt
 
   install -Dm755 "$srcdir/nowcaption.sh" "$pkgdir/usr/bin/nowcaption"
   install -Dm644 -t "$pkgdir/usr/share/applications" data/io.github.Techlm77.NowCaption.desktop

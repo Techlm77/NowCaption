@@ -38,9 +38,17 @@ Comment: The entries of those lists that the filter leaves alone, and the
 
 Files: data/fonts/*
 Copyright: 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'
+           2022 The Noto Project Authors (https://github.com/notofonts/devanagari)
 License: OFL-1.1
 Comment: NowCaption Sans SC: Noto Sans SC cut down to the characters Chinese
  captions need (tools/make-chinese-font.py). Installed in /usr/share/nowcaption/fonts.
+
+Files: data/fonts/NowCaptionSansDevanagari.ttf
+Copyright: 2022 The Noto Project Authors (https://github.com/notofonts/devanagari)
+License: OFL-1.1
+Comment: NowCaption Sans Devanagari: Noto Sans Devanagari cut down to the
+ Devanagari that Hindi captions need (tools/make-devanagari-font.py).
+ Installed in /usr/share/nowcaption/fonts.
 
 Files: debian/models/nowcaption-fastconformer-en-80ms-cc-by-v4/*
 Copyright: NVIDIA Corporation (NeMo team)

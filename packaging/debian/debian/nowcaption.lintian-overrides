@@ -16,6 +16,8 @@ nowcaption: font-in-non-font-package [usr/share/nowcaption/fonts/NowCaptionSansS
 nowcaption: font-outside-font-dir [usr/share/nowcaption/fonts/NowCaptionSansSC.ttf]
 nowcaption: font-in-non-font-package [usr/share/nowcaption/fonts/NowCaptionSansJP.ttf]
 nowcaption: font-outside-font-dir [usr/share/nowcaption/fonts/NowCaptionSansJP.ttf]
+nowcaption: font-in-non-font-package [usr/share/nowcaption/fonts/NowCaptionSansDevanagari.ttf]
+nowcaption: font-outside-font-dir [usr/share/nowcaption/fonts/NowCaptionSansDevanagari.ttf]
 
 # Each model and the font keep their notices beside them, as in the Flatpak (debian/copyright has
 # them too); tokens.txt is the speech model's vocabulary, which the app loads

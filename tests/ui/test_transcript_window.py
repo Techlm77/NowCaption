@@ -22,7 +22,7 @@ from support.windows import SKIP, nc, screen_size, shared_app
 if nc:  # GTK and a display are there
     from gi.repository import Pango
 
-    from nowcaption.desktop import CHINESE_FAMILY, JAPANESE_FAMILY
+    from nowcaption.desktop import CHINESE_FAMILY, DEVANAGARI_FAMILY, JAPANESE_FAMILY
     from nowcaption.ui import transcript_window
 
 
@@ -113,6 +113,17 @@ class TranscriptWindowTests(unittest.TestCase):
         for family, part in runs:
             latin = part.strip().isascii()
             self.assertEqual(family != CHINESE_FAMILY, latin, (family, part))
+
+    def test_hindi_lines_get_the_devanagari_font(self):
+        # 1.2.27: a line in Devanagari gets NowCaption's Devanagari font, as the captions have it
+        self.newer.write_text('[13:00:00] मैं ठीक हूँ, धन्यवाद।\n[13:00:04] Welcome back.\n')
+        self.window.reload()
+        buffer, tag = self.window.buffer, self.window.devanagari_tag
+        self.assertEqual(tag.get_property('family').split(',')[0], DEVANAGARI_FAMILY)
+        for word, hindi in (('धन्यवाद', True), ('Welcome', False)):
+            found = buffer.get_start_iter().forward_search(word, 0, None)
+            where = found[1] if len(found) == 3 else found[0]
+            self.assertEqual(where.has_tag(tag), hindi, word)
 
     def test_japanese_lines_get_the_japanese_font(self):
         # 1.2.18: a line with kana is Japanese; one with only kanji is Japanese while Japanese is spoken

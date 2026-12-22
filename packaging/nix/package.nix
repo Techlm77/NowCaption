@@ -279,7 +279,7 @@ stdenv.mkDerivation (finalAttrs: {
     model=nowcaption-sound-ced-tiny-v1
     install -Dm644 -t "$share/models/$model" \
       "$models/$model"/{model.int8.onnx,class_labels_indices.csv,LICENSE,LABELS-LICENSE.md,README.md}
-    install -Dm644 -t "$share/fonts" data/fonts/NowCaptionSansSC.ttf data/fonts/NowCaptionSansJP.ttf data/fonts/OFL.txt
+    install -Dm644 -t "$share/fonts" data/fonts/NowCaptionSansSC.ttf data/fonts/NowCaptionSansJP.ttf data/fonts/NowCaptionSansDevanagari.ttf data/fonts/OFL.txt
 
     install -Dm644 -t $out/share/applications data/io.github.Techlm77.NowCaption.desktop
     install -Dm644 -t $out/share/kio/servicemenus data/kio/*.desktop

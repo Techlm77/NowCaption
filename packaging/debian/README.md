@@ -69,7 +69,7 @@ the package on.
 | `/usr/share/nowcaption/nowcaption` | The app, as in the Flatpak's `/app/share/nowcaption`. Its bytecode is made when the package is installed, for the system's Python, and again when that Python changes. |
 | `/usr/lib/nowcaption/gtk4-layer-shell` | NowCaption's own gtk4-layer-shell 1.3.0 and its typelib, used only where the system has none (see above). |
 | `/usr/lib/nowcaption/vendor` | NowCaption's own copy of sherpa-onnx 2.0.1 (ONNX Runtime 1.28.2 inside): upstream's wheels, unpacked, with the binding for CPython 3.12, 3.13, 3.14 and 3.15. Never in Python's own folders. |
-| `/usr/share/nowcaption/models`, `/usr/share/nowcaption/fonts` | The speech, punctuation and sound models, and the Chinese font: the same as in the Flatpak. |
+| `/usr/share/nowcaption/models`, `/usr/share/nowcaption/fonts` | The speech, punctuation and sound models, and the Chinese, Japanese and Devanagari fonts: the same as in the Flatpak. |
 | `/usr/share/applications`, `metainfo`, `icons`, `man/man1` | The desktop file, metainfo and icon from `data/`, and a man page. |
 | `/usr/share/doc/nowcaption` | `copyright` (every part and its licence, with the licence texts), MODEL-LICENSES.md, ONNX Runtime's third-party notices. |
 

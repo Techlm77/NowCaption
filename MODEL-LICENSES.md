@@ -132,9 +132,10 @@ gives the same credit.
 |---|---|---|
 | NowCaption Sans SC (`data/fonts/NowCaptionSansSC.ttf`): [Noto Sans SC](https://github.com/google/fonts/tree/main/ofl/notosanssc) cut down to the characters Chinese captions need, by [`tools/make-chinese-font.py`](tools/make-chinese-font.py) | Adobe, for Google's Noto project | SIL Open Font License 1.1 ([OFL.txt](data/fonts/OFL.txt)) |
 | NowCaption Sans JP (`data/fonts/NowCaptionSansJP.ttf`): [Noto Sans JP](https://github.com/google/fonts/tree/main/ofl/notosansjp) cut down to the characters Japanese captions need, by [`tools/make-japanese-font.py`](tools/make-japanese-font.py) | Adobe, for Google's Noto project | SIL Open Font License 1.1 ([OFL.txt](data/fonts/OFL.txt), the same license text) |
+| NowCaption Sans Devanagari (`data/fonts/NowCaptionSansDevanagari.ttf`): [Noto Sans Devanagari](https://github.com/google/fonts/tree/main/ofl/notosansdevanagari) cut down to the Devanagari Hindi captions need, by [`tools/make-devanagari-font.py`](tools/make-devanagari-font.py) | The Noto Project Authors | SIL Open Font License 1.1 ([OFL.txt](data/fonts/OFL.txt), the same license text) |
 
-NowCaption puts them first for Chinese and Japanese captions, so they show on systems with no such
-font and look the same on every system, Japanese in its own shapes. As modified versions they have
+NowCaption puts them first for Chinese, Japanese and Hindi captions, so they show on systems with no
+such font and look the same on every system, Japanese in its own shapes. As modified versions they have
 names of their own, as the license asks.
 
 The AppImage also contains Python 3.12, GTK 4, libadwaita, GStreamer, PyGObject, the Adwaita

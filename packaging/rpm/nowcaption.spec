@@ -265,7 +265,7 @@ install -Dpm644 -t "$models/$model" models/$model/{model.int8.onnx,bpe.vocab,REA
 model=nowcaption-sound-ced-tiny-v1
 install -Dpm644 -t "$models/$model" \
   models/$model/{model.int8.onnx,class_labels_indices.csv,LICENSE,LABELS-LICENSE.md,README.md}
-install -Dpm644 -t "$share/fonts" data/fonts/NowCaptionSansSC.ttf data/fonts/NowCaptionSansJP.ttf data/fonts/OFL.txt
+install -Dpm644 -t "$share/fonts" data/fonts/NowCaptionSansSC.ttf data/fonts/NowCaptionSansJP.ttf data/fonts/NowCaptionSansDevanagari.ttf data/fonts/OFL.txt
 
 install -d %{buildroot}%{_bindir}
 sed 's|@LIBDIR@|%{_libdir}|g' %{SOURCE6} > %{buildroot}%{_bindir}/%{name}

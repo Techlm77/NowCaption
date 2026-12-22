@@ -321,6 +321,12 @@ class CasedModelTests(unittest.TestCase):
         talk(cap, 2)
         self.assertEqual(self.lines(cap), ['حال شما چطور است؟', 'خوبم.'])
 
+    def test_a_late_hindi_danda_goes_back_to_the_end_of_its_line(self):
+        cap = self.make(['मैं ', 'ठीक ', 'हूँ', '। ', 'धन्यवाद।'])
+        talk(cap, 3)
+        talk(cap, 2)
+        self.assertEqual(self.lines(cap), ['मैं ठीक हूँ।', 'धन्यवाद।'])
+
     def test_a_late_mark_reaches_a_line_already_frozen_only_while_it_is_live(self):
         cap = self.make(['Eins', 'zwei', 'drei', '.', 'vier'])
         for _ in range(3):

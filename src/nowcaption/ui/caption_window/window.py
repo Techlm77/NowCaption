@@ -15,9 +15,9 @@ gi.require_version('Pango', '1.0')
 from gi.repository import Adw, Gdk, GLib, Gtk, Pango
 
 from ...style import BOTTOM_GAP, COLOURS, FADE_IN_MS, MIN_WIDTH, PAD_X, PAD_Y, ROWS, STATUS_MS
-from ...words import has_cjk, tight
+from ...words import has_cjk, has_devanagari, tight
 from ..caption_text import CaptionText, StyledLabel
-from ..fonts import JAPANESE, chinese_first, desktop_family
+from ..fonts import JAPANESE, chinese_first, desktop_family, devanagari_first
 from . import layer_shell, x11
 from .docking import Docking
 from .menu import CaptionMenu
@@ -29,6 +29,7 @@ from .stylesheet import caption_css
 # noto-fonts-cjk, fonts-noto-cjk or google-noto-sans-cjk-fonts).
 CJK_FONT_HINT = 'To see Chinese, install a Chinese font such as Noto Sans CJK'
 JAPANESE_FONT_HINT = 'To see Japanese, install a Japanese font such as Noto Sans CJK'
+DEVANAGARI_FONT_HINT = 'To see Hindi, install a Devanagari font such as Noto Sans Devanagari'
 FONT_CHECK_US = 5_000_000  # how often Chinese captions are checked for characters without a font
 
 
@@ -61,6 +62,8 @@ class CaptionWindow(Gtk.ApplicationWindow):
         self.failures, self.status_scope = {}, None
         self.font_checked, self.font_hinted = -FONT_CHECK_US, False  # see check_font
         self.cjk_rows = False  # rows sized for Chinese characters too (see check_chinese)
+        self.devanagari_rows = False  # and for Hindi's vowel signs above and below (see check_devanagari)
+        self.devanagari_now = False  # the newest captions are in Devanagari (see first_font)
         self.monitor = self.pick_monitor(self.settings.get('monitor'))
         self.box_width = self.width_for(self.monitor)
         self.edge = self.span = self.fitted = None  # see Docking.dock(), on_layout() and fit()
@@ -396,7 +399,7 @@ class CaptionWindow(Gtk.ApplicationWindow):
         px, alpha = self.settings.get('size'), self.settings.get('opacity')
         colour = COLOURS[self.settings.get('colour')][1]
         font = self.settings.get('font')
-        first = self.chinese_font(font) if self.cjk_rows else ''
+        first = self.first_font(font)
         before, self.look = getattr(self, 'look', None), (px, font, first, alpha, colour)
         recoloured = before is not None and before[:3] == self.look[:3] and before != self.look
         self.css.load_from_string(caption_css(px, (font.strip() or desktop_family()) if first else font,
@@ -405,6 +408,20 @@ class CaptionWindow(Gtk.ApplicationWindow):
         if not recoloured:
             self.fit()
 
+    def first_font(self, font: str) -> str:
+        """The font to put before font for captions in a script NowCaption brings a font for, once
+        such captions have been shown: Devanagari while the newest captions are in it (or if no
+        Chinese has been shown), else Chinese or Japanese. It follows the text, not the language
+        chosen: the model loaded before keeps captioning while the next one loads."""
+        if self.devanagari_rows and (self.devanagari_now or not self.cjk_rows):
+            return self.devanagari_font(font)
+        return self.chinese_font(font) if self.cjk_rows else ''
+
+    def devanagari_font(self, font: str) -> str:
+        """The font to put before font (empty: the desktop's) for Hindi captions: NowCaption's own
+        Devanagari font, unless font has Devanagari itself."""
+        return devanagari_first(self.label.get_pango_context(), font)
+
     def chinese_font(self, font: str) -> str:
         """The font to put before font (empty: the desktop's) for Chinese or Japanese captions:
         NowCaption's own for the language spoken (ui/fonts.py), unless font has its characters itself."""
@@ -412,8 +429,9 @@ class CaptionWindow(Gtk.ApplicationWindow):
 
     def row_sample(self) -> str:
         """Text as tall as a caption row: Chinese characters stand taller than Latin letters in
-        most fonts that have them (see check_chinese)."""
-        return 'Ag国' if self.cjk_rows else 'Ag'
+        most fonts that have them (see check_chinese), and Devanagari fonts reach higher and lower
+        for Hindi's vowel signs (see check_devanagari)."""
+        return 'Ag' + ('国' if self.cjk_rows else '') + ('कि' if self.devanagari_rows else '')
 
     def font_heights(self) -> tuple[int, int]:
         """The height of a caption row and of the status row, in the fonts the labels have now."""
@@ -491,12 +509,15 @@ class CaptionWindow(Gtk.ApplicationWindow):
     def show_text(self, text: str) -> bool:
         """New caption passage. It replaces a persistent status message such as 'Listening…'."""
         self.text = text
+        self.devanagari_now = has_devanagari(text) and not has_cjk(text)
         self.caption.set_tight(tight(self.settings.get('language')))  # Japanese: "10月1日", not "10 月 1 日"
         if text and self.status and not self.status_timer and not self.status_sticky:
             self.status = ''
         self.render()
         if has_cjk(text):
             self.check_chinese(text)
+        elif has_devanagari(text):
+            self.check_devanagari(text)
         return False
 
     def check_chinese(self, text: str) -> None:
@@ -507,13 +528,24 @@ class CaptionWindow(Gtk.ApplicationWindow):
         if not self.cjk_rows:
             self.cjk_rows = True
             self.restyle()
-        elif self.look[2] != self.chinese_font(self.settings.get('font')):  # Chinese, then Japanese
+        elif self.look[2] != self.first_font(self.settings.get('font')):  # Chinese, then Japanese
+            self.restyle()
+        self.check_font(text)
+
+    def check_devanagari(self, text: str) -> None:
+        """Hindi captions: NowCaption's own Devanagari font for them (devanagari_font), rows as tall
+        as its vowel signs above and below need (two rows sized for 'Ag' cut them off), and once a
+        session, a hint if no font has them."""
+        if not self.devanagari_rows:
+            self.devanagari_rows = True
+            self.restyle()
+        elif self.look[2] != self.first_font(self.settings.get('font')):  # Chinese, then Hindi
             self.restyle()
         self.check_font(text)
 
     def check_font(self, text: str) -> None:
-        """Say once a session if Chinese captions have no font to show them. NowCaption brings
-        one (desktop/fonts.py), so this is for when adding it failed. Every few seconds the newest
+        """Say once a session if Chinese, Japanese or Hindi captions have no font to show them.
+        NowCaption brings one (desktop/fonts.py), so this is for when adding it failed. Every few seconds the newest
         text is looked at again, until a character without a font turns up: the first words may
         all be ones that some other font happens to have."""
         now = GLib.get_monotonic_time()
@@ -522,8 +554,11 @@ class CaptionWindow(Gtk.ApplicationWindow):
         self.font_checked = now
         if self.missing_glyphs(text):
             self.font_hinted = True
-            japanese = self.settings.get('language') == JAPANESE
-            self.show_status(JAPANESE_FONT_HINT if japanese else CJK_FONT_HINT, seconds=15)
+            if has_devanagari(text) and not has_cjk(text):
+                hint = DEVANAGARI_FONT_HINT
+            else:
+                hint = JAPANESE_FONT_HINT if self.settings.get('language') == JAPANESE else CJK_FONT_HINT
+            self.show_status(hint, seconds=15)
 
     def missing_glyphs(self, text: str) -> bool:
         """Whether no font here has some of text's characters (Pango shows them as boxes)."""

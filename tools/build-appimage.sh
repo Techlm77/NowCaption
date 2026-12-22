@@ -184,8 +184,8 @@ install -Dm644 LICENSE MODEL-LICENSES.md THIRD-PARTY-NOTICES.txt -t "$APPDIR/usr
 notices=$APPDIR/usr/share/licenses/io.github.Techlm77.NowCaption/onnxruntime-ThirdPartyNotices.txt
 curl -fsSL --retry 3 -o "$notices" https://raw.githubusercontent.com/microsoft/onnxruntime/v1.28.2/ThirdPartyNotices.txt
 echo "0e07b95f3a8d6230037707c5c4a2b554d12c4cb67369669ac255635528ffcee2  $notices" | sha256sum -c -
-# NowCaption's Chinese font, next to the models (desktop/fonts.py finds it from NOWCAPTION_MODELS)
-install -Dm644 data/fonts/NowCaptionSansSC.ttf data/fonts/NowCaptionSansJP.ttf data/fonts/OFL.txt -t "$APPDIR/usr/share/nowcaption/fonts"
+# NowCaption's Chinese, Japanese and Devanagari fonts, next to the models (desktop/fonts.py finds it from NOWCAPTION_MODELS)
+install -Dm644 data/fonts/NowCaptionSansSC.ttf data/fonts/NowCaptionSansJP.ttf data/fonts/NowCaptionSansDevanagari.ttf data/fonts/OFL.txt -t "$APPDIR/usr/share/nowcaption/fonts"
 
 echo "== Libraries"
 excluded() { case $EXCLUDE in *" $1 "*) return 0 ;; esac; return 1; }

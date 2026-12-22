@@ -14,8 +14,8 @@ gi.require_version('Graphene', '1.0')
 from gi.repository import Adw, Gdk, Graphene, Gsk, Gtk, Pango
 
 from ..style import COLOURS, SCROLL_MS
-from ..words import has_cjk, right_to_left
-from .fonts import JAPANESE_FAMILY, chinese_families, desktop_family, line_family
+from ..words import right_to_left
+from .fonts import desktop_family, own_families
 from .weak import weakly
 
 READ_AT = 0.32     # where the row being read is, as a share of the view's height: the eye reads ahead
@@ -129,9 +129,8 @@ class ScriptView(Gtk.Box):
         start, end = self.buffer.get_bounds()
         text = self.buffer.get_text(start, end, False)
         family = self.font.strip() or desktop_family()
-        if has_cjk(text):
-            own = chinese_families(JAPANESE_FAMILY) if line_family(text, self.language) == JAPANESE_FAMILY \
-                else chinese_families()
+        own = own_families(text, self.language)
+        if own:
             family = f'{self.font},{own}' if self.font.strip() else own
         self.look.set_property('family', family)
         self.look.set_property('size', int(self.size * 0.75 * Pango.SCALE))  # px to points, at 96 dpi
