@@ -196,7 +196,8 @@ words in 100 on everyday speech, under a fifth of one CPU core, under 380 MB of 
 download under 150 MB. Each is trained only from freely licensed recordings (CC0, CC BY or Apache-2.0).
 
 - **Being trained:** Turkish.
-- **Planned, roughly in this order:** Bulgarian, Indonesian, Vietnamese, Catalan and Hindi.
+- **Next:** Hindi, asked for on GitHub. NowCaption 1.2.27 and later bring a font for its script.
+- **Planned after that, roughly in this order:** Bulgarian, Indonesian, Vietnamese and Catalan.
 - **To try after that:** Estonian, Latvian, Lithuanian, Slovenian, Norwegian (Bokmål) and Arabic.
 - **Need a different accuracy check** (counting wrong characters, like Chinese): Korean and Thai.
 - **Waiting for more freely licensed recordings:** Welsh, Irish and Maltese. Recordings
@@ -347,7 +348,7 @@ you:
 - **Text colour:** white by default, or yellow, lime, cyan, orange, pink, lavender, brown or
   red. NowCaption remembers it, with your text size, background and position.
 - **Font:** your desktop's font, or any installed font, such as one made for easy reading.
-  Chinese and Japanese use NowCaption's own fonts unless the font you pick has their characters.
+  Chinese, Japanese and Hindi use NowCaption's own fonts unless the font you pick has their characters.
 - **New words:** fade in by default, or appear at once, or arrive as pixels (**Pixel assemble**,
   **Pixel dissolve**, **Mosaic sharpen** or **Pixel rain**), at a fast, normal or slow speed.
 - **Motion:** new lines glide up, and "Listening…" gently pulses. Turn animations off for your
