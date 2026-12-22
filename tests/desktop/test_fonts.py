@@ -38,8 +38,10 @@ layout.set_text(sys.argv[2], -1)
 print(len(added), layout.get_unknown_glyphs_count())
 '''
 
-# The shapes Pango makes of argv[1] with only NowCaption's fonts: glyphs per run, the family of the
-# first run, and how many of 'Aa0' have no font.
+# The shapes Pango makes of argv[1] with only NowCaption's fonts: the glyphs it gives the text, the
+# family it draws क in, and how many of 'Aa0' have no font. The layout is kept while its runs are read
+# (they belong to it), and the family comes from the fontset: PyGObject 3.50 (Debian 13) and Ubuntu
+# 24.04's crash reading a run's font through item.analysis.
 SHAPE = '''
 import sys
 from nowcaption.desktop import fonts
@@ -49,14 +51,23 @@ gi.require_version("Pango", "1.0")
 gi.require_version("PangoCairo", "1.0")
 from gi.repository import Pango, PangoCairo
 context = PangoCairo.FontMap.get_default().create_context()
+description = Pango.FontDescription.from_string("Sans 500 24")
 def layout(text):
     lay = Pango.Layout.new(context)
-    lay.set_font_description(Pango.FontDescription.from_string("Sans 500 24"))
+    lay.set_font_description(description)
     lay.set_text(text, -1)
     return lay
-runs = layout(sys.argv[1]).get_line(0).runs
-print(" ".join(str(run.glyphs.num_glyphs) for run in runs))
-print(runs[0].item.analysis.font.describe().get_family())
+shaped = layout(sys.argv[1])
+glyphs, it = [], shaped.get_iter()
+while True:
+    run = it.get_run_readonly()
+    if run:
+        glyphs.append(run.glyphs.num_glyphs)
+    if not it.next_run():
+        break
+print(" ".join(map(str, glyphs)))
+fontset = context.load_fontset(description, Pango.Language.from_string("hi"))
+print(fontset.get_font(ord("\u0915")).describe().get_family())
 print(layout("Aa0").get_unknown_glyphs_count())
 '''
 
