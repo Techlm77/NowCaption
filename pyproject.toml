@@ -48,9 +48,10 @@ ignore = [
     "RUF022",  # __all__ is grouped by submodule, in the order of the imports above it
     "SIM105",  # try/except/pass is as clear as contextlib.suppress and needs no import
 ]
-# typographic quotes, the minus sign and the dash are shown on purpose, and so is Chinese's full-width
-# punctuation
-allowed-confusables = ["‘", "’", "−", "–", "，", "．", "？", "！", "：", "；", "（", "）", "［", "］", "｛", "｝", "〔", "〕"]
+# typographic quotes, the minus sign and the dash are shown on purpose, and so are Chinese's full-width
+# punctuation and Turkish's dotless ı
+allowed-confusables = ["‘", "’", "−", "–", "，", "．", "？", "！", "：", "；", "（", "）", "［", "］", "｛", "｝", "〔", "〕",
+                       "ı"]
 
 [tool.ruff.lint.per-file-ignores]
 # GTK modules call gi.require_version() before importing from gi.repository, as PyGObject needs.

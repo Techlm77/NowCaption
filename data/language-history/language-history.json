@@ -160,6 +160,12 @@
    "name": "Hebrew",
    "trained": "2026-12-21",
    "released": "2026-12-21"
+  },
+  {
+   "code": "tr",
+   "name": "Turkish",
+   "trained": "2026-12-23",
+   "released": "2026-12-23"
   }
  ]
 }

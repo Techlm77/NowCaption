@@ -1,9 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="820" height="500" viewBox="0 0 820 500" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" role="img" aria-labelledby="t d">
 <title id="t">NowCaption languages over time</title>
-<desc id="d">23 languages by 21 December 2026: each language shown when its first own speech model finished training and when it was released.</desc>
+<desc id="d">24 languages by 23 December 2026: each language shown when its first own speech model finished training and when it was released.</desc>
 <rect width="820" height="500" rx="8" fill="#0d1117"/>
 <text x="58" y="30" font-size="18" font-weight="600" fill="#e6edf3">NowCaption languages</text>
-<text x="58" y="50" font-size="12" fill="#9198a1">23 languages by 21 December 2026. English since 11 October: v1 was NVIDIA's model, NowCaption's own from v2</text>
+<text x="58" y="50" font-size="12" fill="#9198a1">24 languages by 23 December 2026. English since 11 October: v1 was NVIDIA's model, NowCaption's own from v2</text>
 <line x1="490" y1="26" x2="512" y2="26" stroke="#ff5470" stroke-width="3"/>
 <text x="518" y="30" font-size="12" fill="#e6edf3">Released in the app</text>
 <line x1="640" y1="26" x2="662" y2="26" stroke="#c47ae6" stroke-width="2.5" stroke-dasharray="6 4"/>
@@ -22,41 +22,43 @@
 <text x="48" y="82.0" font-size="11" text-anchor="end" fill="#9198a1">25</text>
 <line x1="58.0" y1="452.0" x2="58.0" y2="457.0" stroke="#30363d" stroke-width="1"/>
 <text x="58.0" y="472.0" font-size="11" text-anchor="middle" fill="#9198a1">1 Oct</text>
-<line x1="178.6" y1="452.0" x2="178.6" y2="457.0" stroke="#30363d" stroke-width="1"/>
-<text x="178.6" y="472.0" font-size="11" text-anchor="middle" fill="#9198a1">15</text>
-<line x1="325.0" y1="452.0" x2="325.0" y2="457.0" stroke="#30363d" stroke-width="1"/>
-<text x="325.0" y="472.0" font-size="11" text-anchor="middle" fill="#9198a1">1 Nov</text>
-<line x1="445.5" y1="452.0" x2="445.5" y2="457.0" stroke="#30363d" stroke-width="1"/>
-<text x="445.5" y="472.0" font-size="11" text-anchor="middle" fill="#9198a1">15</text>
-<line x1="583.3" y1="452.0" x2="583.3" y2="457.0" stroke="#30363d" stroke-width="1"/>
-<text x="583.3" y="472.0" font-size="11" text-anchor="middle" fill="#9198a1">1 Dec</text>
-<line x1="703.9" y1="452.0" x2="703.9" y2="457.0" stroke="#30363d" stroke-width="1"/>
-<text x="703.9" y="472.0" font-size="11" text-anchor="middle" fill="#9198a1">15</text>
-<path d="M221.6,406.1V401.1H299.1V406.1" fill="none" stroke="#9198a1" stroke-width="1.5"/>
-<text x="221.6" y="394.1" font-size="11" text-anchor="start" fill="#e6edf3" stroke="#0d1117" stroke-width="4" stroke-linejoin="round" paint-order="stroke">English: own model trained 20 to 29 Oct</text>
-<path d="M58.0,452.0H238.8V437.0H333.6V422.1H411.1V407.1H419.7V392.2H428.3V377.2H436.9V362.2H454.1V332.3H462.8V317.4H480.0V302.4H505.8V287.4H514.4V272.5H540.3V257.5H583.3V242.6H609.2V227.6H617.8V212.6H626.4V197.7H652.2V182.7H660.8V167.8H669.4V152.8H703.9V137.8H721.1V122.9H755.6V107.9H790.0" fill="none" stroke="#c47ae6" stroke-width="2.5" stroke-dasharray="6 4" stroke-linejoin="round"/>
-<path d="M58.0,452.0H144.1V437.0H609.2V242.6H635.0V197.7H652.2V182.7H678.0V152.8H712.5V137.8H721.1V122.9H755.6V107.9H790.0" fill="none" stroke="#ff5470" stroke-width="3" stroke-linejoin="round"/>
-<circle cx="144.1" cy="437.0" r="3.5" fill="#0d1117" stroke="#ff5470" stroke-width="2"/>
-<text x="144.1" y="429.0" font-size="10" text-anchor="middle" fill="#9198a1" stroke="#0d1117" stroke-width="4" stroke-linejoin="round" paint-order="stroke">v1</text>
-<circle cx="247.5" cy="437.0" r="3.5" fill="#0d1117" stroke="#ff5470" stroke-width="2"/>
-<text x="247.5" y="429.0" font-size="10" text-anchor="middle" fill="#9198a1" stroke="#0d1117" stroke-width="4" stroke-linejoin="round" paint-order="stroke">v2</text>
-<circle cx="281.9" cy="437.0" r="3.5" fill="#0d1117" stroke="#ff5470" stroke-width="2"/>
-<text x="281.9" y="429.0" font-size="10" text-anchor="middle" fill="#9198a1" stroke="#0d1117" stroke-width="4" stroke-linejoin="round" paint-order="stroke">v3</text>
-<circle cx="299.1" cy="437.0" r="3.5" fill="#0d1117" stroke="#ff5470" stroke-width="2"/>
-<text x="299.1" y="429.0" font-size="10" text-anchor="middle" fill="#9198a1" stroke="#0d1117" stroke-width="4" stroke-linejoin="round" paint-order="stroke">v4</text>
-<circle cx="144.1" cy="437.0" r="4" fill="#ff5470" stroke="#0d1117" stroke-width="1.5"/>
-<circle cx="609.2" cy="242.6" r="4" fill="#ff5470" stroke="#0d1117" stroke-width="1.5"/>
-<text x="601.2" y="246.6" font-size="11" text-anchor="end" fill="#e6edf3" stroke="#0d1117" stroke-width="4" stroke-linejoin="round" paint-order="stroke">+13 languages</text>
-<circle cx="635.0" cy="197.7" r="4" fill="#ff5470" stroke="#0d1117" stroke-width="1.5"/>
-<text x="627.0" y="201.7" font-size="11" text-anchor="end" fill="#e6edf3" stroke="#0d1117" stroke-width="4" stroke-linejoin="round" paint-order="stroke">+3 languages</text>
-<circle cx="652.2" cy="182.7" r="4" fill="#ff5470" stroke="#0d1117" stroke-width="1.5"/>
-<text x="644.2" y="186.7" font-size="11" text-anchor="end" fill="#e6edf3" stroke="#0d1117" stroke-width="4" stroke-linejoin="round" paint-order="stroke">Chinese</text>
-<circle cx="678.0" cy="152.8" r="4" fill="#ff5470" stroke="#0d1117" stroke-width="1.5"/>
-<text x="670.0" y="156.8" font-size="11" text-anchor="end" fill="#e6edf3" stroke="#0d1117" stroke-width="4" stroke-linejoin="round" paint-order="stroke">Slovak and Croatian</text>
-<circle cx="712.5" cy="137.8" r="4" fill="#ff5470" stroke="#0d1117" stroke-width="1.5"/>
-<text x="704.5" y="141.8" font-size="11" text-anchor="end" fill="#e6edf3" stroke="#0d1117" stroke-width="4" stroke-linejoin="round" paint-order="stroke">Persian</text>
-<circle cx="721.1" cy="122.9" r="4" fill="#ff5470" stroke="#0d1117" stroke-width="1.5"/>
-<text x="713.1" y="126.9" font-size="11" text-anchor="end" fill="#e6edf3" stroke="#0d1117" stroke-width="4" stroke-linejoin="round" paint-order="stroke">Japanese</text>
-<circle cx="755.6" cy="107.9" r="4" fill="#ff5470" stroke="#0d1117" stroke-width="1.5"/>
-<text x="747.6" y="111.9" font-size="11" text-anchor="end" fill="#e6edf3" stroke="#0d1117" stroke-width="4" stroke-linejoin="round" paint-order="stroke">Hebrew</text>
+<line x1="175.8" y1="452.0" x2="175.8" y2="457.0" stroke="#30363d" stroke-width="1"/>
+<text x="175.8" y="472.0" font-size="11" text-anchor="middle" fill="#9198a1">15</text>
+<line x1="318.8" y1="452.0" x2="318.8" y2="457.0" stroke="#30363d" stroke-width="1"/>
+<text x="318.8" y="472.0" font-size="11" text-anchor="middle" fill="#9198a1">1 Nov</text>
+<line x1="436.6" y1="452.0" x2="436.6" y2="457.0" stroke="#30363d" stroke-width="1"/>
+<text x="436.6" y="472.0" font-size="11" text-anchor="middle" fill="#9198a1">15</text>
+<line x1="571.2" y1="452.0" x2="571.2" y2="457.0" stroke="#30363d" stroke-width="1"/>
+<text x="571.2" y="472.0" font-size="11" text-anchor="middle" fill="#9198a1">1 Dec</text>
+<line x1="689.0" y1="452.0" x2="689.0" y2="457.0" stroke="#30363d" stroke-width="1"/>
+<text x="689.0" y="472.0" font-size="11" text-anchor="middle" fill="#9198a1">15</text>
+<path d="M217.9,406.1V401.1H293.6V406.1" fill="none" stroke="#9198a1" stroke-width="1.5"/>
+<text x="217.9" y="394.1" font-size="11" text-anchor="start" fill="#e6edf3" stroke="#0d1117" stroke-width="4" stroke-linejoin="round" paint-order="stroke">English: own model trained 20 to 29 Oct</text>
+<path d="M58.0,452.0H234.7V437.0H327.2V422.1H403.0V407.1H411.4V392.2H419.8V377.2H428.2V362.2H445.0V332.3H453.4V317.4H470.3V302.4H495.5V287.4H503.9V272.5H529.2V257.5H571.2V242.6H596.5V227.6H604.9V212.6H613.3V197.7H638.6V182.7H647.0V167.8H655.4V152.8H689.0V137.8H705.9V122.9H739.5V107.9H756.3V93.0H790.0" fill="none" stroke="#c47ae6" stroke-width="2.5" stroke-dasharray="6 4" stroke-linejoin="round"/>
+<path d="M58.0,452.0H142.1V437.0H596.5V242.6H621.7V197.7H638.6V182.7H663.8V152.8H697.4V137.8H705.9V122.9H739.5V107.9H756.3V93.0H790.0" fill="none" stroke="#ff5470" stroke-width="3" stroke-linejoin="round"/>
+<circle cx="142.1" cy="437.0" r="3.5" fill="#0d1117" stroke="#ff5470" stroke-width="2"/>
+<text x="142.1" y="429.0" font-size="10" text-anchor="middle" fill="#9198a1" stroke="#0d1117" stroke-width="4" stroke-linejoin="round" paint-order="stroke">v1</text>
+<circle cx="243.1" cy="437.0" r="3.5" fill="#0d1117" stroke="#ff5470" stroke-width="2"/>
+<text x="243.1" y="429.0" font-size="10" text-anchor="middle" fill="#9198a1" stroke="#0d1117" stroke-width="4" stroke-linejoin="round" paint-order="stroke">v2</text>
+<circle cx="276.8" cy="437.0" r="3.5" fill="#0d1117" stroke="#ff5470" stroke-width="2"/>
+<text x="276.8" y="429.0" font-size="10" text-anchor="middle" fill="#9198a1" stroke="#0d1117" stroke-width="4" stroke-linejoin="round" paint-order="stroke">v3</text>
+<circle cx="293.6" cy="437.0" r="3.5" fill="#0d1117" stroke="#ff5470" stroke-width="2"/>
+<text x="293.6" y="429.0" font-size="10" text-anchor="middle" fill="#9198a1" stroke="#0d1117" stroke-width="4" stroke-linejoin="round" paint-order="stroke">v4</text>
+<circle cx="142.1" cy="437.0" r="4" fill="#ff5470" stroke="#0d1117" stroke-width="1.5"/>
+<circle cx="596.5" cy="242.6" r="4" fill="#ff5470" stroke="#0d1117" stroke-width="1.5"/>
+<text x="588.5" y="246.6" font-size="11" text-anchor="end" fill="#e6edf3" stroke="#0d1117" stroke-width="4" stroke-linejoin="round" paint-order="stroke">+13 languages</text>
+<circle cx="621.7" cy="197.7" r="4" fill="#ff5470" stroke="#0d1117" stroke-width="1.5"/>
+<text x="613.7" y="201.7" font-size="11" text-anchor="end" fill="#e6edf3" stroke="#0d1117" stroke-width="4" stroke-linejoin="round" paint-order="stroke">+3 languages</text>
+<circle cx="638.6" cy="182.7" r="4" fill="#ff5470" stroke="#0d1117" stroke-width="1.5"/>
+<text x="630.6" y="186.7" font-size="11" text-anchor="end" fill="#e6edf3" stroke="#0d1117" stroke-width="4" stroke-linejoin="round" paint-order="stroke">Chinese</text>
+<circle cx="663.8" cy="152.8" r="4" fill="#ff5470" stroke="#0d1117" stroke-width="1.5"/>
+<text x="655.8" y="156.8" font-size="11" text-anchor="end" fill="#e6edf3" stroke="#0d1117" stroke-width="4" stroke-linejoin="round" paint-order="stroke">Slovak and Croatian</text>
+<circle cx="697.4" cy="137.8" r="4" fill="#ff5470" stroke="#0d1117" stroke-width="1.5"/>
+<text x="689.4" y="141.8" font-size="11" text-anchor="end" fill="#e6edf3" stroke="#0d1117" stroke-width="4" stroke-linejoin="round" paint-order="stroke">Persian</text>
+<circle cx="705.9" cy="122.9" r="4" fill="#ff5470" stroke="#0d1117" stroke-width="1.5"/>
+<text x="697.9" y="126.9" font-size="11" text-anchor="end" fill="#e6edf3" stroke="#0d1117" stroke-width="4" stroke-linejoin="round" paint-order="stroke">Japanese</text>
+<circle cx="739.5" cy="107.9" r="4" fill="#ff5470" stroke="#0d1117" stroke-width="1.5"/>
+<text x="731.5" y="111.9" font-size="11" text-anchor="end" fill="#e6edf3" stroke="#0d1117" stroke-width="4" stroke-linejoin="round" paint-order="stroke">Hebrew</text>
+<circle cx="756.3" cy="93.0" r="4" fill="#ff5470" stroke="#0d1117" stroke-width="1.5"/>
+<text x="748.3" y="97.0" font-size="11" text-anchor="end" fill="#e6edf3" stroke="#0d1117" stroke-width="4" stroke-linejoin="round" paint-order="stroke">Turkish</text>
 </svg>

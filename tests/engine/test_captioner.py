@@ -298,6 +298,17 @@ class CasedModelTests(unittest.TestCase):
         talk(cap, 4)
         self.assertEqual(self.lines(cap), ['das iPhone ist gut'])  # no punctuation model, no sentence case
 
+    def test_turkish_dotted_and_dotless_i_stay_as_the_model_wrote_them(self):
+        # Turkish pairs İ with i and I with ı; Python's upper() and lower() pair I with i, so recasing would
+        # write "Istanbul" or "ıyi". The words grow while they are spoken, as the pack writes them.
+        cap = self.make(['İst', 'anbul ', 'ılık ', 've ', 'iyi. ', 'Işık'])
+        talk(cap, 6)
+        self.assertEqual(self.lines(cap), ['İstanbul ılık ve iyi. Işık'])
+        self.assertEqual(self.updates[-1], 'İstanbul ılık ve iyi. Işık')
+        written = ['İstanbul', 'ılık', 've', 'iyi.', 'Işık']
+        shown = {w for u in self.updates for w in u.split()}
+        self.assertFalse({w for w in shown if not any(full.startswith(w) for full in written)})  # only as written
+
     def test_a_late_full_stop_goes_back_to_the_end_of_its_line(self):
         cap = self.make(['Das ', 'ist ', 'gut', '. Und ', 'dann?'])
         talk(cap, 3)
