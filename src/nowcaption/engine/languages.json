@@ -1,6 +1,6 @@
 {
  "catalogue": 5,
- "updated": "2026-12-21",
+ "updated": "2026-12-23",
  "packs": [
   {
    "id": "nowcaption-zh-v3",
@@ -314,6 +314,21 @@
    "unpacked_bytes": 129150865,
    "wer_youtube": 10.92,
    "cpu_cores": 0.171,
+   "ram_mb": 316,
+   "licence": "CC-BY-4.0"
+  },
+  {
+   "id": "nowcaption-tr-v1",
+   "language": "tr",
+   "name": "Turkish",
+   "native": "Türkçe",
+   "version": 1,
+   "file": "nowcaption-tr-v1.tar.gz",
+   "bytes": 118322569,
+   "sha256": "fd995011214b83a08a6f9fec3149926c10e158464adc92d253e87547ab4c7a5a",
+   "unpacked_bytes": 129153188,
+   "wer_youtube": 6.04,
+   "cpu_cores": 0.062,
    "ram_mb": 316,
    "licence": "CC-BY-4.0"
   },
