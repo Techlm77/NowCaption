@@ -69,6 +69,19 @@ pack:
 | Transcripts | [Whisper large-v3](https://huggingface.co/openai/whisper-large-v3) | OpenAI | Apache-2.0 |
 | Checking the transcripts and the language spoken | [Qwen3-ASR-1.7B](https://huggingface.co/Qwen/Qwen3-ASR-1.7B) | Qwen team | Apache-2.0 |
 
+Japanese, from NowCaption 1.2.18, starts from NowCaption's Chinese model (zh-v2) and was trained on the
+speech below. Its transcripts were written by other speech models, none of whose weights are in the
+pack:
+
+| Used for | Data or model | By | License |
+|---|---|---|---|
+| Speech | [YODAS2](https://huggingface.co/datasets/espnet/yodas2) and [YODAS3](https://huggingface.co/datasets/espnet/yodas3), Japanese videos | ESPnet / WAVLab | CC-BY-4.0, original content CC-BY-3.0 |
+| Speech | [Common Voice](https://commonvoice.mozilla.org) 28.0, Japanese, from the [Mozilla Data Collective](https://mozilladatacollective.com) | Mozilla | CC0-1.0 |
+| Speech | [FLEURS](https://huggingface.co/datasets/google/fleurs), Japanese training split | Google | CC-BY-4.0 |
+| Cutting videos into clips | [FireRedVAD](https://huggingface.co/FireRedTeam/FireRedVAD) | FireRedTeam | Apache-2.0 |
+| Transcripts | [Cohere Transcribe 2.0](https://huggingface.co/CohereLabs/cohere-transcribe-2.0) | Cohere Labs | Apache-2.0 |
+| Checking the transcripts and the language spoken | [Qwen3-ASR-1.7B](https://huggingface.co/Qwen/Qwen3-ASR-1.7B) | Qwen team | Apache-2.0 |
+
 Hebrew, which NowCaption 1.2.16 and later can download, also starts from NowCaption's Italian model
 and was trained on the speech below. Its transcripts were written by other speech models, none of
 whose weights are in the pack:
@@ -94,6 +107,10 @@ speech models, none of whose weights are in the pack:
 | Cutting videos into clips | [FireRedVAD](https://huggingface.co/FireRedTeam/FireRedVAD) | FireRedTeam | Apache-2.0 |
 | Transcripts | [Qwen3-ASR-1.7B](https://huggingface.co/Qwen/Qwen3-ASR-1.7B) | Qwen team | Apache-2.0 |
 | Checking the transcripts | [Whisper large-v3-turbo](https://huggingface.co/openai/whisper-large-v3-turbo) | OpenAI | MIT |
+
+For every language, background sound was mixed into part of the speech while training, as it was for
+English: [MUSAN](https://www.openslr.org/17) and [RIRS_NOISES](https://www.openslr.org/28), listed
+under "Speech the model was trained on" below. None of it is in the packs.
 
 ## Libraries
 
@@ -177,7 +194,7 @@ None of these recordings are bundled.
 | [LibriSpeech](https://www.openslr.org/12) train-clean-100, train-clean-360 and train-other-500 | Vassil Panayotov et al. | CC-BY-4.0 |
 | [Common Voice](https://commonvoice.mozilla.org) 22, English | Mozilla | CC0-1.0 |
 | [Granary](https://huggingface.co/datasets/nvidia/Granary), English YODAS part (NVIDIA's labels for YODAS2 videos, as packaged in [espnet/yodas-granary](https://huggingface.co/datasets/espnet/yodas-granary)) | NVIDIA; audio ESPnet / WAVLab | CC-BY-4.0 (labels), CC-BY-3.0 (audio) |
-| [MUSAN](https://www.openslr.org/17): music, noise and babble mixed into the audio | David Snyder et al. | Creative Commons or public domain, per file |
+| [MUSAN](https://www.openslr.org/17): music, noise and babble mixed into the audio | David Snyder, Guoguo Chen and Daniel Povey | CC-BY-4.0 as a collection; each file is under its own Creative Commons license (some of the music ShareAlike or NoDerivs) or in the public domain, credited in the LICENSE files it comes with |
 | [RIRS_NOISES](https://www.openslr.org/28): room echo | Tom Ko et al. | Apache-2.0 |
 | Transcripts of the recordings above by [Parakeet TDT 0.6B v2](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2) (`nvidia/parakeet-tdt-0.6b-v2`), used to train version 4; none of its weights are in the speech model | NVIDIA NeMo team | CC-BY-4.0 |
 
@@ -193,7 +210,7 @@ models.
 | [SentencePiece](https://github.com/google/sentencepiece) | the tokenizers | Google | Apache-2.0 |
 | [Numba](https://numba.pydata.org) | part of the training loss | Anaconda and contributors | BSD-2-Clause |
 | [ONNX](https://onnx.ai) | exporting the models | ONNX contributors | Apache-2.0 |
-| [Transformers](https://github.com/huggingface/transformers) and [qwen-asr](https://github.com/Qwen/Qwen3-ASR) | running the models that wrote transcripts | Hugging Face; Qwen team | Apache-2.0 |
+| [Transformers](https://github.com/huggingface/transformers) and [qwen-asr](https://github.com/QwenLM/Qwen3-ASR) | running the models that wrote transcripts | Hugging Face; Qwen team | Apache-2.0 |
 | [OpenCC (Python)](https://github.com/yichen0831/opencc-python) and [cn2an](https://github.com/Ailln/cn2an) | Chinese text: Simplified characters, numbers | yichen0831; Ailln | Apache-2.0; MIT |
 | CUDA and cuDNN | the GPU | NVIDIA | NVIDIA's own licenses |
 

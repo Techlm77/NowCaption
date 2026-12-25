@@ -193,7 +193,7 @@ as with English. It goes online only when you press **Download**, **Update** or 
 
 Every language must pass the same four checks as English before it's released: under 14 wrong
 words in 100 on everyday speech, under a fifth of one CPU core, under 380 MB of memory and a
-download under 150 MB. Each is trained only from freely licensed recordings (CC0, CC BY or Apache-2.0).
+download under 150 MB. Each is trained only from freely licensed speech (CC0, CC BY or Apache-2.0).
 
 - **Being trained:** Hindi, asked for on GitHub. NowCaption 1.2.27 and later bring a font for its script.
 - **Planned after that, roughly in this order:** Bulgarian, Indonesian, Vietnamese and Catalan.
