@@ -1,6 +1,6 @@
 {
  "catalogue": 5,
- "updated": "2026-12-23",
+ "updated": "2026-12-26",
  "packs": [
   {
    "id": "nowcaption-zh-v3",
@@ -150,6 +150,21 @@
    "wer_youtube": 11.14,
    "cpu_cores": 0.061,
    "ram_mb": 316,
+   "licence": "CC-BY-4.0"
+  },
+  {
+   "id": "nowcaption-hi-v1",
+   "language": "hi",
+   "name": "Hindi",
+   "native": "हिन्दी",
+   "version": 1,
+   "file": "nowcaption-hi-v1.tar.gz",
+   "bytes": 118339039,
+   "sha256": "0ab08929277c5c31fa52dc04f6422c466b2c295e14124bdeb388eb1a36b92a71",
+   "unpacked_bytes": 129157743,
+   "wer_youtube": 7.18,
+   "cpu_cores": 0.062,
+   "ram_mb": 319,
    "licence": "CC-BY-4.0"
   },
   {
