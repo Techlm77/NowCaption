@@ -109,7 +109,7 @@ projects that run their own pacman repositories.
   1.2.11 with the same date gave the same files.
 - [PKGBUILD](https://wiki.archlinux.org/index.php?title=PKGBUILD&oldid=882712) and PKGBUILD(5):
   the licence is one SPDX expression (`MIT AND Apache-2.0 AND BSD-2-Clause AND BSD-3-Clause AND
-  CC-BY-4.0 AND CC-BY-SA-4.0 AND LGPL-2.1-or-later AND MPL-2.0 AND OFL-1.1`); the MIT, BSD and OFL texts are installed since only common licences come
+  CC-BY-4.0 AND LGPL-2.1-or-later AND MPL-2.0 AND OFL-1.1`); the MIT, BSD and OFL texts are installed since only common licences come
   with Arch's `licenses` package; architecture-specific downloads go in `source_x86_64`; the wheels
   are in `noextract`, as makepkg would otherwise unpack them over each other.
 - Python package guidelines (the English page is missing from the offline snapshot; read in its

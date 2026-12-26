@@ -1,6 +1,6 @@
 {
- "licence": "CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/). The sound names are the AudioSet ontology's, by Google (https://research.google.com/audioset/ontology/, CC BY-SA 4.0); the short English names and their translations are NowCaption's, adapted from them, and shared under the same licence.",
- "about": "The sounds NowCaption labels in captions, in the order they are listed in More options. Each has the AudioSet classes it stands for (the sound model's numbers, with their AudioSet IDs and names) and its name in each caption language; a language without a name here shows the English one.",
+ "licence": "MIT, as NowCaption (LICENSE): the sounds chosen, their names and the translations are NowCaption's own. Each sound's classes are the sound model's outputs, by number (the sound classes of Google's AudioSet).",
+ "about": "The sounds NowCaption labels in captions, in the order they are listed in More options. Each has the sound model's classes it stands for (by number) and its name in each caption language; a language without a name here shows the English one.",
  "languages": [
   "en",
   "cs",
@@ -29,9 +29,7 @@
    "key": "music",
    "classes": [
     {
-     "index": 137,
-     "id": "/m/04rlf",
-     "name": "Music"
+     "index": 137
     }
    ],
    "names": {
@@ -62,39 +60,25 @@
    "key": "singing",
    "classes": [
     {
-     "index": 27,
-     "id": "/m/015lz1",
-     "name": "Singing"
+     "index": 27
     },
     {
-     "index": 28,
-     "id": "/m/0l14jd",
-     "name": "Choir"
+     "index": 28
     },
     {
-     "index": 32,
-     "id": "/t/dd00003",
-     "name": "Male singing"
+     "index": 32
     },
     {
-     "index": 33,
-     "id": "/t/dd00004",
-     "name": "Female singing"
+     "index": 33
     },
     {
-     "index": 34,
-     "id": "/t/dd00005",
-     "name": "Child singing"
+     "index": 34
     },
     {
-     "index": 35,
-     "id": "/t/dd00006",
-     "name": "Synthetic singing"
+     "index": 35
     },
     {
-     "index": 255,
-     "id": "/m/0z9c",
-     "name": "A capella"
+     "index": 255
     }
    ],
    "names": {
@@ -125,9 +109,7 @@
    "key": "whistling",
    "classes": [
     {
-     "index": 40,
-     "id": "/m/01w250",
-     "name": "Whistling"
+     "index": 40
     }
    ],
    "names": {
@@ -158,34 +140,22 @@
    "key": "laughter",
    "classes": [
     {
-     "index": 16,
-     "id": "/m/01j3sz",
-     "name": "Laughter"
+     "index": 16
     },
     {
-     "index": 17,
-     "id": "/t/dd00001",
-     "name": "Baby laughter"
+     "index": 17
     },
     {
-     "index": 18,
-     "id": "/m/07r660_",
-     "name": "Giggle"
+     "index": 18
     },
     {
-     "index": 19,
-     "id": "/m/07s04w4",
-     "name": "Snicker"
+     "index": 19
     },
     {
-     "index": 20,
-     "id": "/m/07sq110",
-     "name": "Belly laugh"
+     "index": 20
     },
     {
-     "index": 21,
-     "id": "/m/07rgt08",
-     "name": "Chuckle, chortle"
+     "index": 21
     }
    ],
    "names": {
@@ -216,14 +186,10 @@
    "key": "applause",
    "classes": [
     {
-     "index": 67,
-     "id": "/m/028ght",
-     "name": "Applause"
+     "index": 67
     },
     {
-     "index": 63,
-     "id": "/m/0l15bq",
-     "name": "Clapping"
+     "index": 63
     }
    ],
    "names": {
@@ -254,9 +220,7 @@
    "key": "cheering",
    "classes": [
     {
-     "index": 66,
-     "id": "/m/053hz1",
-     "name": "Cheering"
+     "index": 66
     }
    ],
    "names": {
@@ -287,9 +251,7 @@
    "key": "crying",
    "classes": [
     {
-     "index": 22,
-     "id": "/m/0463cq4",
-     "name": "Crying, sobbing"
+     "index": 22
     }
    ],
    "names": {
@@ -320,9 +282,7 @@
    "key": "baby_crying",
    "classes": [
     {
-     "index": 23,
-     "id": "/t/dd00002",
-     "name": "Baby cry, infant cry"
+     "index": 23
     }
    ],
    "names": {
@@ -353,9 +313,7 @@
    "key": "screaming",
    "classes": [
     {
-     "index": 14,
-     "id": "/m/03qc9zr",
-     "name": "Screaming"
+     "index": 14
     }
    ],
    "names": {
@@ -386,9 +344,7 @@
    "key": "coughing",
    "classes": [
     {
-     "index": 47,
-     "id": "/m/01b_21",
-     "name": "Cough"
+     "index": 47
     }
    ],
    "names": {
@@ -419,9 +375,7 @@
    "key": "sneezing",
    "classes": [
     {
-     "index": 49,
-     "id": "/m/01hsr_",
-     "name": "Sneeze"
+     "index": 49
     }
    ],
    "names": {
@@ -452,9 +406,7 @@
    "key": "snoring",
    "classes": [
     {
-     "index": 43,
-     "id": "/m/01d3sd",
-     "name": "Snoring"
+     "index": 43
     }
    ],
    "names": {
@@ -485,9 +437,7 @@
    "key": "footsteps",
    "classes": [
     {
-     "index": 53,
-     "id": "/m/07pbtc8",
-     "name": "Walk, footsteps"
+     "index": 53
     }
    ],
    "names": {
@@ -518,9 +468,7 @@
    "key": "knocking",
    "classes": [
     {
-     "index": 359,
-     "id": "/m/07r4wb8",
-     "name": "Knock"
+     "index": 359
     }
    ],
    "names": {
@@ -551,14 +499,10 @@
    "key": "doorbell",
    "classes": [
     {
-     "index": 355,
-     "id": "/m/03wwcy",
-     "name": "Doorbell"
+     "index": 355
     },
     {
-     "index": 356,
-     "id": "/m/07r67yg",
-     "name": "Ding-dong"
+     "index": 356
     }
    ],
    "names": {
@@ -589,14 +533,10 @@
    "key": "phone",
    "classes": [
     {
-     "index": 390,
-     "id": "/m/07pp8cl",
-     "name": "Telephone bell ringing"
+     "index": 390
     },
     {
-     "index": 391,
-     "id": "/m/01hnzm",
-     "name": "Ringtone"
+     "index": 391
     }
    ],
    "names": {
@@ -627,19 +567,13 @@
    "key": "alarm",
    "classes": [
     {
-     "index": 388,
-     "id": "/m/07pp_mv",
-     "name": "Alarm"
+     "index": 388
     },
     {
-     "index": 395,
-     "id": "/m/046dlr",
-     "name": "Alarm clock"
+     "index": 395
     },
     {
-     "index": 310,
-     "id": "/m/02mfyn",
-     "name": "Car alarm"
+     "index": 310
     }
    ],
    "names": {
@@ -670,14 +604,10 @@
    "key": "smoke_alarm",
    "classes": [
     {
-     "index": 399,
-     "id": "/m/01y3hg",
-     "name": "Smoke detector, smoke alarm"
+     "index": 399
     },
     {
-     "index": 400,
-     "id": "/m/0c3f7m",
-     "name": "Fire alarm"
+     "index": 400
     }
    ],
    "names": {
@@ -708,29 +638,19 @@
    "key": "siren",
    "classes": [
     {
-     "index": 396,
-     "id": "/m/03kmc9",
-     "name": "Siren"
+     "index": 396
     },
     {
-     "index": 397,
-     "id": "/m/0dgbq",
-     "name": "Civil defense siren"
+     "index": 397
     },
     {
-     "index": 323,
-     "id": "/m/04qvtq",
-     "name": "Police car (siren)"
+     "index": 323
     },
     {
-     "index": 324,
-     "id": "/m/012n7d",
-     "name": "Ambulance (siren)"
+     "index": 324
     },
     {
-     "index": 325,
-     "id": "/m/012ndj",
-     "name": "Fire engine, fire truck (siren)"
+     "index": 325
     }
    ],
    "names": {
@@ -761,14 +681,10 @@
    "key": "horn",
    "classes": [
     {
-     "index": 308,
-     "id": "/m/0912c9",
-     "name": "Vehicle horn, car horn, honking"
+     "index": 308
     },
     {
-     "index": 318,
-     "id": "/m/05x_td",
-     "name": "Air horn, truck horn"
+     "index": 318
     }
    ],
    "names": {
@@ -799,29 +715,19 @@
    "key": "dog",
    "classes": [
     {
-     "index": 74,
-     "id": "/m/0bt9lr",
-     "name": "Dog"
+     "index": 74
     },
     {
-     "index": 75,
-     "id": "/m/05tny_",
-     "name": "Bark"
+     "index": 75
     },
     {
-     "index": 76,
-     "id": "/m/07r_k2n",
-     "name": "Yip"
+     "index": 76
     },
     {
-     "index": 78,
-     "id": "/m/07rc7d9",
-     "name": "Bow-wow"
+     "index": 78
     },
     {
-     "index": 79,
-     "id": "/m/0ghcn6",
-     "name": "Growling"
+     "index": 79
     }
    ],
    "names": {
@@ -852,19 +758,13 @@
    "key": "cat",
    "classes": [
     {
-     "index": 81,
-     "id": "/m/01yrx",
-     "name": "Cat"
+     "index": 81
     },
     {
-     "index": 83,
-     "id": "/m/07qrkrw",
-     "name": "Meow"
+     "index": 83
     },
     {
-     "index": 85,
-     "id": "/m/07r81j2",
-     "name": "Caterwaul"
+     "index": 85
     }
    ],
    "names": {
@@ -895,14 +795,10 @@
    "key": "birds",
    "classes": [
     {
-     "index": 112,
-     "id": "/m/020bb7",
-     "name": "Bird vocalization, bird call, bird song"
+     "index": 112
     },
     {
-     "index": 113,
-     "id": "/m/07pggtn",
-     "name": "Chirp, tweet"
+     "index": 113
     }
    ],
    "names": {
@@ -933,24 +829,16 @@
    "key": "gunshots",
    "classes": [
     {
-     "index": 427,
-     "id": "/m/032s66",
-     "name": "Gunshot, gunfire"
+     "index": 427
     },
     {
-     "index": 428,
-     "id": "/m/04zjc",
-     "name": "Machine gun"
+     "index": 428
     },
     {
-     "index": 429,
-     "id": "/m/02z32qm",
-     "name": "Fusillade"
+     "index": 429
     },
     {
-     "index": 430,
-     "id": "/m/0_1c",
-     "name": "Artillery fire"
+     "index": 430
     }
    ],
    "names": {
@@ -981,14 +869,10 @@
    "key": "explosion",
    "classes": [
     {
-     "index": 426,
-     "id": "/m/014zdl",
-     "name": "Explosion"
+     "index": 426
     },
     {
-     "index": 436,
-     "id": "/m/07qqyl4",
-     "name": "Boom"
+     "index": 436
     }
    ],
    "names": {
@@ -1019,14 +903,10 @@
    "key": "fireworks",
    "classes": [
     {
-     "index": 432,
-     "id": "/m/0g6b5",
-     "name": "Fireworks"
+     "index": 432
     },
     {
-     "index": 433,
-     "id": "/g/122z_qxw",
-     "name": "Firecracker"
+     "index": 433
     }
    ],
    "names": {
@@ -1057,14 +937,10 @@
    "key": "thunder",
    "classes": [
     {
-     "index": 287,
-     "id": "/m/0ngt1",
-     "name": "Thunder"
+     "index": 287
     },
     {
-     "index": 286,
-     "id": "/m/0jb2l",
-     "name": "Thunderstorm"
+     "index": 286
     }
    ],
    "names": {
@@ -1095,9 +971,7 @@
    "key": "glass",
    "classes": [
     {
-     "index": 443,
-     "id": "/m/07rn7sz",
-     "name": "Shatter"
+     "index": 443
     }
    ],
    "names": {
@@ -1128,9 +1002,7 @@
    "key": "bells",
    "classes": [
     {
-     "index": 201,
-     "id": "/m/03w41f",
-     "name": "Church bell"
+     "index": 201
     }
    ],
    "names": {

@@ -9,7 +9,7 @@
 # The models, as in the Flatpak
 all caad3a84b9547a4ec4143b668cd1d17acf769ada00fa964d80781c124d1598ef https://github.com/Techlm77/NowCaption/releases/download/models-v4/nowcaption-fastconformer-en-80ms-cc-by-v4.tar.bz2
 all 9f5e5a72c7d2829635bd074fce92b6bbd5b78da8a52e7ad8ed1be933f366b99d https://github.com/k2-fsa/sherpa-onnx/releases/download/punctuation-models/sherpa-onnx-online-punct-en-2024-08-06.tar.bz2
-all c5b1da63b5f3432310598cba93acccadffea2f82b23460c813f1d36423f14ac7 https://github.com/Techlm77/NowCaption/releases/download/models-sound-v1/nowcaption-sound-ced-tiny-v1.tar.bz2
+all 0ede8210ee431b60ac59c52a948672b051ec674c86b511826d882e67fa2db382 https://github.com/Techlm77/NowCaption/releases/download/models-sound-v2/nowcaption-sound-ced-tiny-v2.tar.bz2
 # ONNX Runtime 1.28.2 (inside sherpa-onnx 2.0.1): the notices for the code it contains
 all 0e07b95f3a8d6230037707c5c4a2b554d12c4cb67369669ac255635528ffcee2 https://raw.githubusercontent.com/microsoft/onnxruntime/v1.28.2/ThirdPartyNotices.txt
 # gtk4-layer-shell 1.3.0 (tag v1.3.0, commit 1c963c51514581c41b9bdae08cdf69171265cdda, as the

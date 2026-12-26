@@ -20,7 +20,7 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 # The list of languages that can be downloaded, as it was when this version was released, the
-# names of the sounds labelled in captions (CC BY-SA 4.0, see sounds.json), and the profanity
+# names of the sounds labelled in captions (NowCaption's own, MIT, see sounds.json), and the profanity
 # filter's lists (CC-BY-4.0, see profanity-lists/NOTICE.txt).
 "nowcaption.engine" = ["languages.json", "sounds.json", "profanity-lists/*.txt"]
 

@@ -13,10 +13,10 @@ Version:        1.2.28
 Release:        1%{?dist}
 Summary:        On-device live captions for desktop audio, one app or the microphone
 # NowCaption (MIT), the speech model (CC-BY-4.0), sherpa-onnx, the punctuation and sound models
-# (Apache-2.0), the sound names (CC-BY-SA-4.0), the fonts (OFL-1.1), ONNX Runtime (MIT), and inside
+# (Apache-2.0), the fonts (OFL-1.1), ONNX Runtime (MIT), and inside
 # sherpa-onnx's wheel a copy of alsa-lib (LGPL-2.1-or-later), Eigen (MPL-2.0) and small libraries
 # (MIT, BSD-2-Clause, BSD-3-Clause): see THIRD-PARTY-NOTICES.txt.
-License:        MIT AND Apache-2.0 AND BSD-2-Clause AND BSD-3-Clause AND CC-BY-4.0 AND CC-BY-SA-4.0 AND LGPL-2.1-or-later AND MPL-2.0 AND OFL-1.1
+License:        MIT AND Apache-2.0 AND BSD-2-Clause AND BSD-3-Clause AND CC-BY-4.0 AND LGPL-2.1-or-later AND MPL-2.0 AND OFL-1.1
 URL:            https://github.com/Techlm77/NowCaption
 # sherpa-onnx's upstream builds exist for these two
 ExclusiveArch:  x86_64 aarch64
@@ -46,7 +46,7 @@ ExclusiveArch:  x86_64 aarch64
 Source0:        %{url}/archive/v%{version}/NowCaption-%{version}.tar.gz
 Source1:        %{url}/releases/download/models-v4/nowcaption-fastconformer-en-80ms-cc-by-v4.tar.bz2
 Source2:        https://github.com/k2-fsa/sherpa-onnx/releases/download/punctuation-models/sherpa-onnx-online-punct-en-2024-08-06.tar.bz2
-Source3:        %{url}/releases/download/models-sound-v1/nowcaption-sound-ced-tiny-v1.tar.bz2
+Source3:        %{url}/releases/download/models-sound-v2/nowcaption-sound-ced-tiny-v2.tar.bz2
 Source4:        https://raw.githubusercontent.com/microsoft/onnxruntime/v%{ort}/LICENSE#/onnxruntime-%{ort}-LICENSE
 Source5:        https://raw.githubusercontent.com/microsoft/onnxruntime/v%{ort}/ThirdPartyNotices.txt#/onnxruntime-%{ort}-ThirdPartyNotices.txt
 Source6:        nowcaption.sh
@@ -190,7 +190,7 @@ the English speech, punctuation and sound models.
 sha256sum --strict --quiet -c - <<EOF
 caad3a84b9547a4ec4143b668cd1d17acf769ada00fa964d80781c124d1598ef  %{SOURCE1}
 9f5e5a72c7d2829635bd074fce92b6bbd5b78da8a52e7ad8ed1be933f366b99d  %{SOURCE2}
-c5b1da63b5f3432310598cba93acccadffea2f82b23460c813f1d36423f14ac7  %{SOURCE3}
+0ede8210ee431b60ac59c52a948672b051ec674c86b511826d882e67fa2db382  %{SOURCE3}
 2f07c72751aed99790b8a4869cf2311df85a860b22ded05fa22803587a48922c  %{SOURCE4}
 0e07b95f3a8d6230037707c5c4a2b554d12c4cb67369669ac255635528ffcee2  %{SOURCE5}
 f4ee0ab91c4ae596e0e49d7de32522a946295e038a652f1c1884d89014ee4ec2  %{SOURCE10}
@@ -232,8 +232,7 @@ done
 
 cp -p %{SOURCE4} onnxruntime-LICENSE
 cp -p %{SOURCE5} onnxruntime-ThirdPartyNotices.txt
-cp -p models/nowcaption-sound-ced-tiny-v1/LICENSE sound-model-LICENSE
-cp -p models/nowcaption-sound-ced-tiny-v1/LABELS-LICENSE.md sound-names-LICENSE.md
+cp -p models/nowcaption-sound-ced-tiny-v2/LICENSE sound-model-LICENSE
 cp -p data/fonts/OFL.txt NowCaptionSansSC-OFL.txt
 
 %build
@@ -262,9 +261,9 @@ model=nowcaption-fastconformer-en-80ms-cc-by-v4
 install -Dpm644 -t "$models/$model" models/$model/{tokens.txt,{encoder,decoder,joiner}.int8.onnx,README.md}
 model=sherpa-onnx-online-punct-en-2024-08-06
 install -Dpm644 -t "$models/$model" models/$model/{model.int8.onnx,bpe.vocab,README.md}
-model=nowcaption-sound-ced-tiny-v1
+model=nowcaption-sound-ced-tiny-v2
 install -Dpm644 -t "$models/$model" \
-  models/$model/{model.int8.onnx,class_labels_indices.csv,LICENSE,LABELS-LICENSE.md,README.md}
+  models/$model/{model.int8.onnx,class_labels_indices.csv,LICENSE,README.md}
 install -Dpm644 -t "$share/fonts" data/fonts/NowCaptionSansSC.ttf data/fonts/NowCaptionSansJP.ttf data/fonts/NowCaptionSansDevanagari.ttf data/fonts/OFL.txt
 
 install -d %{buildroot}%{_bindir}
@@ -300,7 +299,7 @@ PYTHONDONTWRITEBYTECODE=1 PYTHONSAFEPATH=1 \
 
 %files
 %license LICENSE MODEL-LICENSES.md THIRD-PARTY-NOTICES.txt NowCaptionSansSC-OFL.txt onnxruntime-LICENSE
-%license onnxruntime-ThirdPartyNotices.txt sound-model-LICENSE sound-names-LICENSE.md
+%license onnxruntime-ThirdPartyNotices.txt sound-model-LICENSE
 %doc README.md
 %{_bindir}/%{name}
 %{_mandir}/man1/%{name}.1*

@@ -31,9 +31,9 @@ fetch https://github.com/k2-fsa/sherpa-onnx/releases/download/punctuation-models
 # The sound model (sound labels): optional, so without it (no download, or a damaged one) only sound
 # labels are off, and an older copy in ./models stays.
 # dist/'s copy (made by tools/export-sound-model.py) is used when there is one.
-sound=nowcaption-sound-ced-tiny-v1
-sound_sha=c5b1da63b5f3432310598cba93acccadffea2f82b23460c813f1d36423f14ac7
-sound_url=https://github.com/Techlm77/NowCaption/releases/download/models-sound-v1/$sound.tar.bz2
+sound=nowcaption-sound-ced-tiny-v2
+sound_sha=0ede8210ee431b60ac59c52a948672b051ec674c86b511826d882e67fa2db382
+sound_url=https://github.com/Techlm77/NowCaption/releases/download/models-sound-v2/$sound.tar.bz2
 if [ -f "dist/$sound.tar.bz2" ]; then cp "dist/$sound.tar.bz2" .cache/; fi
 if [ ! -f ".cache/$sound.tar.bz2" ]; then
     if curl -fL --retry 3 -o ".cache/$sound.tar.bz2.part" "$sound_url"; then

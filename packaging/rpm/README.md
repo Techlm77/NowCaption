@@ -157,7 +157,7 @@ Fedora 44, Fedora 45 and Tumbleweed containers and lab VMs (notes in the lab's
 
 **COPR or the Open Build Service instead.** Either would host the same spec, but needs an account
 of the owner's. COPR's rules ("What I can build in Copr") allow software under licences on
-Fedora's allowed list (all of this package's are: CC-BY-4.0 and CC-BY-SA-4.0 for content, OFL-1.1
+Fedora's allowed list (all of this package's are: CC-BY-4.0 for content, OFL-1.1
 for fonts) and do not require Fedora's packaging guidelines. COPR builds without internet access
 unless a build asks for it; only its source-package step downloads. This spec needs nothing more:
 its sources are downloaded once (`spectool -g`, every one but the release's own checked by its

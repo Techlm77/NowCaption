@@ -96,9 +96,9 @@ let
       url = "https://github.com/k2-fsa/sherpa-onnx/releases/download/punctuation-models/sherpa-onnx-online-punct-en-2024-08-06.tar.bz2";
       hash = "sha256-n15acsfSgpY1vQdPzpK2u9W3jailLnrY7RvpM/NmuZ0=";
     };
-    nowcaption-sound-ced-tiny-v1 = fetchurl {
-      url = "https://github.com/Techlm77/NowCaption/releases/download/models-sound-v1/nowcaption-sound-ced-tiny-v1.tar.bz2";
-      hash = "sha256-xbHaY7XzQyMQWYy6k6zMrf/qL4KyNGDIE/HTZCPxSsc=";
+    nowcaption-sound-ced-tiny-v2 = fetchurl {
+      url = "https://github.com/Techlm77/NowCaption/releases/download/models-sound-v2/nowcaption-sound-ced-tiny-v2.tar.bz2";
+      hash = "sha256-Dt6CEO5DG2CsWcUqlIZysFHsZ0yGtRGCbYguZ/ots4I=";
     };
   };
   onnxruntimeLicense = fetchurl {
@@ -276,9 +276,9 @@ stdenv.mkDerivation (finalAttrs: {
     install -Dm644 -t "$share/models/$model" "$models/$model"/{tokens.txt,{encoder,decoder,joiner}.int8.onnx,README.md}
     model=sherpa-onnx-online-punct-en-2024-08-06
     install -Dm644 -t "$share/models/$model" "$models/$model"/{model.int8.onnx,bpe.vocab,README.md}
-    model=nowcaption-sound-ced-tiny-v1
+    model=nowcaption-sound-ced-tiny-v2
     install -Dm644 -t "$share/models/$model" \
-      "$models/$model"/{model.int8.onnx,class_labels_indices.csv,LICENSE,LABELS-LICENSE.md,README.md}
+      "$models/$model"/{model.int8.onnx,class_labels_indices.csv,LICENSE,README.md}
     install -Dm644 -t "$share/fonts" data/fonts/NowCaptionSansSC.ttf data/fonts/NowCaptionSansJP.ttf data/fonts/NowCaptionSansDevanagari.ttf data/fonts/OFL.txt
 
     install -Dm644 -t $out/share/applications data/io.github.Techlm77.NowCaption.desktop
@@ -296,7 +296,6 @@ stdenv.mkDerivation (finalAttrs: {
     install -Dm644 ${onnxruntimeLicense} $licenses/onnxruntime-LICENSE
     install -Dm644 ${onnxruntimeNotices} $licenses/onnxruntime-ThirdPartyNotices.txt
     install -Dm644 "$models/$model"/LICENSE $licenses/sound-model-LICENSE
-    install -Dm644 "$models/$model"/LABELS-LICENSE.md $licenses/sound-names-LICENSE.md
 
     runHook postInstall
   '';
@@ -373,14 +372,13 @@ stdenv.mkDerivation (finalAttrs: {
     homepage = "https://github.com/Techlm77/NowCaption";
     changelog = "https://github.com/Techlm77/NowCaption/releases/tag/v${finalAttrs.version}";
     # NowCaption (MIT), the speech model (CC-BY-4.0), sherpa-onnx, the punctuation and sound
-    # models (Apache-2.0), the sound names (CC-BY-SA-4.0), the fonts (OFL-1.1), ONNX Runtime
+    # models (Apache-2.0), the fonts (OFL-1.1), ONNX Runtime
     # (MIT), and inside sherpa-onnx's wheel a copy of alsa-lib (LGPL-2.1-or-later), Eigen (MPL-2.0)
     # and small libraries (MIT, BSD): see THIRD-PARTY-NOTICES.txt
     license = with lib.licenses; [
       mit
       asl20
       cc-by-40
-      cc-by-sa-40
       ofl
       bsd2
       bsd3

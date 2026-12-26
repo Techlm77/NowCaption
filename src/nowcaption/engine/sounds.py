@@ -8,8 +8,9 @@ in sounds.json are ever shown (never speech, or a vague class such as "Animal"),
 starts: a sound shows when the model is sure enough of it (TUNING's `on`), and not again until it
 has been gone for a while (`hold`), so music under speech shows once, not on every line.
 
-The sounds' names, in each caption language that has them, are in sounds.json (CC BY-SA 4.0, as
-the AudioSet ontology they come from); NowCaption's own tuning is here. The model is optional:
+The sounds' names, in each caption language that has them, are in sounds.json (NowCaption's own,
+MIT); NowCaption's own tuning is here. The model's class_labels_indices.csv holds only placeholder
+names (sherpa-onnx wants a label file; only the classes' numbers are read). The model is optional:
 without its files (sound_model_dir) there are no sound labels, and nothing else changes.
 
 sherpa-onnx is imported only when the model loads. Depends on models.py only.
@@ -32,7 +33,7 @@ from .models import built_in_dirs, complete
 LOG = logging.getLogger(__name__)
 
 RATE = 16000
-SOUND_DIR = 'nowcaption-sound-ced-tiny-v1'
+SOUND_DIR = 'nowcaption-sound-ced-tiny-v2'
 SOUND_FILES = ('model.int8.onnx', 'class_labels_indices.csv')
 CLASSES = 527  # the AudioSet classes the model gives a probability for
 WINDOW_S = 3.0  # the sound the model hears each time: the last 3 s

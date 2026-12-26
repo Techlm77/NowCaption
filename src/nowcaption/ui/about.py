@@ -19,7 +19,6 @@ HOME = 'https://github.com/Techlm77/NowCaption'
 APACHE = ('Apache 2.0', 'https://www.apache.org/licenses/LICENSE-2.0')
 BSD = ('BSD', 'https://opensource.org/license/bsd-3-clause')
 CC_BY = ('CC BY 4.0', 'https://creativecommons.org/licenses/by/4.0/')
-CC_BY_SA = ('CC BY-SA 4.0', 'https://creativecommons.org/licenses/by-sa/4.0/')
 LGPL = ('LGPL 2.1', 'https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html')
 MIT = ('MIT', 'https://opensource.org/license/mit')
 MPL = ('MPL 2.0', 'https://www.mozilla.org/MPL/2.0/')
@@ -41,10 +40,7 @@ MODELS = (
 SOUNDS = (  # only with the sound model, which labels sounds such as [Laughter]
     ('Sound model', 'CED-Tiny by Heinrich Dinkel, Yongqing Wang, Zhiyong Yan, Junbo Zhang and Yujun Wang (Xiaomi)',
      (APACHE, ('Website', 'https://huggingface.co/mispeech/ced-tiny')),
-     'Converted to ONNX and made smaller (int8) by NowCaption.'),
-    ('Sound names', 'AudioSet ontology by Google',
-     (CC_BY_SA, ('Website', 'https://research.google.com/audioset/ontology/')),
-     "NowCaption's short names and their translations are adapted from it, under the same licence."),
+     "Trained by its authors on Google's AudioSet. Converted to ONNX and made smaller (int8) by NowCaption."),
 )
 DATA = (
     ('Fonts for Chinese and Japanese', 'NowCaption Sans SC and NowCaption Sans JP, from Noto Sans SC and Noto Sans JP\n'

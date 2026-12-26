@@ -20,7 +20,7 @@ VENDOR = $(PKG)/usr/lib/nowcaption/vendor
 PYTHONS = 312 313 314 315
 ASR = nowcaption-fastconformer-en-80ms-cc-by-v4
 PUNCT = sherpa-onnx-online-punct-en-2024-08-06
-SOUND = nowcaption-sound-ced-tiny-v1
+SOUND = nowcaption-sound-ced-tiny-v2
 GLS = gtk4-layer-shell-1.3.0
 LAYER_SHELL = $(PKG)/usr/lib/nowcaption/gtk4-layer-shell
 
@@ -92,7 +92,7 @@ override_dh_auto_install:
 	install -Dm644 -t $(SHARE)/models/$(PUNCT) \
 	  $(addprefix debian/models/$(PUNCT)/,model.int8.onnx bpe.vocab README.md)
 	install -Dm644 -t $(SHARE)/models/$(SOUND) $(addprefix debian/models/$(SOUND)/,model.int8.onnx \
-	  class_labels_indices.csv LICENSE LABELS-LICENSE.md README.md)
+	  class_labels_indices.csv LICENSE README.md)
 	install -Dm644 -t $(SHARE)/fonts data/fonts/NowCaptionSansSC.ttf data/fonts/NowCaptionSansJP.ttf data/fonts/NowCaptionSansDevanagari.ttf data/fonts/OFL.txt
 	install -Dm644 $(DL)/ThirdPartyNotices.txt \
 	  $(PKG)/usr/share/doc/nowcaption/onnxruntime-ThirdPartyNotices.txt

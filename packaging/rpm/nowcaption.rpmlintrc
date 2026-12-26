@@ -7,4 +7,4 @@ addFilter("explicit-lib-dependency (libadwaita|libgtk4-layer-shell0|libpulse0)")
 # sherpa-onnx's own libraries, kept as upstream built them, private in /usr/lib64/nowcaption
 addFilter("(invalid-soname|no-soname|unstripped-binary-or-object|missing-hash-section) /usr/lib64/nowcaption/vendor/")
 # Licence texts installed both beside the files they cover and in /usr/share/licenses
-addFilter("files-duplicate /usr/share/nowcaption/.*/(OFL\.txt|LICENSE|LABELS-LICENSE\.md) ")
+addFilter("files-duplicate /usr/share/nowcaption/.*/(OFL\.txt|LICENSE) ")

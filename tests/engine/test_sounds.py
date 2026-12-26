@@ -56,16 +56,18 @@ def lines(cap):
 
 class CuratedSoundsTests(unittest.TestCase):
     """sounds.json: a short list of sounds worth a caption, never speech or a vague class, each
-    with an English name; its licence is the AudioSet ontology's."""
+    with an English name; NowCaption's own names (MIT), with the model's classes by number."""
 
     SPEECH = set(range(8))  # AudioSet's first classes: speech of every kind
 
     def setUp(self):
         self.data = json.loads(DATA.read_text(encoding='utf-8'))
 
-    def test_the_names_are_marked_cc_by_sa_as_the_audioset_ontology(self):
-        self.assertIn('CC BY-SA 4.0', self.data['licence'])
-        self.assertIn('AudioSet', self.data['licence'])
+    def test_the_names_are_nowcaptions_own_with_no_audioset_text(self):
+        self.assertIn('MIT', self.data['licence'])
+        self.assertNotIn('CC BY-SA', self.data['licence'])
+        for s in self.data['sounds']:  # only the classes' numbers, not AudioSet's IDs or names
+            self.assertTrue(all(set(c) == {'index'} for c in s['classes']), s['key'])
 
     def test_a_curated_set_of_sounds_with_their_classes(self):
         found = sounds.sounds()
@@ -78,11 +80,13 @@ class CuratedSoundsTests(unittest.TestCase):
         for key in ('music', 'laughter', 'applause', 'doorbell', 'phone', 'siren', 'dog', 'baby_crying'):
             self.assertIn(key, sounds.by_key())
 
+    # AudioSet's numbers for Speech, Male speech, Conversation, Narration, Animal, Domestic animals,
+    # Vehicle, Silence and Inside, small room: classes too vague (or speech) to label
+    VAGUE = {0, 1, 4, 5, 72, 73, 300, 500, 506}
+
     def test_never_speech_or_a_vague_class(self):
-        names = {c['name'] for s in self.data['sounds'] for c in s['classes']}
-        for vague in ('Speech', 'Animal', 'Domestic animals, pets', 'Inside, small room', 'Vehicle',
-                      'Male speech, man speaking', 'Conversation', 'Narration, monologue', 'Silence'):
-            self.assertNotIn(vague, names)
+        numbers = {c['index'] for s in self.data['sounds'] for c in s['classes']}
+        self.assertFalse(numbers & self.VAGUE, numbers & self.VAGUE)
 
     def test_every_sound_has_a_name_in_every_listed_language(self):
         for s in self.data['sounds']:

@@ -82,6 +82,7 @@ class LegalPageTests(unittest.TestCase):
     def test_the_sound_model_is_credited_only_where_there_is_one(self):
         self.assertIn('Sound model', page(sounds=True)[1])
         self.assertFalse({'Sound model', 'Sound names'} & set(page(sounds=False)[1]))
+        self.assertNotIn('Sound names', page(sounds=True)[1])  # NowCaption's own since sound model v2 (MIT)
 
     def test_addresses_are_links_and_file_names_are_not_shown(self):
         text = self.everything()

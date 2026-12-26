@@ -21,5 +21,5 @@ nowcaption: font-outside-font-dir [usr/share/nowcaption/fonts/NowCaptionSansDeva
 
 # Each model and the font keep their notices beside them, as in the Flatpak (debian/copyright has
 # them too); tokens.txt is the speech model's vocabulary, which the app loads
-nowcaption: extra-license-file [usr/share/nowcaption/models/nowcaption-sound-ced-tiny-v1/LICENSE]
+nowcaption: extra-license-file [usr/share/nowcaption/models/nowcaption-sound-ced-tiny-v2/LICENSE]
 nowcaption: package-contains-documentation-outside-usr-share-doc [usr/share/nowcaption/*]

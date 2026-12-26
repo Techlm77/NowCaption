@@ -5,12 +5,20 @@ from the authors' Apache-2.0 release on Hugging Face (mispeech/ced-tiny), export
 sherpa-onnx's AudioTagging (its CED model) and quantized to int8.
 
     python3 tools/export-sound-model.py [--src FOLDER] [--out dist]
+    python3 tools/export-sound-model.py --from models/nowcaption-sound-ced-tiny-v1   # no torch: see --from
 
 Needs torch, torchaudio, transformers (4.x), safetensors, onnx and onnxruntime, in a venv of its
-own (not NowCaption's). Without --src it downloads the files of mispeech/ced-tiny at REVISION,
-the AudioSet label list (Google, CC BY-SA 4.0) and the Apache-2.0 text, each checked against its
-SHA-256 here. Writes dist/<NAME>.tar.bz2, holding <NAME>/: model.int8.onnx, class_labels_indices.csv,
-LICENSE (Apache-2.0, the model's), LABELS-LICENSE.md (the names' CC BY-SA 4.0) and README.md.
+own (not NowCaption's). Without --src it downloads the files of mispeech/ced-tiny at REVISION and
+the Apache-2.0 text, each checked against its SHA-256 here. Writes dist/<NAME>.tar.bz2, holding
+<NAME>/: model.int8.onnx, class_labels_indices.csv, LICENSE (Apache-2.0, the model's) and README.md.
+
+class_labels_indices.csv (since v2): one placeholder name per class ("class 137"), written here, as
+sherpa-onnx's AudioTagging wants a label file. NowCaption reads only the classes' numbers and shows
+its own names (engine/sounds.json), so no AudioSet text (the ontology's names are CC BY-SA 4.0) is
+shipped any more. v1 carried Google's list; the model file is the same in both.
+
+--from FOLDER_OR_ARCHIVE makes <NAME> from an earlier version's files (model.int8.onnx and LICENSE,
+unchanged), with the placeholder names and this README: no torch, nothing exported or trained again.
 
 What sherpa-onnx gives the model: 64 log-mel bands of 16 kHz sound, as decibels (its own
 kaldi-native-fbank front end for CED), shape (batch, 64, frames); what it reads back: the 527
@@ -38,7 +46,7 @@ import tempfile
 import urllib.request
 from pathlib import Path
 
-NAME = 'nowcaption-sound-ced-tiny-v1'
+NAME = 'nowcaption-sound-ced-tiny-v2'
 HF_REPO = 'mispeech/ced-tiny'
 REVISION = 'ace276d29dd0bb3f3517b0fa8cf300738c409019'  # the repository's commit on Hugging Face
 HF_FILES = {  # file: SHA-256 at REVISION
@@ -50,8 +58,7 @@ HF_FILES = {  # file: SHA-256 at REVISION
     'preprocessor_config.json': '668fbf4f00f9e3915de04fc07a621434ef1746b933662840623a9701291ca55a',
     'README.md': 'a9775d7177ed3c12a1b836aa8d544c485dd37c694f49f4fdb2f5c85255fef7f6',
 }
-LABELS_URL = 'https://storage.googleapis.com/us_audioset/youtube_corpus/v1/csv/class_labels_indices.csv'
-LABELS_SHA = 'cdd1049833c4b86127c2773ac0d14a2754b6a6d0d1798002ed5c66e699708429'
+CLASSES = 527  # the model's outputs: AudioSet's classes, by number
 APACHE_URL = 'https://www.apache.org/licenses/LICENSE-2.0.txt'
 APACHE_SHA = 'cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30'
 MAX_FRAMES = 1012  # the model's config: target_length
@@ -72,17 +79,15 @@ NowCaption's sound labels ("[Laughter]", "[Applause]", "[Doorbell]"…) come fro
   and its output named `prob`; then its weights quantized to 8 bits with ONNX Runtime's dynamic
   quantization. Nothing was trained again.
 - Training data: AudioSet (Google), as described by the authors.
-- Sound names (class_labels_indices.csv): the AudioSet ontology by Google, licensed under
-  **CC BY-SA 4.0** (LABELS-LICENSE.md), from {LABELS_URL}, unchanged.
+- class_labels_indices.csv: a placeholder name for each of the model's {CLASSES} outputs ("class 137"),
+  written by NowCaption (MIT), because sherpa-onnx wants a label file. The classes are AudioSet's;
+  NowCaption shows its own names for the sounds it labels.
 """
 
-LABELS_NOTE = f"""# class_labels_indices.csv
 
-The names of the 527 sound classes, as the model numbers them, are the AudioSet ontology's, by
-Google: https://research.google.com/audioset/ontology/ (the file is {LABELS_URL}, unchanged).
-They are licensed under the Creative Commons Attribution-ShareAlike 4.0 International licence
-(CC BY-SA 4.0): https://creativecommons.org/licenses/by-sa/4.0/
-"""
+def labels_csv() -> str:
+    """The placeholder label file sherpa-onnx's AudioTagging reads: index, mid, display_name."""
+    return 'index,mid,display_name\n' + ''.join(f'{i},/nowcaption/{i},"class {i}"\n' for i in range(CLASSES))
 
 
 def sha256(path: Path) -> str:
@@ -165,6 +170,42 @@ def finish(fp32: Path, int8: Path) -> None:
     onnx.save(model, str(int8))
 
 
+def pack(work: Path, out: Path) -> Path:
+    """dist/<NAME>.tar.bz2 from the folder work: the same archive each time from the same files."""
+    out.mkdir(parents=True, exist_ok=True)
+    archive = out / f'{NAME}.tar.bz2'
+
+    def entry(info):  # the same owner and times each time
+        info.uid = info.gid = 0
+        info.uname = info.gname = ''
+        info.mtime = 0
+        info.mode = 0o755 if info.isdir() else 0o644
+        return info
+
+    with tarfile.open(archive, 'w:bz2') as tar:
+        tar.addfile(entry(tar.gettarinfo(str(work), NAME)))
+        for path in sorted(work.iterdir()):
+            with open(path, 'rb') as f:
+                tar.addfile(entry(tar.gettarinfo(str(path), f'{NAME}/{path.name}')), f)
+    return archive
+
+
+def relabel(earlier: Path, out: Path) -> Path:
+    """<NAME> from an earlier version's model.int8.onnx and LICENSE (a folder, or its .tar.bz2)."""
+    with tempfile.TemporaryDirectory() as tmp:
+        if earlier.is_file():
+            with tarfile.open(earlier) as tar:
+                tar.extractall(tmp, filter='data')
+            earlier = next(Path(tmp).iterdir())
+        work = Path(tmp) / 'out' / NAME
+        work.mkdir(parents=True)
+        for name in ('model.int8.onnx', 'LICENSE'):
+            shutil.copy(earlier / name, work / name)
+        (work / 'class_labels_indices.csv').write_text(labels_csv())
+        (work / 'README.md').write_text(README)
+        return pack(work, out)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     parser.add_argument('--src', type=Path, help='a folder with the files of mispeech/ced-tiny (else downloaded)')
@@ -172,28 +213,25 @@ def main() -> None:
     parser.add_argument('--cache', type=Path, default=Path('.cache'), help='downloads (.cache)')
     parser.add_argument('--positions', choices=('trained', 'stretched'), default='trained')
     parser.add_argument('--keep', type=Path, help='also keep the fp32 and int8 models in this folder')
+    parser.add_argument('--from', dest='earlier', type=Path, help="an earlier version's folder or archive: relabel it")
     args = parser.parse_args()
+    if args.earlier:
+        archive = relabel(args.earlier, args.out)
+        print(f'{archive}  sha256 {sha256(archive)}')
+        return
     src = source(args.src, args.cache)
-    labels = fetch(LABELS_URL, LABELS_SHA, args.cache / 'audioset-class_labels_indices.csv')
     apache = fetch(APACHE_URL, APACHE_SHA, args.cache / 'Apache-LICENSE-2.0.txt')
     import json
-    id2label = json.loads((src / 'config.json').read_text())['id2label']
-    import csv
-    with open(labels, newline='') as f:
-        rows = list(csv.reader(f))[1:]
-    # The model's config names each class by the first of its AudioSet names ('Baby cry' for
-    # 'Baby cry, infant cry'): the same classes in the same order.
-    if [r[2].split(',')[0] for r in rows] != [id2label[str(i)] for i in range(len(id2label))]:
-        raise SystemExit('The AudioSet label list does not number the classes as the model does')
+    if len(json.loads((src / 'config.json').read_text())['id2label']) != CLASSES:
+        raise SystemExit(f'The model does not give {CLASSES} classes')
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp) / NAME
         work.mkdir()
         fp32 = Path(tmp) / 'model.fp32.onnx'
         export(src, fp32, args.positions)
         finish(fp32, work / 'model.int8.onnx')
-        shutil.copy(labels, work / 'class_labels_indices.csv')
+        (work / 'class_labels_indices.csv').write_text(labels_csv())
         shutil.copy(apache, work / 'LICENSE')
-        (work / 'LABELS-LICENSE.md').write_text(LABELS_NOTE)
         (work / 'README.md').write_text(README)
         if args.keep:
             args.keep.mkdir(parents=True, exist_ok=True)
@@ -202,20 +240,7 @@ def main() -> None:
         if args.positions != 'trained':
             print('Not packed: the stretched variant is only for comparing (see --keep).')
             return
-        args.out.mkdir(parents=True, exist_ok=True)
-        archive = args.out / f'{NAME}.tar.bz2'
-        def entry(info):  # the same owner and times each time: the same archive from the same files
-            info.uid = info.gid = 0
-            info.uname = info.gname = ''
-            info.mtime = 0
-            info.mode = 0o755 if info.isdir() else 0o644
-            return info
-
-        with tarfile.open(archive, 'w:bz2') as tar:
-            tar.addfile(entry(tar.gettarinfo(str(work), NAME)))
-            for path in sorted(work.iterdir()):
-                with open(path, 'rb') as f:
-                    tar.addfile(entry(tar.gettarinfo(str(path), f'{NAME}/{path.name}')), f)
+        archive = pack(work, args.out)
     print(f'{archive}  sha256 {sha256(archive)}')
 
 

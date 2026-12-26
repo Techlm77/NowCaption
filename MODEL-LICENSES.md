@@ -9,8 +9,7 @@ contain the models and libraries below, each under its own license.
 |---|---|---|
 | Speech recognition: [`nowcaption-fastconformer-en-80ms-cc-by-v4`](https://github.com/Techlm77/NowCaption/releases/tag/models-v4) ([model card](MODEL-CARD-v4.md)) | NowCaption, fine-tuned from NVIDIA's [FastConformer streaming](https://huggingface.co/nvidia/stt_en_fastconformer_hybrid_large_streaming_multi) (NeMo team) | CC-BY-4.0 |
 | Punctuation and capital letters: `sherpa-onnx-online-punct-en-2024-08-06` | [Edge-Punct-Casing](https://github.com/frankyoujian/Edge-Punct-Casing) by frankyoujian, packaged by k2-fsa | Apache-2.0 |
-| Sound model (sound labels such as [Laughter]): `nowcaption-sound-ced-tiny-v1` | CED-Tiny by Heinrich Dinkel, Yongqing Wang, Zhiyong Yan, Junbo Zhang, Yujun Wang (Xiaomi), https://huggingface.co/mispeech/ced-tiny, converted to ONNX by NowCaption | Apache-2.0 |
-| Sound names (`class_labels_indices.csv` beside the sound model, and `src/nowcaption/engine/sounds.json` with their translations) | AudioSet ontology by Google | CC BY-SA 4.0 |
+| Sound model (sound labels such as [Laughter]): `nowcaption-sound-ced-tiny-v2` | CED-Tiny by Heinrich Dinkel, Yongqing Wang, Zhiyong Yan, Junbo Zhang, Yujun Wang (Xiaomi), https://huggingface.co/mispeech/ced-tiny, converted to ONNX by NowCaption | Apache-2.0 |
 
 The speech model is NowCaption's fourth fine-tune. Version 2 was trained with the text NVIDIA's
 Parakeet TDT 0.6B v2 (CC-BY-4.0) heard in each recording; version 3 continued from it on the
@@ -28,9 +27,11 @@ The sound model is the authors' own release of CED-Tiny ("CED: Consistent Ensemb
 for Audio Tagging", ICASSP 2024), trained on Google's AudioSet. NowCaption exported it to ONNX for
 sherpa-onnx and quantized its weights to 8 bits (`tools/export-sound-model.py`); nothing was trained
 again. The Apache-2.0 text is its `LICENSE`, beside the model file, and its `README.md` there says
-what was changed. The names of the sounds are the AudioSet ontology's (CC BY-SA 4.0,
-`LABELS-LICENSE.md` beside the model); the short names NowCaption shows, and their translations, are
-adapted from them and shared under the same licence, in `src/nowcaption/engine/sounds.json`.
+what was changed. NowCaption names the sounds it labels itself: the names and their translations, in
+`src/nowcaption/engine/sounds.json`, are NowCaption's own (MIT), and the model's label file
+(`class_labels_indices.csv`) holds only placeholder names ("class 137"), as sherpa-onnx wants one. The
+sound classes are those of Google's AudioSet. (Version 1 of the sound model also carried AudioSet's
+own class names, CC BY-SA 4.0; version 2 has the same model file without them.)
 
 ### Languages you download
 

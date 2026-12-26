@@ -187,10 +187,17 @@ class DebianPackageTests(unittest.TestCase):
         globs = [p.split('\n', 1)[0][len('Files: '):] for p in files]
         for folder in (engine.ASR_DIR, engine.PUNCT_DIR, engine.SOUND_DIR):
             self.assertIn(f'debian/models/{folder}/*', globs)
-        for path in ('*', 'data/fonts/*', 'src/nowcaption/engine/sounds.json', 'debian/vendor/sherpa_onnx/*',
+        for path in ('*', 'data/fonts/*', 'debian/vendor/sherpa_onnx/*',
                      'debian/vendor/sherpa_onnx/lib/libonnxruntime.so'):
             self.assertIn(path, globs)
+        # since sound model v2 the sound names (sounds.json) and the placeholder labels are NowCaption's own,
+        # under its MIT licence, and nothing in the package is share-alike
+        licence = dict(zip(globs, (re.search(r'^License: (.*)$', p, re.M).group(1) for p in files)))
+        self.assertEqual(licence['*'], 'MIT')
         self.assertTrue((ROOT / 'src/nowcaption/engine/sounds.json').exists())
+        self.assertFalse([g for g in globs if 'sounds.json' in g])  # so Files: * (MIT) covers it
+        self.assertEqual(licence[f'debian/models/{engine.SOUND_DIR}/class_labels_indices.csv'], 'MIT')
+        self.assertNotRegex(text, r'(?i)by-sa|share-?alike')
         for line in text.splitlines():  # a continuation line starts with a space; '.' stands for an empty one
             self.assertNotEqual(line, ' ')
             self.assertFalse(line.endswith(' '), line)

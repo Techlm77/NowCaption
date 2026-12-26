@@ -17,8 +17,8 @@ from nowcaption import engine
 ROOT = Path(__file__).resolve().parents[2]  # the repository
 MANIFEST = ROOT / 'io.github.Techlm77.NowCaption.yml'
 ARCHIVE = engine.SOUND_DIR + '.tar.bz2'
-URL = f'https://github.com/Techlm77/NowCaption/releases/download/models-sound-v1/{ARCHIVE}'
-SHIPPED = engine.SOUND_FILES + ('LICENSE', 'LABELS-LICENSE.md', 'README.md')
+URL = f'https://github.com/Techlm77/NowCaption/releases/download/models-sound-v2/{ARCHIVE}'
+SHIPPED = engine.SOUND_FILES + ('LICENSE', 'README.md')
 AUTHORS = 'Heinrich Dinkel, Yongqing Wang, Zhiyong Yan, Junbo Zhang, Yujun Wang'
 
 
@@ -51,12 +51,16 @@ class SoundModelPackagingTests(unittest.TestCase):
         text = (ROOT / 'tools/build-flatpak.sh').read_text()
         self.assertIn("local_archive 'nowcaption-sound-*.tar.bz2' 'models-sound-v[0-9]*'", text)
 
-    def test_licences_name_the_model_its_authors_and_the_names_licence(self):
+    def test_licences_name_the_model_and_its_authors_and_nothing_is_share_alike(self):
         for name in ('MODEL-LICENSES.md', 'README.md'):
             text = (ROOT / name).read_text()
             for needle in ('CED-Tiny', AUTHORS, 'Xiaomi', 'mispeech/ced-tiny', 'converted to ONNX by NowCaption',
-                           'AudioSet ontology by Google', 'CC BY-SA 4.0', 'Apache-2.0'):
+                           'Apache-2.0'):
                 self.assertIn(needle, text, name)
+        # since sound model v2: the sound names are NowCaption's own, and no AudioSet text is shipped
+        table = (ROOT / 'MODEL-LICENSES.md').read_text().split('## Libraries')[0]
+        self.assertNotIn('| CC BY-SA', table)
+        self.assertNotIn('CC BY-SA', (ROOT / 'README.md').read_text())
 
     def test_the_export_starts_from_the_authors_apache_release_only(self):
         text = (ROOT / 'tools/export-sound-model.py').read_text()
@@ -74,11 +78,16 @@ class SoundModelPackagingTests(unittest.TestCase):
             self.assertEqual(names, {f'{engine.SOUND_DIR}/{n}' for n in SHIPPED})
             licence = tar.extractfile(f'{engine.SOUND_DIR}/LICENSE').read().decode()
             readme = tar.extractfile(f'{engine.SOUND_DIR}/README.md').read().decode()
-            labels = tar.extractfile(f'{engine.SOUND_DIR}/LABELS-LICENSE.md').read().decode()
+            labels = tar.extractfile(f'{engine.SOUND_DIR}/class_labels_indices.csv').read().decode()
         self.assertIn('Apache License', licence)
         self.assertIn('Version 2.0, January 2004', licence)
         self.assertIn('huggingface.co/mispeech/ced-tiny', readme)
-        self.assertIn('CC BY-SA 4.0', labels)
+        self.assertNotIn('CC BY-SA', readme)
+        rows = labels.splitlines()
+        self.assertEqual(rows[0], 'index,mid,display_name')
+        self.assertEqual(len(rows), 1 + 527)  # the header, then one row for each of the model's classes
+        self.assertEqual(rows[138], '137,/nowcaption/137,"class 137"')   # placeholders only: no AudioSet names
+        self.assertNotIn('Speech', labels)
 
 
 if __name__ == '__main__':
