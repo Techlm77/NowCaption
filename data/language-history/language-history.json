@@ -166,6 +166,12 @@
    "name": "Turkish",
    "trained": "2026-12-23",
    "released": "2026-12-23"
+  },
+  {
+   "code": "hi",
+   "name": "Hindi",
+   "trained": "2026-12-26",
+   "released": "2026-12-26"
   }
  ]
 }
