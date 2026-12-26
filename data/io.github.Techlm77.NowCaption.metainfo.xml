@@ -71,6 +71,17 @@
     <color type="primary" scheme_preference="dark">#7a5214</color>
   </branding>
   <releases>
+    <release version="1.2.30" date="2026-12-26">
+      <description>
+        <p>
+          Hindi can now be downloaded.
+        </p>
+        <ul>
+          <li>Download it in More options, under Languages</li>
+          <li>About 7 words in 100 wrong on everyday speech</li>
+        </ul>
+      </description>
+    </release>
     <release version="1.2.29" date="2026-12-26">
       <description>
         <p>

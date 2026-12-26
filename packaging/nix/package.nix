@@ -143,7 +143,7 @@ let
 in
 stdenv.mkDerivation (finalAttrs: {
   pname = "nowcaption";
-  version = "1.2.29";
+  version = "1.2.30";
 
   # This checkout, without what .gitignore keeps out of it (models fetched for development,
   # builds). For nixpkgs: fetchFromGitHub { owner = "Techlm77"; repo = "NowCaption";
