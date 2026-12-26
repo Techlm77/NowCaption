@@ -71,6 +71,17 @@
     <color type="primary" scheme_preference="dark">#7a5214</color>
   </branding>
   <releases>
+    <release version="1.2.29" date="2026-12-26">
+      <description>
+        <p>
+          Sound labels such as [Laughter] now use NowCaption's own names.
+        </p>
+        <ul>
+          <li>Captions and sound labels look the same as before</li>
+          <li>The sound model is the same, now without AudioSet's class names</li>
+        </ul>
+      </description>
+    </release>
     <release version="1.2.28" date="2026-12-23">
       <description>
         <p>
