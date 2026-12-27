@@ -154,7 +154,7 @@ Tested on NixOS 26.05 (GNOME) on 13 December 2026. The package is
 ## In a web browser
 
 Not on Linux? [web.nowcaption.co.uk](https://web.nowcaption.co.uk/) runs the same speech models in
-Chrome, Edge or Firefox, on Windows, ChromeOS, Android or Linux, in the same 25 languages.
+Chrome, Edge or Firefox, on Windows, ChromeOS, Android or Linux, in the same 26 languages.
 
 - **Private:** captions are made on your own device, with no account, and it works offline after
   the first visit. The [privacy page](https://web.nowcaption.co.uk/privacy.html) says exactly what it downloads.
@@ -170,18 +170,19 @@ is now free for everyone. Its code is MIT licensed at
 
 ## Languages
 
-English is built in. Twenty-four more languages can be downloaded under
+English is built in. Twenty-five more languages can be downloaded under
 **More options… → Languages**, about 120 MB each:
 
-Chinese (Mandarin), Croatian, Czech, Danish, Dutch, Finnish, French, German, Greek, Hebrew, Hindi,
-Hungarian, Italian, Japanese, Persian, Polish, Portuguese, Romanian, Russian, Slovak, Spanish, Swedish,
-Turkish and Ukrainian.
+Arabic, Chinese (Mandarin), Croatian, Czech, Danish, Dutch, Finnish, French, German, Greek, Hebrew,
+Hindi, Hungarian, Italian, Japanese, Persian, Polish, Portuguese, Romanian, Russian, Slovak, Spanish,
+Swedish, Turkish and Ukrainian.
 
 | Language | Needs | Notes |
 |---|---|---|
 | Chinese (Mandarin) | 1.2.6 or later | Simplified Chinese characters, in NowCaption's own Chinese font |
 | Persian | 1.2.16 or later | Right-to-left captions, from the right |
 | Hebrew | 1.2.16 or later | Right-to-left captions, from the right. A first version: about 1 word in 9 wrong on everyday speech, more on read speech |
+| Arabic | 1.2.16 or later | Right-to-left captions, from the right; Modern Standard Arabic and everyday online speech, written without short-vowel marks |
 | Japanese | 1.2.18 or later | Kanji and kana, in NowCaption's own Japanese font; written without spaces around numbers and English words since 1.2.19 (10月1日, Tシャツ) |
 | Hindi | 1.2.27 or later | Devanagari, in NowCaption's own Devanagari font unless the font you pick has it; English words said in Hindi are written in Devanagari too |
 
@@ -196,8 +197,8 @@ Every language must pass the same four checks as English before it's released: u
 words in 100 on everyday speech, under a fifth of one CPU core, under 380 MB of memory and a
 download under 150 MB. Each is trained only from freely licensed speech (CC0, CC BY or Apache-2.0).
 
-- **Being trained:** Arabic, asked for on GitHub, then Bulgarian.
-- **Planned after that, roughly in this order:** Indonesian, Vietnamese and Catalan.
+- **Being trained:** Bulgarian and Indonesian.
+- **Planned after that, roughly in this order:** Vietnamese and Catalan.
 - **To try after that:** Estonian, Latvian, Lithuanian, Slovenian and Norwegian (Bokmål).
 - **Need a different accuracy check** (counting wrong characters, like Chinese): Korean and Thai.
 - **Waiting for more freely licensed recordings:** Welsh, Irish and Maltese. Recordings
@@ -295,8 +296,8 @@ Changes show in the sample first, and **Apply** uses them.
   set a spelling (NVIDIA, KDE). A fix applies to everything heard after it, so pick words you
   wouldn't otherwise say.
 - **Profanity filter:** off unless you turn it on. Masks (f\*\*\*), hides (\*\*\*\*) or removes
-  swear words everywhere the captions go. 15 of the 25 languages have a list; Chinese, Croatian,
-  Greek, Hebrew, Hindi, Japanese, Romanian, Slovak, Turkish and Ukrainian don't yet.
+  swear words everywhere the captions go. 15 of the 26 languages have a list; Arabic, Chinese,
+  Croatian, Greek, Hebrew, Hindi, Japanese, Romanian, Slovak, Turkish and Ukrainian don't yet.
 - **Pause:** nothing is captured, captioned or kept until you resume. The transcript keeps what
   was already heard.
 
