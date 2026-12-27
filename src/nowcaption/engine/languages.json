@@ -1,7 +1,22 @@
 {
  "catalogue": 5,
- "updated": "2026-12-26",
+ "updated": "2026-12-27",
  "packs": [
+  {
+   "id": "nowcaption-ar-v1",
+   "language": "ar",
+   "name": "Arabic",
+   "native": "العربية",
+   "version": 1,
+   "file": "nowcaption-ar-v1.tar.gz",
+   "bytes": 118364081,
+   "sha256": "449da0df7cde30b621882e389e8de9e297b729443734b7d7ac38dc2da2469627",
+   "unpacked_bytes": 129155880,
+   "wer_youtube": 7.65,
+   "cpu_cores": 0.063,
+   "ram_mb": 319,
+   "licence": "CC-BY-4.0"
+  },
   {
    "id": "nowcaption-zh-v3",
    "language": "zh",

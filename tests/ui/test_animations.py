@@ -240,6 +240,17 @@ class AnimationTests(unittest.TestCase):
         self.assertEqual(w.label.get_xalign(), 0.0)
         self.assertNotIn('\u200f', w.label.get_text())
 
+    def test_arabic_rows_read_from_the_right_edge(self):
+        w = self.window
+        # Arabic marks, a number and a Latin word, as the pack writes them
+        w.show_text('وصلنا في الساعة 10، ثم فتحنا YouTube؟')
+        self.assertEqual(w.label.get_xalign(), 1.0)
+        self.assertTrue(w.label.get_text().startswith('\u200f'))
+        self.assertEqual(w.caption.words, ['وصلنا', 'في', 'الساعة', '10،', 'ثم', 'فتحنا', 'YouTube؟'])
+        w.show_text('so we took the long road')
+        self.assertEqual(w.label.get_xalign(), 0.0)
+        self.assertNotIn('\u200f', w.label.get_text())
+
     def test_a_persian_word_flies_in_where_the_label_shows_it(self):
         self.effect('assemble')
         w = self.window

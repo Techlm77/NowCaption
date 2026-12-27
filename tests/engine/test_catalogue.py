@@ -12,7 +12,7 @@ from nowcaption.engine import catalogue
 from support import fake_packs
 
 LANGUAGES = {'es', 'pt', 'fr', 'de', 'it', 'ru', 'uk', 'pl', 'nl', 'sv', 'da', 'cs', 'el', 'fi', 'hu', 'ro', 'zh',
-             'sk', 'hr', 'fa', 'ja', 'he', 'tr', 'hi'}
+             'sk', 'hr', 'fa', 'ja', 'he', 'tr', 'hi', 'ar'}
 
 
 def entry(**change):
