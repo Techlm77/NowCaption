@@ -155,7 +155,7 @@ Tested on NixOS 26.05 (GNOME) on 13 December 2026. The package is
 ## In a web browser
 
 Not on Linux? [web.nowcaption.co.uk](https://web.nowcaption.co.uk/) runs the same speech models in
-Chrome, Edge or Firefox, on Windows, ChromeOS, Android or Linux, in the same 27 languages.
+Chrome, Edge or Firefox, on Windows, ChromeOS, Android or Linux, in the same 28 languages.
 
 - **Private:** captions are made on your own device, with no account, and it works offline after
   the first visit. The [privacy page](https://web.nowcaption.co.uk/privacy.html) says exactly what it downloads.
@@ -171,12 +171,12 @@ is now free for everyone. Its code is MIT licensed at
 
 ## Languages
 
-English is built in. Twenty-six more languages can be downloaded under
+English is built in. Twenty-seven more languages can be downloaded under
 **More options… → Languages**, about 120 MB each:
 
-Arabic, Chinese (Mandarin), Croatian, Czech, Danish, Dutch, Finnish, French, German, Greek, Hebrew,
-Hindi, Hungarian, Indonesian, Italian, Japanese, Persian, Polish, Portuguese, Romanian, Russian, Slovak,
-Spanish, Swedish, Turkish and Ukrainian.
+Arabic, Bulgarian, Chinese (Mandarin), Croatian, Czech, Danish, Dutch, Finnish, French, German, Greek,
+Hebrew, Hindi, Hungarian, Indonesian, Italian, Japanese, Persian, Polish, Portuguese, Romanian, Russian,
+Slovak, Spanish, Swedish, Turkish and Ukrainian.
 
 | Language | Needs | Notes |
 |---|---|---|
@@ -198,7 +198,7 @@ Every language must pass the same four checks as English before it's released: u
 words in 100 on everyday speech, under a fifth of one CPU core, under 380 MB of memory and a
 download under 150 MB. Each is trained only from freely licensed speech (CC0, CC BY or Apache-2.0).
 
-- **Being trained:** Bulgarian and Vietnamese.
+- **Being trained:** Vietnamese.
 - **Planned after that:** Catalan.
 - **To try after that:** Estonian, Latvian, Lithuanian, Slovenian and Norwegian (Bokmål).
 - **Need a different accuracy check** (counting wrong characters, like Chinese): Korean and Thai.
@@ -297,8 +297,9 @@ Changes show in the sample first, and **Apply** uses them.
   set a spelling (NVIDIA, KDE). A fix applies to everything heard after it, so pick words you
   wouldn't otherwise say.
 - **Profanity filter:** off unless you turn it on. Masks (f\*\*\*), hides (\*\*\*\*) or removes
-  swear words everywhere the captions go. 15 of the 27 languages have a list; Arabic, Chinese,
-  Croatian, Greek, Hebrew, Hindi, Indonesian, Japanese, Romanian, Slovak, Turkish and Ukrainian don't yet.
+  swear words everywhere the captions go. 15 of the 28 languages have a list; Arabic, Bulgarian,
+  Chinese, Croatian, Greek, Hebrew, Hindi, Indonesian, Japanese, Romanian, Slovak, Turkish and Ukrainian
+  don't yet.
 - **Pause:** nothing is captured, captioned or kept until you resume. The transcript keeps what
   was already heard.
 
