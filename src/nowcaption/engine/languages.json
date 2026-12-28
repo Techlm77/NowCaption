@@ -18,6 +18,21 @@
    "licence": "CC-BY-4.0"
   },
   {
+   "id": "nowcaption-bg-v1",
+   "language": "bg",
+   "name": "Bulgarian",
+   "native": "Български",
+   "version": 1,
+   "file": "nowcaption-bg-v1.tar.gz",
+   "bytes": 118329032,
+   "sha256": "5484c39f7d394ae56d2c5545d32fc76d5273bac2e2284afb98863c6d583b616a",
+   "unpacked_bytes": 129155862,
+   "wer_youtube": 9.6,
+   "cpu_cores": 0.062,
+   "ram_mb": 320,
+   "licence": "CC-BY-4.0"
+  },
+  {
    "id": "nowcaption-zh-v3",
    "language": "zh",
    "name": "Chinese (Mandarin)",
