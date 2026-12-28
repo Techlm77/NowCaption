@@ -15,7 +15,8 @@ your desktop. It is made for people who are deaf or hard of hearing.
   13.0% on everyday speech from meetings, calls, podcasts, accents and noisy recordings
   ([benchmark](benchmark/)).
 - **Light.** Runs on the CPU as speech arrives: since 1.2.2, about 7% of one CPU core for
-  non-stop speech. No GPU needed.
+  non-stop speech. No GPU needed. A Raspberry Pi 5 keeps up too, with about a fifth of one core
+  and the same accuracy as a PC ([measured](https://nowcaption.co.uk/#models-pi5)).
 
 ## Install
 
