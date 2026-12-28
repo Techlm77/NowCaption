@@ -1,6 +1,6 @@
 {
  "catalogue": 5,
- "updated": "2026-12-27",
+ "updated": "2026-12-28",
  "packs": [
   {
    "id": "nowcaption-ar-v1",
@@ -195,6 +195,21 @@
    "wer_youtube": 11.55,
    "cpu_cores": 0.177,
    "ram_mb": 315,
+   "licence": "CC-BY-4.0"
+  },
+  {
+   "id": "nowcaption-id-v1",
+   "language": "id",
+   "name": "Indonesian",
+   "native": "Bahasa Indonesia",
+   "version": 1,
+   "file": "nowcaption-id-v1.tar.gz",
+   "bytes": 118334992,
+   "sha256": "9ac296d6f66d81f21aeb6dc351491db5bae4b46e608a004f409ca2f5f9ecfdb7",
+   "unpacked_bytes": 129155262,
+   "wer_youtube": 6.71,
+   "cpu_cores": 0.062,
+   "ram_mb": 318,
    "licence": "CC-BY-4.0"
   },
   {

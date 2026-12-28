@@ -135,6 +135,19 @@ written by other speech models, none of whose weights are in the pack:
 | Transcripts | [Cohere Transcribe 2.0](https://huggingface.co/CohereLabs/cohere-transcribe-2.0) | Cohere Labs | Apache-2.0 |
 | Checking the transcripts and the language spoken | [Qwen3-ASR-1.7B](https://huggingface.co/Qwen/Qwen3-ASR-1.7B) | Qwen team | Apache-2.0 |
 
+Indonesian, which every NowCaption with language packs (1.2.5 and later) can download, also starts from
+NowCaption's Italian model and was trained on the speech below. Its transcripts were written by other
+speech models, none of whose weights are in the pack:
+
+| Used for | Data or model | By | License |
+|---|---|---|---|
+| Speech | [YODAS2](https://huggingface.co/datasets/espnet/yodas2), Indonesian videos | ESPnet / WAVLab | CC-BY-4.0, original content CC-BY-3.0 |
+| Speech | [Common Voice](https://commonvoice.mozilla.org) 28.0, Indonesian, from the [Mozilla Data Collective](https://mozilladatacollective.com) | Mozilla | CC0-1.0 |
+| Speech | [FLEURS](https://huggingface.co/datasets/google/fleurs), Indonesian training split | Google | CC-BY-4.0 |
+| Cutting videos into clips | [FireRedVAD](https://huggingface.co/FireRedTeam/FireRedVAD) | FireRedTeam | Apache-2.0 |
+| Transcripts | [Qwen3-ASR-1.7B](https://huggingface.co/Qwen/Qwen3-ASR-1.7B) | Qwen team | Apache-2.0 |
+| Checking the transcripts | [Whisper large-v3-turbo](https://huggingface.co/openai/whisper-large-v3-turbo) | OpenAI | MIT |
+
 For every language, background sound was mixed into part of the speech while training, as it was for
 English: [MUSAN](https://www.openslr.org/17) and [RIRS_NOISES](https://www.openslr.org/28), listed
 under "Speech the model was trained on" below. None of it is in the packs.
