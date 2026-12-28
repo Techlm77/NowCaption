@@ -178,6 +178,12 @@
    "name": "Arabic",
    "trained": "2026-12-27",
    "released": "2026-12-27"
+  },
+  {
+   "code": "id",
+   "name": "Indonesian",
+   "trained": "2026-12-28",
+   "released": "2026-12-28"
   }
  ]
 }
