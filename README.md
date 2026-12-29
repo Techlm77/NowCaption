@@ -194,9 +194,12 @@ as with English. It goes online only when you press **Download**, **Update** or 
 
 ### Coming next
 
-Every language must pass the same four checks as English before it's released: under 14 wrong
+Every language must pass the same checks as English before it's released: under 14 wrong
 words in 100 on everyday speech, under a fifth of one CPU core, under 380 MB of memory and a
-download under 150 MB. Each is trained only from freely licensed speech (CC0, CC BY or Apache-2.0).
+download under 150 MB. Since 29 December 2026 a new pack must also average under 25 wrong words
+in 100 on speech that people transcribed (such as FLEURS and Common Voice), and a new version must
+never do worse there than the one it replaces. Each is trained only from freely licensed speech
+(CC0, CC BY or Apache-2.0).
 
 - **Being trained:** Vietnamese and Lithuanian.
 - **Planned after that, roughly in this order:** Catalan, Korean and Thai (Korean and Thai are checked by
