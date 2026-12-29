@@ -162,6 +162,29 @@ class WritingTests(unittest.TestCase):
             start, end = follower.spans[follower.place]
             self.assertEqual(script[start:end], last)
 
+    def test_hindi_keeps_its_vowel_signs_and_viramas(self):
+        # Up to 1.2.33 its vowel signs became spaces and the NFD step dropped the virama, so the
+        # teleprompter aligned fragments: 'कैसे हैं' as क / स / ह, 'नमस्ते दोस्तों' as नमसत / द / सत
+        self.assertEqual(heard_words('कैसे हैं'), ['कैसे', 'हैं'])
+        self.assertEqual(heard_words('नमस्ते दोस्तों। आप कैसे हैं?'), ['नमस्ते', 'दोस्तों', 'आप', 'कैसे', 'हैं'])
+        self.assertNotEqual(heard_words('कैसे'), heard_words('केसे'))
+        # written in two ways: with or without the nukta, chandrabindu or anusvara
+        self.assertEqual(heard_words('ज़रूर हाँ'), heard_words('जरूर हां'))
+        self.assertEqual(heard_words('ที่นี่สวยจริงๆ'), ['ที่นี่สวยจริงๆ'], "Thai's marks stay too")
+        self.assertEqual(heard_words('Café naïve über — Ελληνικά, مُحَمَّد שָׁלוֹם việt'),
+                         ['cafe', 'naive', 'uber', 'ελληνικα', 'محمد', 'שלום', 'viet'], 'accents and other marks go')
+
+    def test_hindi_is_followed_word_by_word(self):
+        script = ('नमस्ते दोस्तों। आज मैं आपको तीन चित्रों के बारे में बताना चाहता हूँ। पहला चित्र एक पुराने घर '
+                  'की अटारी में मिला था, और किसी को नहीं पता था कि उसे किसने बनाया।')
+        follower = ScriptFollower(script)
+        self.assertEqual(len(follower), len(script.split()))
+        said = []
+        for word in script.split():
+            said.append(word.replace('ँ', 'ं'))  # the model writes हूं for हूँ
+            follower.hear(' '.join(said))
+        self.assertEqual(follower.place, len(follower) - 1)
+
     def test_places_and_characters_go_together(self):
         follower = ScriptFollower(SCRIPT)
         for place in (0, 7, len(follower) - 1):

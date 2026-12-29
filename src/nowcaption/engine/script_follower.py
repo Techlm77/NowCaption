@@ -36,19 +36,31 @@ NEXT, AHEAD, BEHIND, NEAR = 3, 14, 4, 80
 FIT_ON, FIT_NEAR, FIT_FAR = 0.34, 0.50, 0.70
 LEAST_NEAR, LEAST_FAR = 2.0, 3.8  # and how much must fit at all (in words that count 1), to jump
 STRIP = re.compile(r"[^\w\s]|_")
+# The scripts whose vowel signs and viramas are marks: the Indic ones (Devanagari to Sinhala, and the
+# Vedic signs), Thai and Lao, Tibetan, Myanmar, Khmer. There their marks are letters, not accents, and
+# stay (Hindi's कैसे is not क स, Thai's ที่ is not ท)
+LETTER_MARKS = re.compile('[\u0900-\u0dff\u0e00-\u0eff\u0f00-\u109f\u1780-\u17ff\u1cd0-\u1cff\ua8e0-\ua8ff]')
 # Letters written in two ways, by code point: Arabic's yeh, kaf, teh marbuta and alefs as Persian has
-# them; the joiners inside Persian words; German's sharp s, Russian's yo; and apostrophes, left out
+# them; the joiners inside Persian words; German's sharp s, Russian's yo; Hindi's nukta, often left
+# out (ज़रूर, जरूर), and its chandrabindu, often written as an anusvara; and apostrophes, left out
 SAME = {0x064A: 0x06CC, 0x0649: 0x06CC, 0x0643: 0x06A9, 0x0629: 0x0647, 0x0623: 0x0627, 0x0625: 0x0627,
         0x0622: 0x0627, 0x0671: 0x0627, 0x0624: 0x0648, 0x0640: None, 0x200C: ' ', 0x200D: None,
-        0x00DF: 'ss', 0x0451: 0x0435, 0x2019: None, 0x0027: None}
+        0x00DF: 'ss', 0x0451: 0x0435, 0x093C: None, 0x0901: 0x0902, 0x2019: None, 0x0027: None}
+
+
+def kept(c: str) -> bool:
+    """Whether a mark stays in plain text: a vowel sign or virama of a script that writes vowels so."""
+    return unicodedata.category(c)[0] == 'M' and LETTER_MARKS.match(c) is not None
 
 
 def plain(text: str) -> str:
-    """Text as it sounds more than as it is written: lower case, without marks or accents, and with
-    the letters Persian keyboards write in two ways made one."""
+    """Text as it sounds more than as it is written: lower case, without accents or other marks
+    (but with the vowel signs of the scripts whose vowels are marks: LETTER_MARKS), and with the
+    letters Persian keyboards write in two ways made one."""
     text = unicodedata.normalize('NFKC', text).lower().translate(SAME)
-    text = ''.join(c for c in unicodedata.normalize('NFD', text) if not unicodedata.combining(c) or c >= '\u3040')
-    return STRIP.sub(' ', unicodedata.normalize('NFC', text))
+    text = ''.join(c for c in unicodedata.normalize('NFD', text)
+                   if not unicodedata.combining(c) or c >= '\u3040' or LETTER_MARKS.match(c))
+    return STRIP.sub(lambda m: m.group() if kept(m.group()) else ' ', unicodedata.normalize('NFC', text))
 
 
 def pairs(word: str) -> list[str]:
