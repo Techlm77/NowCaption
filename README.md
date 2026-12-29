@@ -198,10 +198,10 @@ Every language must pass the same four checks as English before it's released: u
 words in 100 on everyday speech, under a fifth of one CPU core, under 380 MB of memory and a
 download under 150 MB. Each is trained only from freely licensed speech (CC0, CC BY or Apache-2.0).
 
-- **Being trained:** Vietnamese.
-- **Planned after that:** Catalan.
-- **To try after that:** Estonian, Latvian, Lithuanian, Slovenian and Norwegian (Bokmål).
-- **Need a different accuracy check** (counting wrong characters, like Chinese): Korean and Thai.
+- **Being trained:** Vietnamese and Lithuanian.
+- **Planned after that, roughly in this order:** Catalan, Korean and Thai (Korean and Thai are checked by
+  counting wrong characters, like Chinese).
+- **To try after that:** Filipino, Norwegian (Bokmål), Cantonese, Malay, Serbian, Estonian, Latvian and Slovenian.
 - **Waiting for more freely licensed recordings:** Welsh, Irish and Maltese. Recordings
   donated to [Mozilla Common Voice](https://commonvoice.mozilla.org/) help most.
 
