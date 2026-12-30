@@ -66,6 +66,7 @@ class CaptionText(Gtk.Widget):
         self.label = label
         label.set_parent(self)
         self.layout, self.rows, self.row_height, self.wrapper = None, ROWS, 0, None
+        self.lift = 0  # px of room above the top row, for marks that reach above it (Vietnamese Ỗ)
         self.tight = False  # Japanese: rows put no space around a Latin word (words.TIGHT)
         self.pitch = 0.0  # how far apart the label's lines are, px (see configure)
         self.flexible = False  # docked at a side, the compositor's height decides the rows
@@ -122,24 +123,27 @@ class CaptionText(Gtk.Widget):
         """Exactly the rows tall (flexible: at least one row). No minimum width; the label's natural
         width is this widget's natural width."""
         if orientation == Gtk.Orientation.VERTICAL:
-            height = self.rows * self.row_height
-            return self.row_height if self.flexible else height, height, -1, -1
+            height = self.rows * self.row_height + self.lift
+            return self.row_height + self.lift if self.flexible else height, height, -1, -1
         return 0, self.label.measure(orientation, -1)[1], -1, -1
 
     def do_size_allocate(self, width, height, baseline):
         """The label gets at least the size it needs, moved up by self.offset while the rows glide;
         this widget clips it."""
         width = max(width, self.label.measure(Gtk.Orientation.HORIZONTAL, -1)[0])
-        height = max(height, self.label.measure(Gtk.Orientation.VERTICAL, width)[0])
-        up = Gsk.Transform().translate(Graphene.Point().init(0, -self.offset)) if self.offset else None
+        height = max(height - self.lift, self.label.measure(Gtk.Orientation.VERTICAL, width)[0])
+        shift = self.lift - self.offset  # below the room for tall marks, and up while the rows glide
+        up = Gsk.Transform().translate(Graphene.Point().init(0, shift)) if shift else None
         self.label.allocate(width, height, -1, up)
 
     def configure(self, layout: Pango.Layout, rows: int, row_height: int, flexible: bool = False,
-                  sample: str = 'Ag') -> None:
+                  sample: str = 'Ag', lift: int = 0) -> None:
         """A new width, font or number of rows: the rows are shown at rest, wrapped afresh.
         flexible: docked at a side, where the compositor's height decides the rows. sample: text
-        as tall as a row (row_height measures it), such as 'Ag国' for Chinese captions."""
+        as tall as a row (row_height measures it), such as 'Ag国' for Chinese captions. lift: px
+        of room above the top row for marks that reach above it (Vietnamese capitals such as Ỗ)."""
         self.layout, self.rows, self.row_height, self.flexible = layout, rows, row_height, flexible
+        self.lift = lift
         # The label's lines are this far apart: a fraction of a pixel less than the whole-pixel
         # row height, as fonts go. Gliding by it ends exactly where the rows come to rest.
         one, two = (self.label.create_pango_layout(text).get_size()[1] for text in (sample, f'{sample}\n{sample}'))

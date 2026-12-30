@@ -23,7 +23,7 @@ from types import SimpleNamespace as NS
 import support.sandbox  # noqa: F401 - private XDG folders and a quiet log for this process
 from nowcaption import engine
 from nowcaption.style import PAD_Y, STATUS_MS
-from nowcaption.words import has_cjk, has_devanagari, tight
+from nowcaption.words import has_cjk, has_devanagari, has_vietnamese, tight
 
 ROOT = Path(__file__).resolve().parents[2]  # the repository
 
@@ -101,7 +101,7 @@ def load_app_methods():
                'layer_shell': Unloaded('layer_shell', 'gtk4-layer-shell is not loaded without GTK: test the '
                                        'docked window on the test display (tests/ui/test_docking.py)'),
                'PAD_Y': PAD_Y, 'STATUS_MS': STATUS_MS, 'has_cjk': has_cjk, 'has_devanagari': has_devanagari,
-               'tight': tight}
+               'has_vietnamese': has_vietnamese, 'tight': tight}
     for (name, module), methods in METHODS.items():
         path = ROOT / 'src/nowcaption' / module
         [node] = [n for n in ast.parse(path.read_text()).body if isinstance(n, ast.ClassDef) and n.name == name]

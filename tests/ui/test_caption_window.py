@@ -572,6 +572,46 @@ class RestyleTests(unittest.TestCase):
 
 
 @unittest.skipIf(nc is None, SKIP)
+class VietnameseTests(unittest.TestCase):
+    """Vietnamese capitals with two marks (Ỗ, Ẫ, Ễ) reach above a row's top in most fonts, and the
+    rows are clipped there: MỖI showed as MÔI, a different word (30 Dec 2026). From the first
+    Vietnamese caption the rows get room above them; every other language looks as before."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.app = shared_app()
+
+    def setUp(self):
+        self.app.settings.set('size', 30)
+        self.window = caption_window.CaptionWindow(self.app)
+        self.app.window = self.window
+        self.window.present()
+
+    def tearDown(self):
+        self.window.disconnect_monitors()
+        self.window.destroy()
+        self.app.window = None
+
+    def test_vietnamese_capitals_get_room_above_the_top_row(self):
+        w = self.window
+        before = w.caption_height()
+        w.show_text('Ở đây MỖI NGƯỜI đều hiểu')
+        self.assertGreater(w.lift, 0)
+        self.assertEqual(w.caption.lift, w.lift)
+        self.assertEqual(w.caption_height(), before + w.lift, 'the box grows by the room, the rows stay')
+        ink, logical = w.label.create_pango_layout('ẪỄỖ').get_pixel_extents()
+        self.assertLessEqual(logical.y - ink.y, w.lift, 'the tallest marks fit in the room')
+
+    def test_other_languages_get_no_room(self):
+        w = self.window
+        before = w.caption_height()
+        # ă and đ are not only Vietnamese: Romanian and Croatian write them too
+        for text in ('Hello there, how are you?', 'Bună ziua, Țară și Ăla', 'Đorđe i ćevapi'):
+            w.show_text(text)
+            self.assertEqual((w.lift, w.caption_height()), (0, before), text)
+
+
+@unittest.skipIf(nc is None, SKIP)
 class ChineseTests(unittest.TestCase):
     """Chinese has no spaces (1.2.6): its rows break between characters, never past the box's
     width, and read without the spaces the Captioner puts between characters."""

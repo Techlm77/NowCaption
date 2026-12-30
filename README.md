@@ -186,6 +186,7 @@ Russian, Slovak, Spanish, Swedish, Turkish, Ukrainian and Vietnamese.
 | Arabic | 1.2.16 or later | Right-to-left captions, from the right; Modern Standard Arabic and everyday online speech, written without short-vowel marks |
 | Japanese | 1.2.18 or later | Kanji and kana, in NowCaption's own Japanese font; written without spaces around numbers and English words since 1.2.19 (10月1日, Tシャツ) |
 | Hindi | 1.2.27 or later | Devanagari, in NowCaption's own Devanagari font unless the font you pick has it; English words said in Hindi are written in Devanagari too |
+| Vietnamese | 1.2.5 or later | Tone marks as Vietnamese writes them; capitals with two marks (Ỗ, Ễ) show both from 1.2.35 (earlier versions cut off the upper one) |
 
 Once a language is downloaded, right-click the captions and choose it under **Language** (up to 1.2.23:
 **Language spoken** in More options, then **Apply**). Captions switch straight away, with no restart.

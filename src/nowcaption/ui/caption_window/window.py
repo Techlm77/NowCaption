@@ -15,7 +15,7 @@ gi.require_version('Pango', '1.0')
 from gi.repository import Adw, Gdk, GLib, Gtk, Pango
 
 from ...style import BOTTOM_GAP, COLOURS, FADE_IN_MS, MIN_WIDTH, PAD_X, PAD_Y, ROWS, STATUS_MS
-from ...words import has_cjk, has_devanagari, tight
+from ...words import has_cjk, has_devanagari, has_vietnamese, tight
 from ..caption_text import CaptionText, StyledLabel
 from ..fonts import JAPANESE, chinese_first, desktop_family, devanagari_first
 from . import layer_shell, x11
@@ -63,6 +63,8 @@ class CaptionWindow(Gtk.ApplicationWindow):
         self.font_checked, self.font_hinted = -FONT_CHECK_US, False  # see check_font
         self.cjk_rows = False  # rows sized for Chinese characters too (see check_chinese)
         self.devanagari_rows = False  # and for Hindi's vowel signs above and below (see check_devanagari)
+        self.vietnamese_rows = False  # and room above the top row for Vietnamese's stacked marks (check_vietnamese)
+        self.lift = 0  # that room, px (row_lift)
         self.devanagari_now = False  # the newest captions are in Devanagari (see first_font)
         self.monitor = self.pick_monitor(self.settings.get('monitor'))
         self.box_width = self.width_for(self.monitor)
@@ -274,7 +276,7 @@ class CaptionWindow(Gtk.ApplicationWindow):
 
     def caption_height(self) -> int:
         """The caption rows' height with their padding, px."""
-        return self.rows * self.row_height + 2 * PAD_Y
+        return self.rows * self.row_height + 2 * PAD_Y + self.lift
 
     def clamp(self, x: float | None, y: float | None) -> tuple[int, int]:
         """x, y on the monitor (None: centred near the bottom), keeping the whole box on screen."""
@@ -390,7 +392,7 @@ class CaptionWindow(Gtk.ApplicationWindow):
         if not geo:
             return 20
         height = geo.height // 2 if self.edge in ('top', 'bottom') else geo.height  # a strip leaves room for windows
-        return max(1, (height - 2 * PAD_Y - self.status_height) // max(1, self.row_height))
+        return max(1, (height - 2 * PAD_Y - self.status_height - self.lift) // max(1, self.row_height))
 
     def restyle(self) -> None:
         """Apply the text size, background and text colour, and fit the box. A new background or
@@ -452,6 +454,7 @@ class CaptionWindow(Gtk.ApplicationWindow):
         before = self.fitted
         self.remember_place()
         self.row_height, self.status_height = self.font_heights()
+        self.lift = self.row_lift()
         geo = self.monitor.get_geometry() if self.monitor else None
         if self.edge in ('top', 'bottom'):
             self.box_width = self.dock_span()
@@ -460,7 +463,7 @@ class CaptionWindow(Gtk.ApplicationWindow):
             width = self.settings.get('dock_width')
             widest = int(geo.width * 0.6) if geo else 2000
             self.box_width = max(MIN_WIDTH, min(width, widest)) if width > 0 else self.dock_width_for(self.monitor)
-            self.rows = max(1, (self.dock_span() - 2 * PAD_Y) // max(1, self.row_height))
+            self.rows = max(1, (self.dock_span() - 2 * PAD_Y - self.lift) // max(1, self.row_height))
         else:  # a size the user dragged to, kept within the current screen
             width = self.settings.get('width')
             if width > 0:
@@ -498,7 +501,7 @@ class CaptionWindow(Gtk.ApplicationWindow):
         across = self.edge in ('top', 'bottom')
         self.caption.set_size_request(-1 if across else self.box_width - 2 * PAD_X, -1)
         self.caption.configure(self.layout, self.rows, self.row_height, flexible=self.edge in ('left', 'right'),
-                               sample=self.row_sample())
+                               sample=self.row_sample(), lift=self.lift)
         self.status_label.set_size_request(-1 if self.edge else self.box_width, -1)
         self.stage.fill = bool(self.edge)
         if self.edge:  # let the strip shrink with the box too, not only grow
@@ -518,7 +521,24 @@ class CaptionWindow(Gtk.ApplicationWindow):
             self.check_chinese(text)
         elif has_devanagari(text):
             self.check_devanagari(text)
+        elif has_vietnamese(text) and not self.vietnamese_rows:
+            self.check_vietnamese()
         return False
+
+    def check_vietnamese(self) -> None:
+        """Vietnamese captions: a capital with two marks (Ỗ, Ẫ, Ễ) reaches above a row's top in
+        most fonts, and the rows are clipped there, so MỖI showed as MÔI. From the first such
+        caption, the rows get room above them (row_lift)."""
+        self.vietnamese_rows = True
+        self.fit()
+
+    def row_lift(self) -> int:
+        """Px of room above the top row: how far the marks of Vietnamese's tallest capitals reach
+        above a row in the caption font, and a pixel for smoothing; 0 until Vietnamese is shown."""
+        if not self.vietnamese_rows:
+            return 0
+        ink, logical = self.label.create_pango_layout('ẪỄỖẴẨỂỔẲ').get_pixel_extents()
+        return max(0, logical.y - ink.y + 1)
 
     def check_chinese(self, text: str) -> None:
         """Chinese captions: NowCaption's own font for them (chinese_font), rows as tall as

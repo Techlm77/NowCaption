@@ -133,7 +133,7 @@ class Pointer:
         rows = win.rows
         if 'n' in edges or 's' in edges:
             height = bottom - top + (dy if 's' in edges else -dy)
-            rows = max(1, min(round((height - 2 * PAD_Y) / max(1, win.row_height)), win.max_rows()))
+            rows = max(1, min(round((height - 2 * PAD_Y - win.lift) / max(1, win.row_height)), win.max_rows()))
         width = int(right - left)
         if (width, rows) != (win.box_width, win.rows):
             win.box_width, win.rows = width, rows
@@ -151,7 +151,7 @@ class Pointer:
         w, h = win.get_width(), win.get_height()
         if win.edge in ('top', 'bottom'):
             height = y if win.edge == 'top' else h - y
-            rows = max(1, min(round((height - 2 * PAD_Y) / max(1, win.row_height)), win.max_rows()))
+            rows = max(1, min(round((height - 2 * PAD_Y - win.lift) / max(1, win.row_height)), win.max_rows()))
             if rows != win.rows:
                 win.rows = rows
                 win.relayout()

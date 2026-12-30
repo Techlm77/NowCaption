@@ -38,6 +38,9 @@ _BOUNDARY = re.compile(rf'(?<=[^\s{CJK_OPEN}{_ASCII_OPEN}])(?=[{CJK}{CJK_OPEN}])
 _CJK_CHAR = re.compile(f'[{CJK}]')
 DEVANAGARI = '\u0900-\u097f\u1cd0-\u1cff\ua8e0-\ua8ff'  # Devanagari (Hindi), Vedic Extensions, Devanagari Extended
 _DEVANAGARI_CHAR = re.compile(f'[{DEVANAGARI}]')
+# Letters only Vietnamese writes: the precomposed letters with a tone mark (Latin Extended Additional, ầ ỗ ữ),
+# and ơ ư. Not ă or đ, which Romanian and Croatian write too.
+_VIETNAMESE_CHAR = re.compile('[\u1ea0-\u1ef9\u01a0\u01a1\u01af\u01b0]')
 _LATIN = re.compile(r'[^\W_]', re.ASCII)  # letters and digits
 # Languages written with no space either side of Latin letters and digits: Japanese runs them on with
 # its own characters ("10月1日", "Tシャツ", "OKです"), where Chinese keeps one ("看 YouTube 视频").
@@ -60,6 +63,11 @@ def has_cjk(text: str) -> bool:
 def has_devanagari(text: str) -> bool:
     """Whether text has a Devanagari letter or sign in it (Hindi's script)."""
     return _DEVANAGARI_CHAR.search(text) is not None
+
+
+def has_vietnamese(text: str) -> bool:
+    """Whether text has a letter only Vietnamese writes (a tone-marked letter such as ỗ, or ơ, ư)."""
+    return _VIETNAMESE_CHAR.search(text) is not None
 
 
 def right_to_left(text: str) -> bool:
