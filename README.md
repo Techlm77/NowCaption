@@ -155,7 +155,7 @@ Tested on NixOS 26.05 (GNOME) on 13 December 2026. The package is
 ## In a web browser
 
 Not on Linux? [web.nowcaption.co.uk](https://web.nowcaption.co.uk/) runs the same speech models in
-Chrome, Edge or Firefox, on Windows, ChromeOS, Android or Linux, in the same 28 languages.
+Chrome, Edge or Firefox, on Windows, ChromeOS, Android or Linux, in the same 29 languages.
 
 - **Private:** captions are made on your own device, with no account, and it works offline after
   the first visit. The [privacy page](https://web.nowcaption.co.uk/privacy.html) says exactly what it downloads.
@@ -171,12 +171,12 @@ is now free for everyone. Its code is MIT licensed at
 
 ## Languages
 
-English is built in. Twenty-seven more languages can be downloaded under
+English is built in. Twenty-eight more languages can be downloaded under
 **More options… → Languages**, about 120 MB each:
 
 Arabic, Bulgarian, Chinese (Mandarin), Croatian, Czech, Danish, Dutch, Finnish, French, German, Greek,
-Hebrew, Hindi, Hungarian, Indonesian, Italian, Japanese, Persian, Polish, Portuguese, Romanian, Russian,
-Slovak, Spanish, Swedish, Turkish and Ukrainian.
+Hebrew, Hindi, Hungarian, Indonesian, Italian, Japanese, Lithuanian, Persian, Polish, Portuguese, Romanian,
+Russian, Slovak, Spanish, Swedish, Turkish and Ukrainian.
 
 | Language | Needs | Notes |
 |---|---|---|
@@ -201,7 +201,7 @@ in 100 on speech that people transcribed (such as FLEURS and Common Voice), and 
 never do worse there than the one it replaces. Each is trained only from freely licensed speech
 (CC0, CC BY or Apache-2.0).
 
-- **Being trained:** Vietnamese and Lithuanian.
+- **Being trained:** Vietnamese.
 - **Planned after that, roughly in this order:** Catalan, Korean and Thai (Korean and Thai are checked by
   counting wrong characters, like Chinese).
 - **To try after that:** Filipino, Norwegian (Bokmål), Cantonese, Malay, Serbian, Estonian, Latvian and Slovenian.
@@ -300,9 +300,9 @@ Changes show in the sample first, and **Apply** uses them.
   set a spelling (NVIDIA, KDE). A fix applies to everything heard after it, so pick words you
   wouldn't otherwise say.
 - **Profanity filter:** off unless you turn it on. Masks (f\*\*\*), hides (\*\*\*\*) or removes
-  swear words everywhere the captions go. 15 of the 28 languages have a list; Arabic, Bulgarian,
-  Chinese, Croatian, Greek, Hebrew, Hindi, Indonesian, Japanese, Romanian, Slovak, Turkish and Ukrainian
-  don't yet.
+  swear words everywhere the captions go. 15 of the 29 languages have a list; Arabic, Bulgarian,
+  Chinese, Croatian, Greek, Hebrew, Hindi, Indonesian, Japanese, Lithuanian, Romanian, Slovak, Turkish and
+  Ukrainian don't yet.
 - **Pause:** nothing is captured, captioned or kept until you resume. The transcript keeps what
   was already heard.
 
@@ -318,7 +318,9 @@ Changes show in the sample first, and **Apply** uses them.
   MKV, MP3 and others), or drop it on the window, and save its subtitles as SRT or WebVTT. It isn't
   played, and it never leaves your computer. An hour of English takes about 4 minutes on one
   processor core, or about a minute with **Turbo**, which uses up to 6 cores (measured on a Ryzen 7);
-  leave Turbo off while you play a game.
+  leave Turbo off while you play a game. The subtitles come from the same live models as the captions, so
+  they're about as accurate as live captions: good for following a video, not a finished transcript.
+  Check them before you share them.
 - **From your file manager** (from 1.2.24): right-click a file, then **Open with**, and choose
   NowCaption from the list of other apps. A video or sound file opens in Subtitles from a file, and a
   text file (TXT or Markdown) in the teleprompter. Most file managers then keep NowCaption in that

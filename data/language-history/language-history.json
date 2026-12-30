@@ -190,6 +190,12 @@
    "name": "Bulgarian",
    "trained": "2026-12-28",
    "released": "2026-12-28"
+  },
+  {
+   "code": "lt",
+   "name": "Lithuanian",
+   "trained": "2026-12-29",
+   "released": "2026-12-30"
   }
  ]
 }
