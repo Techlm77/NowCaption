@@ -421,6 +421,21 @@
    "cpu_cores": 0.174,
    "ram_mb": 313,
    "licence": "CC-BY-4.0"
+  },
+  {
+   "id": "nowcaption-vi-v1",
+   "language": "vi",
+   "name": "Vietnamese",
+   "native": "Tiếng Việt",
+   "version": 1,
+   "file": "nowcaption-vi-v1.tar.gz",
+   "bytes": 118349634,
+   "sha256": "424ffc7005e58754e6edc5ac5ad650908b2676101d443c602ac36a4a5eec9309",
+   "unpacked_bytes": 129158120,
+   "wer_youtube": 5.81,
+   "cpu_cores": 0.063,
+   "ram_mb": 322,
+   "licence": "CC-BY-4.0"
   }
  ]
 }
