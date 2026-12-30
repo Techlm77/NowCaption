@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import bisect
 import logging
+import os
 import re
 from collections.abc import Callable
 
@@ -19,6 +20,33 @@ from ..engine import history_title, session_heading
 from ..words import has_cjk, has_devanagari
 from .fonts import DEVANAGARI_FAMILY, JAPANESE_FAMILY, chinese_families, line_family
 from .screen_fit import fit_height
+
+_A11Y_BUS: bool | None = None
+
+
+def accessibility_bus() -> bool:
+    """Whether there is an accessibility bus for Gtk.Accessible.announce() to speak on. Without one
+    (no at-spi2-core, as on the test runner), GTK's announce() crashes the whole program: GTK 4.14
+    there and 4.24 here, 30 Dec 2026. Looked for where GTK looks: AT_SPI_BUS_ADDRESS, or org.a11y.Bus
+    on the session bus, running or startable. Asked once; GTK_A11Y=none means none."""
+    global _A11Y_BUS
+    if _A11Y_BUS is None:
+        if os.environ.get('GTK_A11Y') == 'none':
+            _A11Y_BUS = False
+        elif os.environ.get('AT_SPI_BUS_ADDRESS'):
+            _A11Y_BUS = True
+        else:
+            try:
+                bus = Gio.bus_get_sync(Gio.BusType.SESSION)
+
+                def ask(method, args):
+                    return bus.call_sync('org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.freedesktop.DBus',
+                                         method, args, None, Gio.DBusCallFlags.NONE, 1000, None).unpack()[0]
+                _A11Y_BUS = bool(ask('NameHasOwner', GLib.Variant('(s)', ('org.a11y.Bus',)))
+                                 or 'org.a11y.Bus' in ask('ListActivatableNames', None))
+            except GLib.Error:
+                _A11Y_BUS = False
+    return _A11Y_BUS
 
 LOG = logging.getLogger(__name__)
 
@@ -315,7 +343,7 @@ class TranscriptWindow(Adw.Window):
         first = not self.pill.get_visible()
         self.pill.set_visible(True)
         now = GLib.get_monotonic_time() / 1e6
-        if (first or now - self.announced >= 30) and hasattr(self, 'announce'):  # GTK 4.14 and later
+        if (first or now - self.announced >= 30) and hasattr(self, 'announce') and accessibility_bus():  # GTK 4.14+
             self.announce(f'{lines} below', Gtk.AccessibleAnnouncementPriority.MEDIUM)
             self.announced = now
 

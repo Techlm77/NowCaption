@@ -430,6 +430,23 @@ class UnreadPillTests(unittest.TestCase):
         self.assertFalse(w.pill.get_visible())
         self.assertEqual(w.unread, 0)
 
+    def test_it_is_announced_only_where_there_is_an_accessibility_bus(self):
+        """GTK's announce() crashes the program when no accessibility bus is there (30 Dec 2026)."""
+        w = self.window
+        for there, said in ((False, 0), (True, 1)):
+            heard = []
+            with patch.object(transcript_window, 'accessibility_bus', lambda there=there: there), \
+                    patch.object(type(w), 'announce', lambda self, text, priority, heard=heard: heard.append(text),
+                                 create=True):
+                w.clear_unread()
+                self.scrolled_up()
+                w.apply(self.lines(82))
+                settle()
+                self.assertTrue(w.pill.get_visible())
+                self.assertEqual(len(heard), said, f'bus there: {there}')
+            w.apply('')
+            settle()
+
     def test_clearing_the_session_clears_it(self):
         w = self.window
         self.scrolled_up()
