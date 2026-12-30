@@ -354,7 +354,7 @@ class TranscriptFixTests(unittest.TestCase):
 @unittest.skipIf(nc is None, SKIP)
 class UnreadPillTests(unittest.TestCase):
     """#24: while the reader is scrolled up, new lines arrive out of sight, and a deaf reader cannot hear
-    that someone has started talking again. A "+N new — Jump to end" pill counts them; it never moves the
+    that someone has started talking again. A "3 new lines" button with a down arrow counts them; it never moves the
     view, and goes when the reader reaches the end or clicks it."""
 
     @classmethod
@@ -400,13 +400,13 @@ class UnreadPillTests(unittest.TestCase):
         w.apply(self.lines(81))
         settle()
         self.assertTrue(w.pill.get_visible())
-        self.assertEqual(w.pill.get_label(), '+1 new — Jump to end')
+        self.assertEqual(w.pill_content.get_label(), '1 new line')
         w.apply(self.lines(83))
         settle()
-        self.assertEqual(w.pill.get_label(), '+3 new — Jump to end')
+        self.assertEqual(w.pill_content.get_label(), '3 new lines')
         w.apply(self.lines(83, last='Changed'))  # the newest line was refined: not a new line
         settle()
-        self.assertEqual(w.pill.get_label(), '+3 new — Jump to end')
+        self.assertEqual(w.pill_content.get_label(), '3 new lines')
         self.assertEqual(adjustment.get_value(), 0, 'the place being read does not move')
         self.assertFalse(w.pill.has_focus(), 'the pill does not take the focus')
 

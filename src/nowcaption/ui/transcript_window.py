@@ -83,7 +83,7 @@ class TranscriptWindow(Adw.Window):
     Earlier sessions come from the history folder; this one is fetched again from the recognition
     worker shortly after each caption, and only its changed lines are replaced, so a selection or
     the place being read stays put. The view follows new lines only while it is at the end; while it
-    is scrolled up, a "+N new — Jump to end" pill counts the lines that came in out of sight (#24)."""
+    is scrolled up, a "3 new lines" button with a down arrow counts the lines that came in out of sight (#24)."""
 
     REFRESH_MS = 500
 
@@ -121,8 +121,10 @@ class TranscriptWindow(Adw.Window):
         # that someone has started talking again. The pill never moves the view or takes the focus; it goes at the
         # end, or when it is clicked.
         self.unread, self.announced = 0, 0.0
-        self.pill = Gtk.Button(halign=Gtk.Align.CENTER, valign=Gtk.Align.END, margin_bottom=18, visible=False,
-                               css_classes=['pill', 'suggested-action'], tooltip_text='Go to the newest line')
+        self.pill_content = Adw.ButtonContent(icon_name='go-down-symbolic')  # the arrow, then "3 new lines"
+        self.pill = Gtk.Button(child=self.pill_content, halign=Gtk.Align.CENTER, valign=Gtk.Align.END, margin_bottom=18,
+                               visible=False, css_classes=['pill', 'suggested-action'],
+                               tooltip_text='Go to the newest line')
         self.connect_to(self.pill, 'clicked', lambda b: self.jump_to_end())
         overlay = Gtk.Overlay(child=self.stack)
         overlay.add_overlay(self.pill)
@@ -338,8 +340,8 @@ class TranscriptWindow(Adw.Window):
         reader (when the pill appears, then at most every 30 s), without moving the view or the focus."""
         self.unread += n
         lines = f"{self.unread} new {'line' if self.unread == 1 else 'lines'}"
-        self.pill.set_label(f'+{self.unread} new — Jump to end')
-        self.pill.update_property([Gtk.AccessibleProperty.LABEL], [f'{lines}. Jump to the end'])
+        self.pill_content.set_label(lines)
+        self.pill.update_property([Gtk.AccessibleProperty.LABEL], [f'{lines}. Go to the newest line'])
         first = not self.pill.get_visible()
         self.pill.set_visible(True)
         now = GLib.get_monotonic_time() / 1e6

@@ -71,10 +71,17 @@
     <color type="primary" scheme_preference="dark">#7a5214</color>
   </branding>
   <releases>
+    <release version="1.2.37" date="2026-12-30">
+      <description>
+        <p>
+          The transcript's new-lines button now shows a down arrow and a plain count, such as "3 new lines".
+        </p>
+      </description>
+    </release>
     <release version="1.2.36" date="2026-12-30">
       <description>
         <p>
-          A fix for 1.2.35: on a desktop without an accessibility bus, NowCaption could close when the transcript's new "+N new — Jump to end" button first appeared.
+          A fix for 1.2.35: on a desktop without an accessibility bus, NowCaption could close when the transcript's new-lines button first appeared.
         </p>
         <ul>
           <li>The button is now only announced to screen readers where an accessibility bus is there to announce it on; it shows either way</li>
@@ -90,7 +97,7 @@
           <li>Download Vietnamese in More options, under Languages</li>
           <li>About 6 words in 100 wrong on everyday Vietnamese speech</li>
           <li>Capitals with two marks, such as Ỗ and Ễ, now show both marks at the top of the captions</li>
-          <li>While you scroll up in the transcript, a "+N new — Jump to end" button counts the lines that came in, without moving what you are reading</li>
+          <li>While you scroll up in the transcript, a button at the bottom counts the lines that came in, without moving what you are reading</li>
         </ul>
       </description>
     </release>
