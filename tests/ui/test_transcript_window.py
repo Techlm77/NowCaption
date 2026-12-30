@@ -6,7 +6,7 @@ or audio pipeline are started.
 
 TranscriptWindowTests come from the first window tests, TranscriptFixTests from 1.1.16,
 TranscriptScreenTests from the distro test lab's laptop screens, and SaveMenuTests from the
-subtitles feature (2026-12-12).
+subtitles feature (2026-12-12), and UnreadPillTests from #24 (2026-12-30).
 """
 import gc
 import re
@@ -349,6 +349,95 @@ class TranscriptFixTests(unittest.TestCase):
         self.assertEqual(self.caret(), self.offset(w.matches[1][0]))
         w.step(1)
         self.assertEqual(self.caret(), self.offset(w.matches[0][0]))
+
+
+@unittest.skipIf(nc is None, SKIP)
+class UnreadPillTests(unittest.TestCase):
+    """#24: while the reader is scrolled up, new lines arrive out of sight, and a deaf reader cannot hear
+    that someone has started talking again. A "+N new — Jump to end" pill counts them; it never moves the
+    view, and goes when the reader reaches the end or clicks it."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.app = shared_app()
+
+    def setUp(self):
+        self.app.settings.set('history', False)
+        self.window = transcript_window.TranscriptWindow(self.app)
+        self.addCleanup(self.window.destroy)
+        self.window.set_default_size(680, 400)
+        self.window.present()
+        settle()
+
+    def lines(self, n, last='Line'):
+        return '\n'.join(f'[14:{i // 60:02d}:{i % 60:02d}] {last if i == n - 1 else "Line"} {i}' for i in range(n))
+
+    def scrolled_up(self):
+        w = self.window
+        w.apply(self.lines(80))
+        settle()
+        w.scroll_to_end()
+        settle()
+        adjustment = w.scroller.get_vadjustment()
+        adjustment.set_value(0)
+        settle()
+        self.assertFalse(w.at_end(), 'the test needs more lines than the window shows')
+        return adjustment
+
+    def test_no_pill_while_the_view_follows_the_end(self):
+        w = self.window
+        w.apply(self.lines(80))
+        settle()
+        w.scroll_to_end()
+        settle()
+        w.apply(self.lines(82))
+        settle()
+        self.assertFalse(w.pill.get_visible())
+
+    def test_lines_arriving_out_of_sight_are_counted_and_the_view_stays_put(self):
+        w = self.window
+        adjustment = self.scrolled_up()
+        w.apply(self.lines(81))
+        settle()
+        self.assertTrue(w.pill.get_visible())
+        self.assertEqual(w.pill.get_label(), '+1 new — Jump to end')
+        w.apply(self.lines(83))
+        settle()
+        self.assertEqual(w.pill.get_label(), '+3 new — Jump to end')
+        w.apply(self.lines(83, last='Changed'))  # the newest line was refined: not a new line
+        settle()
+        self.assertEqual(w.pill.get_label(), '+3 new — Jump to end')
+        self.assertEqual(adjustment.get_value(), 0, 'the place being read does not move')
+        self.assertFalse(w.pill.has_focus(), 'the pill does not take the focus')
+
+    def test_clicking_the_pill_goes_to_the_end_and_it_goes(self):
+        w = self.window
+        self.scrolled_up()
+        w.apply(self.lines(82))
+        settle()
+        w.pill.emit('clicked')
+        settle()
+        self.assertFalse(w.pill.get_visible())
+        self.assertTrue(w.at_end())
+
+    def test_scrolling_back_to_the_end_clears_it(self):
+        w = self.window
+        adjustment = self.scrolled_up()
+        w.apply(self.lines(82))
+        settle()
+        adjustment.set_value(adjustment.get_upper() - adjustment.get_page_size())
+        settle()
+        self.assertFalse(w.pill.get_visible())
+        self.assertEqual(w.unread, 0)
+
+    def test_clearing_the_session_clears_it(self):
+        w = self.window
+        self.scrolled_up()
+        w.apply(self.lines(82))
+        settle()
+        w.apply('')
+        settle()
+        self.assertFalse(w.pill.get_visible())
 
 
 @unittest.skipIf(nc is None, SKIP)

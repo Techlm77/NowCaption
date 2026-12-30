@@ -54,7 +54,8 @@ class TranscriptWindow(Adw.Window):
     of it, find words (Ctrl+F), save it as text or a session as subtitles, or delete the history.
     Earlier sessions come from the history folder; this one is fetched again from the recognition
     worker shortly after each caption, and only its changed lines are replaced, so a selection or
-    the place being read stays put. The view follows new lines only while it is at the end."""
+    the place being read stays put. The view follows new lines only while it is at the end; while it
+    is scrolled up, a "+N new — Jump to end" pill counts the lines that came in out of sight (#24)."""
 
     REFRESH_MS = 500
 
@@ -88,7 +89,17 @@ class TranscriptWindow(Adw.Window):
         self.stack.add_named(Adw.StatusPage(icon_name='format-justify-left-symbolic', title='No captions yet',
                                             description='Each line appears here once it is finished.'), 'empty')
         self.stack.add_named(self.scroller, 'text')
-        self.toasts = Adw.ToastOverlay(child=self.stack)
+        # Lines that came in while the view was scrolled up (#24): a deaf reader re-reading something can't hear
+        # that someone has started talking again. The pill never moves the view or takes the focus; it goes at the
+        # end, or when it is clicked.
+        self.unread, self.announced = 0, 0.0
+        self.pill = Gtk.Button(halign=Gtk.Align.CENTER, valign=Gtk.Align.END, margin_bottom=18, visible=False,
+                               css_classes=['pill', 'suggested-action'], tooltip_text='Go to the newest line')
+        self.connect_to(self.pill, 'clicked', lambda b: self.jump_to_end())
+        overlay = Gtk.Overlay(child=self.stack)
+        overlay.add_overlay(self.pill)
+        self.toasts = Adw.ToastOverlay(child=overlay)
+        self.connect_to(self.scroller.get_vadjustment(), 'value-changed', lambda a: self.clear_unread_at_end())
 
         self.entry = Gtk.SearchEntry(placeholder_text='Find in transcript', hexpand=True)
         self.count = Gtk.Label(css_classes=['dim-label', 'numeric'])
@@ -222,6 +233,7 @@ class TranscriptWindow(Adw.Window):
         self.fill_save_menu([started for started, _ in earlier])
         self.current = self.buffer.create_mark(None, self.buffer.get_end_iter(), True)  # stays before this session
         self.block = []
+        self.clear_unread()
         self.actions.lookup_action('save-subtitles').set_enabled(False)
         self.find(keep=True)  # the old matches went with the text
         self.show_title()
@@ -276,6 +288,7 @@ class TranscriptWindow(Adw.Window):
         if same == len(block) == len(self.block):
             return
         follow = self.at_end()
+        new = max(0, len(lines) - max(0, len(self.block) - 1))  # lines added at the end (the heading is not one)
         start = self.buffer.get_iter_at_mark(self.current).get_offset()
         start += sum(len(line) + 1 for line in self.block[:same])
         self.buffer.delete(self.buffer.get_iter_at_offset(start), self.buffer.get_end_iter())
@@ -285,8 +298,39 @@ class TranscriptWindow(Adw.Window):
         self.show_page()
         if self.entry.get_text():
             self.find(keep=True, since=start)
-        if follow:
+        if not block:
+            self.clear_unread()  # Clear: this session's lines are gone
+        elif follow:
             GLib.idle_add(self.scroll_to_end)
+        elif new:
+            self.add_unread(new)
+
+    def add_unread(self, n: int) -> None:
+        """n lines came in while the view is scrolled up: count them on the pill, and tell a screen
+        reader (when the pill appears, then at most every 30 s), without moving the view or the focus."""
+        self.unread += n
+        lines = f"{self.unread} new {'line' if self.unread == 1 else 'lines'}"
+        self.pill.set_label(f'+{self.unread} new — Jump to end')
+        self.pill.update_property([Gtk.AccessibleProperty.LABEL], [f'{lines}. Jump to the end'])
+        first = not self.pill.get_visible()
+        self.pill.set_visible(True)
+        now = GLib.get_monotonic_time() / 1e6
+        if (first or now - self.announced >= 30) and hasattr(self, 'announce'):  # GTK 4.14 and later
+            self.announce(f'{lines} below', Gtk.AccessibleAnnouncementPriority.MEDIUM)
+            self.announced = now
+
+    def clear_unread(self) -> None:
+        self.unread = 0
+        self.pill.set_visible(False)
+
+    def clear_unread_at_end(self) -> None:
+        """The reader scrolled back to the end: the new lines are in sight, so the pill goes."""
+        if self.unread and self.at_end():
+            self.clear_unread()
+
+    def jump_to_end(self) -> None:
+        self.clear_unread()
+        self.scroll_to_end()
 
     def at_end(self) -> bool:
         """Whether the view is scrolled to the end, give or take 24 px."""
