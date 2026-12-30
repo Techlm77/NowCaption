@@ -11,6 +11,14 @@ contain the models and libraries below, each under its own license.
 | Punctuation and capital letters: `sherpa-onnx-online-punct-en-2024-08-06` | [Edge-Punct-Casing](https://github.com/frankyoujian/Edge-Punct-Casing) by frankyoujian, packaged by k2-fsa | Apache-2.0 |
 | Sound model (sound labels such as [Laughter]): `nowcaption-sound-ced-tiny-v2` | CED-Tiny by Heinrich Dinkel, Yongqing Wang, Zhiyong Yan, Junbo Zhang, Yujun Wang (Xiaomi), https://huggingface.co/mispeech/ced-tiny, converted to ONNX by NowCaption | Apache-2.0 |
 
+Every NowCaption speech model, English and every language pack, builds on NVIDIA's
+[stt_en_fastconformer_hybrid_large_streaming_multi](https://huggingface.co/nvidia/stt_en_fastconformer_hybrid_large_streaming_multi),
+which NVIDIA releases under CC-BY-4.0. NVIDIA trained it on its NeMo ASRSET collection, which includes
+openly licensed speech and also corpora that are not (Fisher, Switchboard and WSJ, from the Linguistic
+Data Consortium). NowCaption's own training adds only openly licensed speech; English v2 to v4 and the
+packs made before 26 December 2026 also mixed in all of MUSAN (see below), the packs made since then
+only its CC0, CC-BY and public-domain files.
+
 The speech model is NowCaption's fourth fine-tune. Version 2 was trained with the text NVIDIA's
 Parakeet TDT 0.6B v2 (CC-BY-4.0) heard in each recording; version 3 continued from it on the
 recordings below with their own transcripts, or NVIDIA's Granary labels (CC-BY-4.0) for the
