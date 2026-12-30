@@ -82,8 +82,9 @@ class TranscriptWindow(Adw.Window):
     of it, find words (Ctrl+F), save it as text or a session as subtitles, or delete the history.
     Earlier sessions come from the history folder; this one is fetched again from the recognition
     worker shortly after each caption, and only its changed lines are replaced, so a selection or
-    the place being read stays put. The view follows new lines only while it is at the end; while it
-    is scrolled up, a "3 new lines" button with a down arrow counts the lines that came in out of sight (#24)."""
+    the place being read stays put. The view follows new lines while it is at the end, and goes on
+    following them as the window is resized or the text wraps again; once the reader scrolls up, a
+    "3 new lines" button with a down arrow counts the lines that came in out of sight (#24)."""
 
     REFRESH_MS = 500
 
@@ -121,6 +122,11 @@ class TranscriptWindow(Adw.Window):
         # that someone has started talking again. The pill never moves the view or takes the focus; it goes at the
         # end, or when it is clicked.
         self.unread, self.announced = 0, 0.0
+        # Whether the view follows the end. Only the reader scrolling up stops it: a desktop sizing the window as
+        # it opens, or the text wrapping again, moves the end away from a view that was following it (1.2.37
+        # showed "1 new line" as the transcript opened). seen is (value, (upper, page size)) as last seen.
+        self.following, self.relayout, self.follow_id = True, False, None
+        self.seen = (0.0, (0.0, 0.0))
         self.pill_content = Adw.ButtonContent(icon_name='go-down-symbolic')  # the arrow, then "3 new lines"
         self.pill = Gtk.Button(child=self.pill_content, halign=Gtk.Align.CENTER, valign=Gtk.Align.END, margin_bottom=18,
                                visible=False, css_classes=['pill', 'suggested-action'],
@@ -129,7 +135,8 @@ class TranscriptWindow(Adw.Window):
         overlay = Gtk.Overlay(child=self.stack)
         overlay.add_overlay(self.pill)
         self.toasts = Adw.ToastOverlay(child=overlay)
-        self.connect_to(self.scroller.get_vadjustment(), 'value-changed', lambda a: self.clear_unread_at_end())
+        self.connect_to(self.scroller.get_vadjustment(), 'value-changed', lambda a: self.scrolled())
+        self.connect_to(self.scroller.get_vadjustment(), 'changed', lambda a: self.relaid())
 
         self.entry = Gtk.SearchEntry(placeholder_text='Find in transcript', hexpand=True)
         self.count = Gtk.Label(css_classes=['dim-label', 'numeric'])
@@ -234,6 +241,9 @@ class TranscriptWindow(Adw.Window):
         if self.refresh_id is not None:
             GLib.source_remove(self.refresh_id)
             self.refresh_id = None
+        if self.follow_id is not None:
+            GLib.source_remove(self.follow_id)
+            self.follow_id = None
         self.matches, self.match = [], -1
         GLib.idle_add(self.buffer.set_text, '')  # after the window has gone, or its view starts scrolling as it closes
         return False
@@ -264,6 +274,7 @@ class TranscriptWindow(Adw.Window):
         self.current = self.buffer.create_mark(None, self.buffer.get_end_iter(), True)  # stays before this session
         self.block = []
         self.clear_unread()
+        self.following = True  # opened, or the history deleted: at the end of what is there
         self.actions.lookup_action('save-subtitles').set_enabled(False)
         self.find(keep=True)  # the old matches went with the text
         self.show_title()
@@ -317,7 +328,7 @@ class TranscriptWindow(Adw.Window):
             same += 1
         if same == len(block) == len(self.block):
             return
-        follow = self.at_end()
+        follow = self.following or self.at_end()
         new = max(0, len(lines) - max(0, len(self.block) - 1))  # lines added at the end (the heading is not one)
         start = self.buffer.get_iter_at_mark(self.current).get_offset()
         start += sum(len(line) + 1 for line in self.block[:same])
@@ -353,13 +364,46 @@ class TranscriptWindow(Adw.Window):
         self.unread = 0
         self.pill.set_visible(False)
 
-    def clear_unread_at_end(self) -> None:
-        """The reader scrolled back to the end: the new lines are in sight, so the pill goes."""
-        if self.unread and self.at_end():
-            self.clear_unread()
+    def scrolled(self) -> None:
+        """The view moved. At the end, it follows new lines again, and the pill goes as they are in sight.
+        Moved up by the reader, it stays where it is as lines come in. Moved as the text's height or the
+        view's changed (relaid), it follows the end as before."""
+        adjustment = self.scroller.get_vadjustment()
+        value, measures = adjustment.get_value(), (adjustment.get_upper(), adjustment.get_page_size())
+        last_value, last_measures = self.seen
+        self.seen = (value, measures)
+        if self.at_end():
+            self.following = True
+            if self.unread:
+                self.clear_unread()
+        elif value < last_value and measures == last_measures and not self.relayout:
+            self.following = False
+
+    def relaid(self) -> None:
+        """The text's height or the view's changed: lines came in, the window was resized, or the text
+        wrapped again. A view that was following the end goes back to it once the layout has settled."""
+        self.relayout = True
+        self.seen = (self.seen[0], (self.scroller.get_vadjustment().get_upper(),
+                                    self.scroller.get_vadjustment().get_page_size()))
+        if self.follow_id is None:
+            self.follow_id = GLib.idle_add(self.settled)
+
+    def settled(self) -> bool:
+        """After a change of layout: back to the end, if the view was following it; and a view the end has
+        come to (the text got shorter, or all fits) follows it from now on. False, so it runs once as an
+        idle callback."""
+        self.follow_id, self.relayout = None, False
+        if self.at_end():
+            self.following = True
+            if self.unread:
+                self.clear_unread()
+        elif self.following:
+            self.scroll_to_end()
+        return False
 
     def jump_to_end(self) -> None:
         self.clear_unread()
+        self.following = True
         self.scroll_to_end()
 
     def at_end(self) -> bool:

@@ -71,6 +71,13 @@
     <color type="primary" scheme_preference="dark">#7a5214</color>
   </branding>
   <releases>
+    <release version="1.2.38" date="2026-12-30">
+      <description>
+        <p>
+          The transcript now opens at its newest line and stays there as the window is resized. In 1.2.37 it could open one line short, with the new-lines button showing although nothing had been scrolled.
+        </p>
+      </description>
+    </release>
     <release version="1.2.37" date="2026-12-30">
       <description>
         <p>

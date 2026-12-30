@@ -458,6 +458,89 @@ class UnreadPillTests(unittest.TestCase):
 
 
 @unittest.skipIf(nc is None, SKIP)
+class PillOnOpenTests(unittest.TestCase):
+    """Opened over a long history, the transcript goes to the end and stays there: the first lines of
+    this session are no "new lines". 1.2.37 showed "1 new line" as it opened (seen on the desktop, 30 Dec
+    2026), as the line came in before the view had reached the end of the history."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.app = shared_app()
+
+    def setUp(self):
+        self.app.settings.set('history', True)
+        for _, path in nc.engine.history_files():
+            path.unlink()
+        folder = nc.engine.history_dir()
+        folder.mkdir(parents=True, exist_ok=True)
+        nc.engine.history_file(time.time() - 3600, folder).write_text(''.join(
+            f'[21:{i // 60:02d}:{i % 60:02d}] An earlier line, long enough to wrap in a narrow window, {i}.\n'
+            for i in range(400)))
+        self.addCleanup(self.forget_history)
+
+    def forget_history(self):
+        for _, path in nc.engine.history_files():  # the tests after these expect no earlier sessions
+            path.unlink()
+
+    def opened(self, delay):
+        """Open the transcript as the app does; the worker answers its first snapshot with one line after
+        delay ms (None: at once, as it is asked)."""
+        def snapshot(apply):
+            if delay is None:
+                apply('[22:40:01] [Music]')
+            else:
+                nc.GLib.timeout_add(delay, lambda: apply('[22:40:01] [Music]') and False)
+
+        with patch.object(self.app.listening, 'worker', NS(snapshot=snapshot)):
+            w = transcript_window.TranscriptWindow(self.app)
+            self.addCleanup(w.destroy)
+            w.set_default_size(680, 400)
+            w.present()
+            for _ in range(10):
+                settle()
+                time.sleep(0.05)
+            settle()
+        return w
+
+    def test_the_first_line_of_this_session_is_not_a_new_line(self):
+        for delay in (None, 0, 10, 50, 150, 400):
+            w = self.opened(delay)
+            self.assertIn('[Music]', w.buffer.get_text(*w.buffer.get_bounds(), False))
+            self.assertFalse(w.pill.get_visible(), f'answered after {delay} ms')
+            self.assertTrue(w.at_end(), f'answered after {delay} ms')
+            w.destroy()
+
+    def test_the_view_stays_at_the_end_as_the_window_is_resized(self):
+        """A desktop gives the window its size after it opens, and the text wraps again: the end moves
+        down past the view, but the view was following it, so it goes with it."""
+        for width, height in ((420, 400), (680, 260), (360, 600)):
+            w = self.opened(None)
+            w.set_default_size(width, height)
+            for _ in range(10):
+                settle()
+                time.sleep(0.05)
+            self.assertTrue(w.at_end(), f'resized to {width}x{height}')
+            w.apply('[22:40:01] [Music]\n[22:40:09] And the next line.')
+            settle()
+            self.assertFalse(w.pill.get_visible(), f'resized to {width}x{height}')
+            w.destroy()
+
+    def test_a_reader_scrolled_up_stays_put_as_the_window_is_resized(self):
+        w = self.opened(None)
+        adjustment = w.scroller.get_vadjustment()
+        adjustment.set_value(adjustment.get_upper() / 2)
+        settle()
+        w.set_default_size(420, 400)
+        for _ in range(10):
+            settle()
+            time.sleep(0.05)
+        self.assertFalse(w.at_end(), 'the reader is still up in the history')
+        w.apply('[22:40:01] [Music]\n[22:40:09] And the next line.')
+        settle()
+        self.assertEqual(w.pill_content.get_label(), '1 new line')
+
+
+@unittest.skipIf(nc is None, SKIP)
 class TranscriptScreenTests(unittest.TestCase):
     """The transcript window opened 720 px tall, which is taller than the space a 1280x720 laptop
     screen leaves under GNOME's top bar, so its bottom ran off the screen. It must fit there, and
