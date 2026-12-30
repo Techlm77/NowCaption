@@ -71,6 +71,16 @@
     <color type="primary" scheme_preference="dark">#7a5214</color>
   </branding>
   <releases>
+    <release version="1.2.36" date="2026-12-30">
+      <description>
+        <p>
+          A fix for 1.2.35: on a desktop without an accessibility bus, NowCaption could close when the transcript's new "+N new — Jump to end" button first appeared.
+        </p>
+        <ul>
+          <li>The button is now only announced to screen readers where an accessibility bus is there to announce it on; it shows either way</li>
+        </ul>
+      </description>
+    </release>
     <release version="1.2.35" date="2026-12-30">
       <description>
         <p>
