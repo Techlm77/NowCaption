@@ -212,6 +212,29 @@ The order can change, and asking for a language moves it up. Live status and the
 [nowcaption.co.uk/languages](https://nowcaption.co.uk/languages/). Is your language missing?
 [Ask for it on GitHub](https://github.com/Techlm77/NowCaption/issues/new?template=language-request.yml).
 
+### Live translation (planned)
+
+NowCaption will also show the captions in another language as they appear, so you can follow speech in a
+language you don't understand without stopping to use a translator app
+([asked for in #16](https://github.com/Techlm77/NowCaption/issues/16)). Like the captions, it will run on your
+own computer, on the CPU, offline.
+
+- **How it works:** each language gets two small translation models, one into English and one out of English.
+  Every other pair goes through English: Japanese captions in German are Japanese → English → German. Each
+  language is a separate download, like the speech languages.
+- **First:** Japanese ↔ English and German ↔ English (so Japanese ↔ German too), as a preview. Then more
+  languages, one at a time, each released as soon as it passes its checks.
+- **Checks:** each direction must keep at least 90 % of its teacher model's quality on FLEURS, make sense on
+  real captions, translate a line in at most 50 ms on one CPU thread, and stay under 200 MB of memory and a
+  60 MB download.
+- **Freely licensed:** the models learn from freely licensed caption text (YODAS, CC BY) and a freely licensed
+  teacher model (Tencent's Hy-MT3, Apache-2.0). They will be CC BY 4.0, published on Hugging Face as
+  `Techlm77/nowcaption-translator`.
+
+Machine translation makes mistakes: names, jokes and words with several meanings can come out wrong, and a
+wrong word in the captions carries over into the translation. The preview label stays until it has been
+widely used.
+
 ## Tested on
 
 Every system below was installed fresh in a virtual machine, fully updated, and tested in November
