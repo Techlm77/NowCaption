@@ -1,6 +1,6 @@
 {
  "catalogue": 5,
- "updated": "2026-12-28",
+ "updated": "2026-12-30",
  "packs": [
   {
    "id": "nowcaption-ar-v1",
@@ -255,6 +255,21 @@
    "cer_youtube": 6.55,
    "cpu_cores": 0.063,
    "ram_mb": 324,
+   "licence": "CC-BY-4.0"
+  },
+  {
+   "id": "nowcaption-lt-v1",
+   "language": "lt",
+   "name": "Lithuanian",
+   "native": "Lietuvių",
+   "version": 1,
+   "file": "nowcaption-lt-v1.tar.gz",
+   "bytes": 118340996,
+   "sha256": "9b74a7270fa6fdb4648d77e10e46d71865fe060cddeb0b23cee4ba91f7e83c62",
+   "unpacked_bytes": 129155959,
+   "wer_youtube": 11.92,
+   "cpu_cores": 0.063,
+   "ram_mb": 316,
    "licence": "CC-BY-4.0"
   },
   {

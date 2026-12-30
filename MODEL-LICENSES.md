@@ -164,6 +164,23 @@ below. Its transcripts were written by other speech models, none of whose weight
 | Transcripts of the parliament and read speech, and checking the videos' | [Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) | NVIDIA NeMo team | CC-BY-4.0 |
 | Checking the parliament transcripts | [Granary](https://huggingface.co/datasets/nvidia/Granary), Bulgarian VoxPopuli part | NVIDIA | CC-BY-4.0 |
 
+Lithuanian, which every NowCaption with language packs (1.2.5 and later) can download, starts from
+NowCaption's Polish model (pl-v5, itself trained from the NVIDIA model on
+[espnet/yodas-granary](https://huggingface.co/datasets/espnet/yodas-granary)) and was trained on the speech below,
+on an AMD Radeon AI PRO R9700. Its transcripts were written by other speech models, none of whose weights are in the
+pack; its read speech is labelled with the sentence that was read:
+
+| Used for | Data or model | By | License |
+|---|---|---|---|
+| Speech | [YODAS2](https://huggingface.co/datasets/espnet/yodas2) and [YODAS3](https://huggingface.co/datasets/espnet/yodas3), Lithuanian videos | ESPnet / WAVLab | CC-BY-4.0, original content CC-BY-3.0 |
+| Speech | [VoxPopuli](https://huggingface.co/datasets/facebook/voxpopuli), Lithuanian (European Parliament recordings) | Meta AI | CC0-1.0 |
+| Speech | [Common Voice](https://commonvoice.mozilla.org) 28.0, Lithuanian, from the [Mozilla Data Collective](https://mozilladatacollective.com) | Mozilla | CC0-1.0 |
+| Speech | [FLEURS](https://huggingface.co/datasets/google/fleurs), Lithuanian training split | Google | CC-BY-4.0 |
+| Cutting videos into clips | [FireRedVAD](https://huggingface.co/FireRedTeam/FireRedVAD) | FireRedTeam | Apache-2.0 |
+| Transcripts of the videos | [Canary-1b-v2](https://huggingface.co/nvidia/canary-1b-v2) | NVIDIA NeMo team | CC-BY-4.0 |
+| Transcripts of the parliament speech, and checking the videos' and the read speech | [Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) | NVIDIA NeMo team | CC-BY-4.0 |
+| Checking the parliament transcripts | [Granary](https://huggingface.co/datasets/nvidia/Granary), Lithuanian VoxPopuli part | NVIDIA | CC-BY-4.0 |
+
 For every language, background sound was mixed into part of the speech while training, as it was for
 English: [MUSAN](https://www.openslr.org/17) and [RIRS_NOISES](https://www.openslr.org/28), listed
 under "Speech the model was trained on" below. None of it is in the packs.
