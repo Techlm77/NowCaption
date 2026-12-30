@@ -196,6 +196,12 @@
    "name": "Lithuanian",
    "trained": "2026-12-29",
    "released": "2026-12-30"
+  },
+  {
+   "code": "vi",
+   "name": "Vietnamese",
+   "trained": "2026-12-30",
+   "released": "2026-12-30"
   }
  ]
 }
