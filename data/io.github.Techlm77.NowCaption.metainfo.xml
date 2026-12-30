@@ -71,6 +71,18 @@
     <color type="primary" scheme_preference="dark">#7a5214</color>
   </branding>
   <releases>
+    <release version="1.2.34" date="2026-12-30">
+      <description>
+        <p>
+          Lithuanian can now be downloaded, and the teleprompter follows Hindi scripts properly.
+        </p>
+        <ul>
+          <li>Download Lithuanian in More options, under Languages</li>
+          <li>About 12 words in 100 wrong on everyday Lithuanian speech</li>
+          <li>The teleprompter keeps Hindi's vowel signs, so it follows a Hindi script word by word</li>
+        </ul>
+      </description>
+    </release>
     <release version="1.2.33" date="2026-12-28">
       <description>
         <p>
