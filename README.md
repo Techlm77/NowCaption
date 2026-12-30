@@ -503,6 +503,31 @@ Tests: `python3 tests/run.py` (fast, no models; `--gui` for the GTK tests under 
   [Techlm77/nowcaption-models](https://huggingface.co/Techlm77/nowcaption-models), one folder per
   language (int8 ONNX for sherpa-onnx). The web version downloads them from there.
 
+## Thanks
+
+NowCaption is shaped by the people who use it. These people asked for the features and languages below, or tested
+them, and each one is in NowCaption today or on its way:
+
+**Features**
+- [rafamadriz](https://github.com/rafamadriz): the transcript and its history ([#1](https://github.com/Techlm77/NowCaption/issues/1)), and languages beyond English ([#2](https://github.com/Techlm77/NowCaption/issues/2))
+- [tea0112](https://github.com/tea0112): how long transcripts are kept, pausing captions, and keyboard shortcuts ([#5](https://github.com/Techlm77/NowCaption/issues/5))
+- [22soylent](https://github.com/22soylent): captions that stay on top on GNOME ([#13](https://github.com/Techlm77/NowCaption/issues/13))
+- [xmha97](https://github.com/xmha97): the teleprompter ([#14](https://github.com/Techlm77/NowCaption/issues/14)), subtitles from a file ([#15](https://github.com/Techlm77/NowCaption/issues/15)), Open with for audio, video and text files ([#17](https://github.com/Techlm77/NowCaption/issues/17), [#18](https://github.com/Techlm77/NowCaption/issues/18)), choosing the language from the captions' menu ([#19](https://github.com/Techlm77/NowCaption/issues/19)), and live translation, which is being built ([#16](https://github.com/Techlm77/NowCaption/issues/16))
+- [alpalbayrak91-boop](https://github.com/alpalbayrak91-boop): the transcript's new-lines button ([#24](https://github.com/Techlm77/NowCaption/issues/24))
+
+**Languages**
+- [Krystallbo](https://github.com/Krystallbo): French ([#8](https://github.com/Techlm77/NowCaption/issues/8))
+- [JSGRD22](https://github.com/JSGRD22): Chinese (Mandarin), and the first feedback on it ([#10](https://github.com/Techlm77/NowCaption/issues/10))
+- [xmha97](https://github.com/xmha97): Persian ([#11](https://github.com/Techlm77/NowCaption/issues/11)), and the Persian guide for NowCaption for OBS ([nowcaption-obs#1](https://github.com/Techlm77/nowcaption-obs/issues/1))
+- [jossgamerYT156](https://github.com/jossgamerYT156): Japanese ([#12](https://github.com/Techlm77/NowCaption/issues/12))
+- [bbb651](https://github.com/bbb651): Hebrew ([#2](https://github.com/Techlm77/NowCaption/issues/2))
+- [arsapentester](https://github.com/arsapentester): Hindi ([#22](https://github.com/Techlm77/NowCaption/issues/22))
+- [Youssefassoul](https://github.com/Youssefassoul): Arabic ([#23](https://github.com/Techlm77/NowCaption/issues/23))
+
+Would you like your idea or language here too? [Ask for a language](https://github.com/Techlm77/NowCaption/issues/new?template=language-request.yml)
+or [suggest a feature](https://github.com/Techlm77/NowCaption/issues/new). Every request counts the same, whoever sends it.
+Rather not be listed, or listed differently? Say so on your issue, or [open a new one](https://github.com/Techlm77/NowCaption/issues/new), and it's changed.
+
 ## Official NowCaption
 
 NowCaption™ is a trademark of Techlm77, in use since [11 October 2026](https://github.com/Techlm77/NowCaption/releases/tag/v1.0.0).
