@@ -171,8 +171,8 @@ class OrderTests(unittest.TestCase):
         self.assertIn('\r\nDiscord: Hang on\r\n', text)
         self.assertIn('\r\nFirefox: The bridge is out\r\n', text)
         text = engine.subtitle_file('vtt', lines, 1000, names=NAMES)
-        self.assertIn('\n<v Discord>Hang on</v>\n', text)
-        self.assertIn('\n<v Firefox>The bridge is out</v>\n', text)
+        self.assertIn('\n<v Discord>Discord: Hang on</v>\n', text)
+        self.assertIn('\n<v Firefox>Firefox: The bridge is out</v>\n', text)
 
     def test_clear_forgets_both(self):
         self.say(0, 'one', 1001)

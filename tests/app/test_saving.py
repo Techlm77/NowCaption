@@ -326,7 +326,7 @@ class SubtitleSaveTests(unittest.TestCase):
         self.save('vtt')
         self.answer(lines)
         self.assertIn(b'\nNote: hang on.\n', self.file.contents)
-        self.assertIn(b'\n<v Discord>Go now.</v>\n', self.file.contents)
+        self.assertIn(b'\n<v Discord>Discord: Go now.</v>\n', self.file.contents)
         self.file.callback(self.file, None)
 
     def test_after_clear_the_times_count_from_the_clear(self):

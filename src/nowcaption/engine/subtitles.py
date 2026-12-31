@@ -11,8 +11,8 @@ pace it was spoken) and ends when the next one starts: at most 7 s on screen, at
 never over the next one (which then waits). The last cue stays for as long as it takes to read.
 
 While two apps are captioned (lanes.py; the desktop app only), each cue says whose words it has, a
-long line's later cues too: in SubRip in front of them ("Discord: Hang on."), and in WebVTT, which has
-a tag for the voice, as "<v Discord>Hang on.</v>".
+long line's later cues too, in front of them ("Discord: Hang on."). WebVTT has a tag for the voice as
+well ("<v Discord>Discord: Hang on.</v>"), which players don't show.
 """
 from __future__ import annotations
 
@@ -202,14 +202,14 @@ def split(text: str, cols: int = LATIN.cols, front: int = 0) -> list[tuple[list[
 
 
 def cues(lines: list[tuple[float, str]], origin: float | None = None, lead: float = 0.0,
-         names: Iterable[str] = (), beside: bool = True) -> list[Cue]:
+         names: Iterable[str] = ()) -> list[Cue]:
     """lines: (time, text), time in seconds since the epoch when the line began; origin: the time
     the cues count from (when captions started: by default the first line's); lead: seconds to
     start every cue earlier (the time a word takes to show). Gives the cues, in order and apart.
     Lines are put in time order (those with the same time in the order given); lines with no
     text or no time are left out. names: what the two apps captioned were called; a line with one of
-    them in front gives cues that each have it as their name, not in their text. beside: the name will
-    be written in front of a cue's first row, so room is left for it there."""
+    them in front gives cues that each have it as their name, not in their text, with room left for it
+    in front of their first row (see named_rows)."""
     items = sorted((1000 * float(t), n, clean(text)) for n, (t, text) in enumerate(lines or [])
                    if t is not None and math.isfinite(float(t)) and clean(text))
     if not items:
@@ -224,7 +224,7 @@ def cues(lines: list[tuple[float, str]], origin: float | None = None, lead: floa
     for n, (ms, _, line) in enumerate(items):
         name, text = untagged(line, names)
         kind = (JAPANESE if KANA.search(text) else CHINESE) if has_cjk(text) else LATIN
-        front = width(f'{name}: ') if name and beside else 0  # it takes time to read, but none to say
+        front = width(f'{name}: ') if name else 0  # it takes time to read, but none to say
         parts = split(text, kind.cols, front)
         total = sum(w - front for _, w in parts) or 1
         begin = at(ms)
@@ -253,26 +253,29 @@ def timestamp(ms: float, mark: str) -> str:
     return f'{ms // 3600000:02d}:{ms // 60000 % 60:02d}:{ms // 1000 % 60:02d}{mark}{ms % 1000:03d}'
 
 
+def named_rows(cue: Cue) -> list[str]:
+    """A cue's rows as they show, with an app's name in front of its words, as in the transcript."""
+    return tagged(cue.name, '\n'.join(cue.rows)).split('\n') if cue.name else cue.rows
+
+
 def srt(cue_list: list[Cue]) -> str:
     """SubRip: numbered cues, blank lines between, and Windows line ends, which every player reads.
-    No row may hold '-->', which would start a cue: an arrow takes its place. An app's name goes in
-    front of its words, as in the transcript."""
-    def rows(c):
-        return tagged(c.name, '\n'.join(c.rows)).split('\n') if c.name else c.rows
+    No row may hold '-->', which would start a cue: an arrow takes its place."""
     return '\r\n'.join('\r\n'.join([str(i), f'{timestamp(c.start, ",")} --> {timestamp(c.end, ",")}',
-                                    *(row.replace('-->', '→') for row in rows(c))]) + '\r\n'
+                                    *(row.replace('-->', '→') for row in named_rows(c))]) + '\r\n'
                        for i, c in enumerate(cue_list, 1))
 
 
 def vtt(cue_list: list[Cue], note: str = '') -> str:
     """WebVTT: the same, with the text's <, > and & written as the format needs; note: a comment at
     the top, on one line and without '-->', which the format does not allow there. An app's name is
-    the voice its words are in (<v Discord>)."""
+    also the voice its words are in (<v Discord>), for styling: browsers and most players never show
+    a voice, so the name is in the text too."""
     def escaped(row):
         return row.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')
 
     def text(c):
-        said = '\n'.join(map(escaped, c.rows))
+        said = '\n'.join(map(escaped, named_rows(c)))
         return f'<v {escaped(c.name)}>{said}</v>' if c.name else said
     out = 'WEBVTT\n\n'
     if note:
@@ -288,7 +291,7 @@ def subtitle_file(kind: str, lines: list[tuple[float, str]], origin: float, note
     LEAD_S earlier, or '' when there is nothing to show. The SubRip text starts with a byte order
     mark, so players read it as UTF-8 (NowCaption Web's does too); note goes in a WebVTT file only.
     names: what the two apps captioned were called, if two were (see cues)."""
-    found = cues(lines, origin=origin, lead=LEAD_S, names=names, beside=kind != 'vtt')
+    found = cues(lines, origin=origin, lead=LEAD_S, names=names)
     if not found:
         return ''
     return vtt(found, note) if kind == 'vtt' else '\ufeff' + srt(found)

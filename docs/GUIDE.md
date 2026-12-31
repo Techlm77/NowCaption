@@ -72,9 +72,9 @@ Changes show in the sample first, and **Apply** uses them.
   **Copy all** and **Save** give the whole transcript, and **Delete history** removes it.
 - **Subtitle files:** **Save** can also save a session as SubRip (.srt) or WebVTT (.vtt), timed from
   when each line was spoken, for your own videos and stream recordings. Times count from the start of
-  the session, or from the last **Clear this session**. With two apps captioned, SubRip files have the
-  app's name in front of its words; WebVTT files mark it as the voice, which some players don't show.
-  The captions and subtitle files are yours to use however you like.
+  the session, or from the last **Clear this session**. With two apps captioned, both kinds
+  of file have the app's name in front of its words. The captions and subtitle files are yours to use
+  however you like.
 - **History:** kept for 7 days, then deleted. Choose 1, 30 or 90 days, or until you delete it, under
   **More options… → Transcripts**. Untick **Keep 7 days of history** in the menu to stop keeping it.
 - **Where it is kept:** on your computer, readable only by you, in
