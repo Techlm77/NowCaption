@@ -9,14 +9,14 @@ with the credit it asks for, and the data and tools the models were made with.
 | Part | License | Details |
 |---|---|---|
 | NowCaption's own code, and the names it gives sounds | MIT | [LICENSE](LICENSE), [Sound model](#sound-model) |
-| English speech model | CC-BY-4.0 | [Models](#models) |
+| English speech model | CC-BY-4.0 | [English speech model](#english-speech-model) |
 | Punctuation and capital letters model | Apache-2.0 | [Models](#models) |
 | Sound model | Apache-2.0 | [Sound model](#sound-model) |
-| Speech models for the languages you download (not in the packages) | CC-BY-4.0 | [Languages you download](#languages-you-download) |
-| Speech engine and other libraries | each its own: Apache-2.0, MIT, BSD-2-Clause, BSD-3-Clause, MPL-2.0, LGPL-2.1-or-later | [Libraries](#libraries) |
+| Speech models for the languages you download (downloaded separately) | CC-BY-4.0 | [Languages you download](#languages-you-download) |
+| Speech engine and other libraries | each its own, such as Apache-2.0, MIT, BSD-2-Clause, BSD-3-Clause, MPL-2.0, LGPL-2.1-or-later and, in the AppImage, Python's PSF license | [Libraries](#libraries) |
 | Profanity filter lists | CC-BY-4.0 | [Profanity filter lists](#profanity-filter-lists) |
 | Fonts | SIL Open Font License 1.1 | [Font](#font) |
-| Speech and tools used for training (not in the packages) | each its own | [Speech the model was trained on](#speech-the-model-was-trained-on), [Tools the models were trained with](#tools-the-models-were-trained-with) |
+| Speech and tools used for training (not part of NowCaption) | each its own | [Speech the model was trained on](#speech-the-model-was-trained-on), [Tools the models were trained with](#tools-the-models-were-trained-with) |
 
 ## Models
 
@@ -33,7 +33,7 @@ openly licensed speech and also corpora that are not (Fisher, Switchboard and WS
 Data Consortium).
 
 NowCaption's own training adds only openly licensed speech. English v2 to v4 and the packs made before
-26 December 2026 also mixed in all of MUSAN (see below); the packs made since then mix in only its CC0,
+26 December 2026 also mixed in all of MUSAN ([see below](#speech-the-model-was-trained-on)); the packs made since then mix in only its CC0,
 CC-BY and public-domain files.
 
 ### English speech model
@@ -83,9 +83,9 @@ For every pack below:
 - Its transcripts were written by other speech models, none of whose weights are in the pack.
 - Background sound was mixed into part of the speech while training, as it was for English:
   [MUSAN](https://www.openslr.org/17) and [RIRS_NOISES](https://www.openslr.org/28), listed
-  under "Speech the model was trained on" below. None of it is in the packs.
+  under [Speech the model was trained on](#speech-the-model-was-trained-on). None of it is in the packs.
 
-| Language | In NowCaption | Starts from |
+| Language | Which NowCaption has it | Starts from |
 |---|---|---|
 | [Chinese (Mandarin)](#chinese-mandarin) | from 1.2.6 | NowCaption's Italian model |
 | [Persian](#persian) | from 1.2.16 | NowCaption's Italian model |
@@ -98,6 +98,9 @@ For every pack below:
 | [Bulgarian](#bulgarian) | every NowCaption with language packs (1.2.5 and later) can download it | NowCaption's Russian model (ru-v3, itself trained from the NVIDIA model on [espnet/yodas-granary](https://huggingface.co/datasets/espnet/yodas-granary)) |
 | [Lithuanian](#lithuanian) | every NowCaption with language packs (1.2.5 and later) can download it | NowCaption's Polish model (pl-v5, itself trained from the NVIDIA model on [espnet/yodas-granary](https://huggingface.co/datasets/espnet/yodas-granary)) |
 | [Vietnamese](#vietnamese) | every NowCaption with language packs (1.2.5 and later) can download it | NowCaption's Italian model (it-v4) |
+
+In this column, "from" gives the version a language arrived in, and "and later can download it"
+the oldest version that can download its pack.
 
 Each language was trained on the speech in its table.
 
@@ -234,9 +237,10 @@ Trained on an NVIDIA GeForce RTX 5060 Ti. Its read speech is labelled with the s
 
 ## Libraries
 
-The libraries' copyright notices and license texts are in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt),
-which every package contains. `onnxruntime-ThirdPartyNotices.txt`, beside it there, is ONNX
-Runtime's own list for the code inside it.
+The copyright notices and license texts of the libraries in the two tables below are in
+[THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt), which every package contains.
+`onnxruntime-ThirdPartyNotices.txt`, beside it there, is ONNX Runtime's own list for the code
+inside it.
 
 ### The speech engine, in every package
 
