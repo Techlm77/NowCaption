@@ -99,14 +99,16 @@ class LaneRowsTests(LanesCase):
         self.assertEqual(rows.spoken(1), 'Firefox: Go now.')
         self.assertTrue(rows.spoken(0).startswith('Discord: '))
         for lane, (label, caption) in enumerate(zip(rows.labels, rows.captions)):
-            self.assertEqual(caption.label.get_accessible_role(), nc.Gtk.AccessibleRole.STATUS)
-            self.assertEqual(label.get_accessible_role(), nc.Gtk.AccessibleRole.PRESENTATION)  # not said twice
-            self.assertTrue(nc.Gtk.test_accessible_has_property(caption.label, nc.Gtk.AccessibleProperty.LABEL), lane)
+            self.assertEqual(caption.get_accessible_role(), nc.Gtk.AccessibleRole.STATUS)
+            self.assertTrue(nc.Gtk.test_accessible_has_property(caption, nc.Gtk.AccessibleProperty.LABEL), lane)
+            # The name plate is not said twice, nor the rows' label at all: it has the words without the name
+            for widget in (label, caption.label):
+                self.assertEqual(widget.get_accessible_role(), nc.Gtk.AccessibleRole.PRESENTATION)
         given = []
-        with patch.object(type(rows.captions[1].label), 'update_property',
-                          lambda label, properties, values: given.append((label, properties, values))):
+        with patch.object(CaptionText, 'update_property',
+                          lambda caption, properties, values: given.append((caption, properties, values))):
             self.window.show_lanes((FRIEND, 'Go now. Quick.'))
-        self.assertIn((rows.captions[1].label, [nc.Gtk.AccessibleProperty.LABEL], ['Firefox: Go now. Quick.']), given)
+        self.assertEqual(given, [(rows.captions[1], [nc.Gtk.AccessibleProperty.LABEL], ['Firefox: Go now. Quick.'])])
 
     def redrawn(self, change):
         """The lanes whose rows change() wrapped again, and what it told a screen reader about each."""
@@ -117,10 +119,9 @@ class LaneRowsTests(LanesCase):
                 wrapped.append(rows.captions.index(caption))
             show(caption, *args, **kwargs)
 
-        def update_property(label, properties, values):
-            told.setdefault([c.label for c in rows.captions].index(label), []).extend(values)
-        with patch.object(CaptionText, 'show', noted), \
-                patch.object(type(rows.captions[0].label), 'update_property', update_property):
+        def update_property(caption, properties, values):
+            told.setdefault(rows.captions.index(caption), []).extend(values)
+        with patch.object(CaptionText, 'show', noted), patch.object(CaptionText, 'update_property', update_property):
             change()
         return wrapped, told
 

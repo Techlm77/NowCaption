@@ -61,9 +61,11 @@ class LaneRows(Gtk.Widget):
             label = StyledLabel(restyled, xalign=0, ellipsize=Pango.EllipsizeMode.END, single_line_mode=True,
                                 css_classes=['lane-name', kind], accessible_role=Gtk.AccessibleRole.PRESENTATION)
             label.set_parent(self)
+            # A label tells a screen reader its own text each time it changes, without the app's name, so
+            # it is the CaptionText around it that has the lane's words for one (see describe)
             text = StyledLabel(restyled, xalign=0, yalign=0, css_classes=['caption-text'],
-                               accessible_role=Gtk.AccessibleRole.STATUS)
-            caption = CaptionText(text)
+                               accessible_role=Gtk.AccessibleRole.PRESENTATION)
+            caption = CaptionText(text, accessible_role=Gtk.AccessibleRole.STATUS)
             caption.set_parent(self)
             self.labels.append(label)
             self.captions.append(caption)
@@ -101,7 +103,7 @@ class LaneRows(Gtk.Widget):
         said = self.spoken(lane)
         if said != self.said[lane]:
             self.said[lane] = said
-            self.captions[lane].label.update_property([Gtk.AccessibleProperty.LABEL], [said])
+            self.captions[lane].update_property([Gtk.AccessibleProperty.LABEL], [said])
 
     def spoken(self, lane: int) -> str:
         """The lane's rows as a screen reader has them, such as 'Discord: Hang on.'"""
