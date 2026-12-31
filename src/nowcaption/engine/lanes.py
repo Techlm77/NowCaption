@@ -12,11 +12,9 @@ import time
 from collections.abc import Sequence
 from pathlib import Path
 
-from ..words import right_to_left
+from ..words import tagged
 from .captioner import Captioner
 from .transcript import TranscriptStore, stamp
-
-RLM = '\u200f'  # in front of a right-to-left line, or the app's Latin name would turn it left to right
 
 
 def lane_names(apps: Sequence[str], titles: Sequence[str]) -> tuple[str, ...]:
@@ -25,11 +23,6 @@ def lane_names(apps: Sequence[str], titles: Sequence[str]) -> tuple[str, ...]:
     if len({title.casefold() for title in titles}) == len(titles):
         return tuple(titles)
     return tuple(f'{title} ({app})' for app, title in zip(apps, titles))
-
-
-def tagged(name: str, text: str) -> str:
-    """A line of the app called name, as the transcript has it."""
-    return f'{RLM if right_to_left(text) else ""}{name}: {text}'
 
 
 class LaneStore:

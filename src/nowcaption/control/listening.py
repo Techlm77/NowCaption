@@ -42,6 +42,7 @@ class Listening:
         self.recognition_retry_token = 0
         self.apps = None  # the two apps captioned, each on its lane, or None (see set_lanes)
         self.titles, self.names, self.playing = [], (), []  # their names, what the lanes are called, which play
+        self.named = set()  # everything a lane has been called: whose words a line is, in subtitles
         self.holding = self.due = False  # see one_start
         self.cleared = None  # when this session was last cleared: its subtitles count from then
         self.capture = engine.Capture(
@@ -127,6 +128,7 @@ class Listening:
             self.apps = apps
             self.titles = [engine.app_title(key) for key in apps or ()]
             self.names = engine.lane_names(apps or (), self.titles)
+            self.named.update(self.names)
             self.worker.set_lanes(apps, self.names)
             self.app.window.set_lanes(self.names if apps else None)
         return apps
@@ -393,6 +395,7 @@ class Listening:
         names = engine.lane_names(self.apps, self.titles)
         if names != self.names:
             self.names = names
+            self.named.update(names)
             self.worker.name_lanes(names)
             self.app.window.name_lanes(names)
         if any(self.playing):

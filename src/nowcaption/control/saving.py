@@ -6,7 +6,7 @@ app.py only for annotations."""
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from typing import TYPE_CHECKING
 
 import gi
@@ -67,7 +67,8 @@ class Saving:
         write them there in the background. started: when the earlier session to save started, as
         the history keeps it; None for this one. This session's times are to the millisecond and
         count from when it started, or was last cleared; an earlier one's are to the second (see
-        engine.kept_lines) and count from when it started."""
+        engine.kept_lines) and count from when it started. Its file does not say which lines are two
+        apps' and which names are only words, so there the names stay in the text."""
         if self.app.closing or self.app.quitting.quit_requested or (started is None and not self.app.listening.worker):
             return
         origin = self.session_start()[0] if started is None else started
@@ -84,7 +85,8 @@ class Saving:
 
             try:
                 self.app.listening.worker.snapshot(
-                    lambda lines: self.write_subtitles(f, kind, lines, *self.session_start()),
+                    lambda lines: self.write_subtitles(f, kind, lines, *self.session_start(),
+                                                       names=self.app.listening.named),
                     on_error=failed_snapshot, timed=True)
             except Exception as e:
                 failed_snapshot(e)
@@ -123,12 +125,13 @@ class Saving:
         dialog.save(parent, None, chosen)
 
     def write_subtitles(self, f: Gio.File, kind: str, lines: list[tuple[float, str]], origin: float,
-                        cleared: bool = False) -> None:
+                        cleared: bool = False, names: Iterable[str] = ()) -> None:
         """Write lines ([(time, text)]) to f as subtitles timed from origin (when the session
-        started, or with cleared, when it was cleared); Quit already waits for this save. With
-        nothing to show, say so and write nothing."""
+        started, or with cleared, when it was cleared); Quit already waits for this save. names: what
+        two apps captioned at once were called (engine.subtitle_file). With nothing to show, say so and
+        write nothing."""
         try:
-            text = engine.subtitle_file(kind, lines, origin, engine.times_note(origin, cleared))
+            text = engine.subtitle_file(kind, lines, origin, engine.times_note(origin, cleared), names)
         except Exception as e:  # Quit must not wait for a save that never comes
             LOG.exception('Could not make the subtitles')
             self.app.window.show_status(f'Could not save the subtitles: {e}', seconds=8)

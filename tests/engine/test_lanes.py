@@ -14,6 +14,7 @@ import support.sandbox  # noqa: F401 - private XDG folders and a quiet log for t
 from nowcaption import engine
 from nowcaption.engine import lanes
 from nowcaption.engine.captioner import Captioner
+from nowcaption.words import untagged
 from support.fakes import SILENCE, SPEECH, Events, FakeConnection, FakeGst, FakeRecognizer, playback
 
 APPS, NAMES = ('Discord', 'firefox'), ('Discord', 'Firefox')
@@ -54,6 +55,13 @@ class NameTests(unittest.TestCase):
     def test_a_right_to_left_line_stays_one_with_its_name_in_front(self):
         self.assertEqual(lanes.tagged('Discord', 'Hang on.'), 'Discord: Hang on.')
         self.assertEqual(lanes.tagged('Discord', 'שלום לכולם'), '\u200fDiscord: שלום לכולם')
+
+    def test_a_line_gives_back_its_name_and_its_words(self):
+        for text in ('Hang on.', 'שלום לכולם', 'He said: Discord: no.'):
+            self.assertEqual(untagged(lanes.tagged('Discord', text), {'Firefox', 'Discord'}), ('Discord', text))
+        for line in ('Note: hang on.', 'He said Discord: no.', 'Discord.', ''):  # words, not a name
+            self.assertEqual(untagged(line, {'Firefox', 'Discord'}), ('', line))
+        self.assertEqual(untagged('Discord: Hang on.', ()), ('', 'Discord: Hang on.'))
 
 
 class OrderTests(unittest.TestCase):
@@ -159,10 +167,12 @@ class OrderTests(unittest.TestCase):
         self.say(0, 'hang on', 1001)
         self.say(1, 'the bridge is out', 1003)
         lines = self.lanes.timed_lines()
-        for kind in ('srt', 'vtt'):
-            text = engine.subtitle_file(kind, lines, 1000)
-            self.assertIn('Discord: Hang on', text)
-            self.assertIn('Firefox: The bridge is out', text)
+        text = engine.subtitle_file('srt', lines, 1000, names=NAMES)
+        self.assertIn('\r\nDiscord: Hang on\r\n', text)
+        self.assertIn('\r\nFirefox: The bridge is out\r\n', text)
+        text = engine.subtitle_file('vtt', lines, 1000, names=NAMES)
+        self.assertIn('\n<v Discord>Hang on</v>\n', text)
+        self.assertIn('\n<v Firefox>The bridge is out</v>\n', text)
 
     def test_clear_forgets_both(self):
         self.say(0, 'one', 1001)

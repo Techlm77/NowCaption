@@ -41,6 +41,7 @@ _DEVANAGARI_CHAR = re.compile(f'[{DEVANAGARI}]')
 # Letters only Vietnamese writes: the precomposed letters with a tone mark (Latin Extended Additional, ầ ỗ ữ),
 # and ơ ư. Not ă or đ, which Romanian and Croatian write too.
 _VIETNAMESE_CHAR = re.compile('[\u1ea0-\u1ef9\u01a0\u01a1\u01af\u01b0]')
+RLM = '\u200f'  # in front of a right-to-left line, or an app's Latin name there would turn it left to right
 _LATIN = re.compile(r'[^\W_]', re.ASCII)  # letters and digits
 # Languages written with no space either side of Latin letters and digits: Japanese runs them on with
 # its own characters ("10月1日", "Tシャツ", "OKです"), where Chinese keeps one ("看 YouTube 视频").
@@ -82,6 +83,22 @@ def right_to_left(text: str) -> bool:
         elif kind == 'L':
             ltr += 1
     return rtl > ltr
+
+
+def tagged(name: str, text: str) -> str:
+    """A line of the app called name, as the transcript has it while two apps are captioned:
+    'Discord: Hang on.'"""
+    return f'{RLM if right_to_left(text) else ""}{name}: {text}'
+
+
+def untagged(line: str, names: Iterable[str]) -> tuple[str, str]:
+    """The app's name and the words of a line that has one of these names in front (see tagged), or
+    ('', line) for any other."""
+    for name in names:
+        front, found, text = line.partition(f'{name}: ')
+        if found and front in ('', RLM):
+            return name, text
+    return '', line
 
 
 def units(text: str) -> list[str]:

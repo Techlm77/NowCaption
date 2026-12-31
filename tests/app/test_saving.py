@@ -315,6 +315,20 @@ class SubtitleSaveTests(unittest.TestCase):
                          f'WEBVTT\n\nNOTE {note}\n\n1\n00:00:01.500 --> 00:00:03.833\nHello &lt;there&gt; &amp; you.\n')
         self.file.callback(self.file, None)
 
+    def test_two_apps_lines_say_whose_they_are_in_each_format(self):
+        self.app.listening.named = {'Discord', 'Firefox'}
+        lines = [(self.started + 2, 'Note: hang on.'), (self.started + 5, 'Discord: Go now.')]
+        self.save('srt')
+        self.answer(lines)
+        self.assertIn(b'\r\nNote: hang on.\r\n', self.file.contents)
+        self.assertIn(b'\r\nDiscord: Go now.\r\n', self.file.contents)
+        self.file.callback(self.file, None)
+        self.save('vtt')
+        self.answer(lines)
+        self.assertIn(b'\nNote: hang on.\n', self.file.contents)
+        self.assertIn(b'\n<v Discord>Go now.</v>\n', self.file.contents)
+        self.file.callback(self.file, None)
+
     def test_after_clear_the_times_count_from_the_clear(self):
         cleared = []
         self.app.listening.worker.clear = cleared.append
