@@ -22,6 +22,7 @@ from ..weak import weakly
 QUIET_MS = 10_000  # how long a lane stays after its last word: time to finish reading it
 LANE_GAP = 6  # px between the lanes
 NAME_GAP = 12  # px between a name and its rows
+NAME_SIZE = 0.55  # of the caption text's size: a name's
 WIDEST_NAME = 0.25  # of the rows' width: a longer name is cut short, and its tooltip has it all
 
 
@@ -30,7 +31,7 @@ def lanes_css(px: int) -> str:
     whatever is behind a see-through background, and each in a colour of its own as an extra cue (two
     that also differ for colour-blind readers). The caption text keeps the colour the user chose."""
     return f"""
-            window.nowcaption .lane-name {{ font-size: {max(13, round(px * 0.55))}px; font-weight: 700;
+            window.nowcaption .lane-name {{ font-size: {max(13, round(px * NAME_SIZE))}px; font-weight: 700;
                                            padding: 1px 8px; background: rgba(0, 0, 0, 0.85); border-radius: 6px; }}
             window.nowcaption .lane-name.first {{ color: #00ff00; }}
             window.nowcaption .lane-name.second {{ color: #c8a2ff; }}"""
@@ -47,17 +48,20 @@ class LaneRows(Gtk.Widget):
         self.plain, self.styled = plain, styled
         self.how = self.measured = None  # configure()'s arguments, and the labels' sizes they were used with
         self.texts, self.shown = ['', ''], ['', '']  # each lane's passage: to show, and shown
+        self.stale = {0, 1}  # the lanes whose rows were wrapped for another width, font or language
+        self.said = [None, None]  # what a screen reader was last told each lane says
         self.changed = [0, 0]  # when each last changed (µs)
         self.lanes: list[int] = []  # those on screen
         self.timer = 0
         self.beside, self.name_width, self.name_height = True, 0, 0
         plain.set_parent(self)
         self.labels, self.captions = [], []
+        restyled = weakly(self.on_styled)  # or the labels would keep this widget alive after its lanes end
         for kind in ('first', 'second'):
-            label = StyledLabel(self.on_styled, xalign=0, ellipsize=Pango.EllipsizeMode.END, single_line_mode=True,
+            label = StyledLabel(restyled, xalign=0, ellipsize=Pango.EllipsizeMode.END, single_line_mode=True,
                                 css_classes=['lane-name', kind], accessible_role=Gtk.AccessibleRole.PRESENTATION)
             label.set_parent(self)
-            text = StyledLabel(self.on_styled, xalign=0, yalign=0, css_classes=['caption-text'],
+            text = StyledLabel(restyled, xalign=0, yalign=0, css_classes=['caption-text'],
                                accessible_role=Gtk.AccessibleRole.STATUS)
             caption = CaptionText(text)
             caption.set_parent(self)
@@ -92,8 +96,12 @@ class LaneRows(Gtk.Widget):
         self.on_styled(again=True)
 
     def describe(self, lane: int) -> None:
-        """What a screen reader says for a lane: the app first, then its words."""
-        self.captions[lane].label.update_property([Gtk.AccessibleProperty.LABEL], [self.spoken(lane)])
+        """What a screen reader says for a lane: the app first, then its words. Only told when it is
+        something new, so a lane is not read out again because the other one changed."""
+        said = self.spoken(lane)
+        if said != self.said[lane]:
+            self.said[lane] = said
+            self.captions[lane].label.update_property([Gtk.AccessibleProperty.LABEL], [said])
 
     def spoken(self, lane: int) -> str:
         """The lane's rows as a screen reader has them, such as 'Discord: Hang on.'"""
@@ -104,6 +112,8 @@ class LaneRows(Gtk.Widget):
 
     def set_tight(self, tight: bool) -> None:
         """See CaptionText.set_tight."""
+        if tight != self.captions[0].tight:
+            self.stale = {0, 1}
         for caption in (self.plain, *self.captions):
             caption.set_tight(tight)
 
@@ -129,22 +139,32 @@ class LaneRows(Gtk.Widget):
         layout.set_width((width - (self.name_width + NAME_GAP if self.beside else 0)) * Pango.SCALE)
         for caption in self.captions:
             caption.configure(layout, rows, row_height, sample=sample, lift=self.lift)
+        self.stale = {0, 1}
         self.place_children()
         self.queue_resize()
 
     def show(self, text: str, status: bool = False, waiting: bool = False) -> None:
-        """Show the lanes' passages (texts), or with status, a status message in their place."""
+        """Show the lanes' passages (texts), or with status, a status message in their place. A lane
+        with nothing new is left as it is: its rows are not wrapped again, nor its words read out again."""
         now = GLib.get_monotonic_time()
         if status:
             self.texts = ['', '']
             self.plain.show(text, status=True, waiting=waiting)
-        for lane, caption in enumerate(self.captions):
-            if self.texts[lane] != self.shown[lane]:
-                self.shown[lane], self.changed[lane] = self.texts[lane], now
-            caption.show(self.texts[lane])
+        new = [lane for lane in (0, 1) if self.texts[lane] != self.shown[lane]]
+        for lane in new:
+            self.shown[lane], self.changed[lane] = self.texts[lane], now
+        new = self.wrap(new)
         self.place_children()
-        for lane in (0, 1):
+        for lane in new:
             self.describe(lane)
+
+    def wrap(self, lanes: list[int]) -> set[int]:
+        """Show the words of these lanes, and of any whose rows were wrapped for another width, font
+        or language, in rows. Returns the lanes it did."""
+        lanes, self.stale = self.stale.union(lanes), set()
+        for lane in lanes:
+            self.captions[lane].show(self.shown[lane])
+        return lanes
 
     # --- which lanes, and where ---------------------------------------------------------------
 
@@ -161,8 +181,8 @@ class LaneRows(Gtk.Widget):
         layout, rows, row_height, flexible, sample, lift = self.how
         if again or self.measures(sample) != self.measured:
             self.configure(layout, rows, row_height, flexible, sample, lift)
-            for caption, text in zip(self.captions, self.texts):
-                caption.show(text)
+            for lane in self.wrap([]):
+                self.describe(lane)
             self.styled()
 
     def wanted(self, now: int) -> list[int]:

@@ -3,8 +3,10 @@
 beside the rows, the box's size, a quiet app's lane going, what a screen reader is told, and the box
 exactly as it was for one source. On the test display; no models or audio pipeline are started.
 """
+import gc
 import time
 import unittest
+import weakref
 from unittest.mock import patch
 
 import support.sandbox  # noqa: F401 - private XDG folders and a quiet log for this process
@@ -105,6 +107,65 @@ class LaneRowsTests(LanesCase):
                           lambda label, properties, values: given.append((label, properties, values))):
             self.window.show_lanes((FRIEND, 'Go now. Quick.'))
         self.assertIn((rows.captions[1].label, [nc.Gtk.AccessibleProperty.LABEL], ['Firefox: Go now. Quick.']), given)
+
+    def redrawn(self, change):
+        """The lanes whose rows change() wrapped again, and what it told a screen reader about each."""
+        rows, wrapped, told, show = self.window.lanes, [], {}, CaptionText.show
+
+        def noted(caption, *args, **kwargs):
+            if caption in rows.captions:
+                wrapped.append(rows.captions.index(caption))
+            show(caption, *args, **kwargs)
+
+        def update_property(label, properties, values):
+            told.setdefault([c.label for c in rows.captions].index(label), []).extend(values)
+        with patch.object(CaptionText, 'show', noted), \
+                patch.object(type(rows.captions[0].label), 'update_property', update_property):
+            change()
+        return wrapped, told
+
+    def test_only_the_lane_that_changed_is_wrapped_and_read_out_again(self):
+        rows = self.two(FRIEND, 'Go now.')
+        said = rows.spoken(0)
+        self.assertEqual(self.redrawn(lambda: self.window.show_lanes((FRIEND, 'Go now. Quick.'))),
+                         ([1], {1: ['Firefox: Go now. Quick.']}))
+        self.assertEqual(self.redrawn(lambda: self.window.show_lanes((FRIEND, 'Go now. Quick.'))), ([], {}))
+        self.assertEqual(self.redrawn(lambda: self.window.show_status('Falling behind', seconds=4)), ([], {}))
+        self.assertEqual((rows.spoken(0), self.shown()), (said, ['Discord', 'Firefox']))
+        self.assertEqual(self.redrawn(lambda: self.window.name_lanes(('Discord Canary', 'Firefox')))[1],
+                         {0: [said.replace('Discord', 'Discord Canary')]})
+
+    def test_a_lane_that_comes_back_does_not_have_the_other_read_out_again(self):
+        self.two(FRIEND, '')
+        self.assertEqual(self.redrawn(lambda: self.window.show_lanes((FRIEND, 'Go now.'))),
+                         ([1], {1: ['Firefox: Go now.']}))  # though Discord now has half the rows
+
+    def test_a_new_width_wraps_both_lanes_again_though_no_one_speaks(self):
+        rows = self.two(FRIEND, GAME)
+        before = [list(caption.lines) for caption in rows.captions]
+        self.app.settings.set('width', 500)
+        self.window.restyle()
+        self.settle()
+        for lane, text in enumerate((FRIEND, GAME)):
+            self.assertGreater(len(rows.captions[lane].lines), len(before[lane]))
+            self.assertEqual(' '.join(rows.captions[lane].lines), text)
+        self.window.lanes.set_tight(True)  # and so does a language that is wrapped another way
+        self.assertEqual(self.redrawn(lambda: rows.show(''))[0], [0, 1])
+
+    def test_the_names_size_is_one_number(self):
+        self.app.settings.set('size', 40)
+        rows = self.two(FRIEND, GAME)
+        for size in (lanes.NAME_SIZE, 0.75, 1.0):
+            with self.subTest(size=size), patch.object(lanes, 'NAME_SIZE', size):
+                self.window.restyle()
+                self.settle()
+                font = rows.labels[0].get_pango_context().get_font_description()
+                self.assertEqual(font.get_size() / lanes.Pango.SCALE, round(40 * size))
+                self.assertEqual(self.window.box.get_height(), self.window.box_height())
+                names, texts = [self.bounds(w) for w in rows.labels], [self.bounds(w) for w in rows.captions]
+                for name, text in zip(names, texts):
+                    self.assertGreaterEqual(name[1], text[1] - 1)
+                    self.assertLessEqual(name[1] + name[3], text[1] + text[3] + 1)
 
     def test_the_box_keeps_its_size_as_lanes_come_and_go(self):
         self.window.set_lanes(NAMES)
@@ -253,6 +314,20 @@ class OneSourceTests(LanesCase):
         self.assertEqual(self.picture(), before)
         self.assertTrue(w.label.get_mapped())
         self.test_the_box_has_the_one_passage_and_no_trace_of_lanes()
+
+    def test_the_lanes_widgets_are_freed_when_they_end(self):
+        """Python cannot see the references GTK holds, so a label that held the lanes would keep them for ever."""
+        gone = []
+        for texts in ((FRIEND, GAME), (FRIEND, ''), ()):
+            rows = self.two(*texts)
+            gone += [weakref.ref(widget) for widget in (rows, *rows.labels, *rows.captions)]
+            del rows
+            self.window.set_lanes(None)
+            self.settle()
+        gc.collect()
+        self.settle()
+        gc.collect()
+        self.assertEqual([ref() for ref in gone], [None] * len(gone))
 
 
 if __name__ == '__main__':
