@@ -81,9 +81,12 @@ class LaneRows(Gtk.Widget):
         Gtk.Widget.do_dispose(self)
 
     def release(self) -> CaptionText:
-        """One source is captioned again: give plain back."""
+        """One source is captioned again: give plain back, and let the lanes' own widgets go. By hand,
+        as PyGObject 3.48 (Ubuntu 24.04) never calls do_dispose, and a widget freed with children still
+        in it leaves them behind."""
         self.stop_timer()
-        self.plain.unparent()
+        for child in (self.plain, *self.labels, *self.captions, *(caption.label for caption in self.captions)):
+            child.unparent()
         self.plain.set_child_visible(True)
         return self.plain
 
