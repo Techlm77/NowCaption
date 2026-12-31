@@ -1,0 +1,10 @@
+# Blank issues stay on: some of the best requests so far fit no form, and links to a plain new issue
+# (in the README and on nowcaption.co.uk) go on working.
+blank_issues_enabled: true
+contact_links:
+  - name: Question or help
+    url: https://github.com/Techlm77/NowCaption/discussions/categories/q-a
+    about: Ask here if you're not sure it's a bug, or want to know how to do something.
+  - name: Security problem
+    url: https://github.com/Techlm77/NowCaption/security/advisories/new
+    about: Report it privately, not in a public issue.

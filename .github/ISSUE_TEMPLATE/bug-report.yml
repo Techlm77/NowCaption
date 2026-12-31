@@ -1,0 +1,104 @@
+name: Bug report
+description: Something doesn't work as it should
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for telling me. If you can, check first that it still happens in the [newest version](https://github.com/Techlm77/NowCaption/releases/latest).
+
+        - **Security problem?** Please [report it privately](https://github.com/Techlm77/NowCaption/security/advisories/new) instead.
+        - **NowCaption for OBS?** Use [its own issues](https://github.com/Techlm77/nowcaption-obs/issues).
+
+        This page is public. Screenshots of captions and transcripts can show private conversations, so check them before you post.
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened?
+      description: You can drag screenshots in here.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to make it happen
+      placeholder: |
+        1. Right-click the captions
+        2. Choose ...
+        3. ...
+    validations:
+      required: false
+  - type: input
+    id: version
+    attributes:
+      label: NowCaption version
+      description: Right-click the captions and choose **About NowCaption**.
+      placeholder: 1.2.38
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How did you install it?
+      options:
+        - Flatpak
+        - AppImage
+        - Distro package (apt, dnf, zypper or pacman)
+        - Nix
+        - From source
+        - Web version (web.nowcaption.co.uk)
+        - Something else, or not sure
+    validations:
+      required: true
+  - type: input
+    id: distro
+    attributes:
+      label: Linux distribution and version
+      description: For the web version, your system and browser.
+      placeholder: Fedora 45
+    validations:
+      required: true
+  - type: input
+    id: desktop
+    attributes:
+      label: Desktop, and Wayland or X11 if you know
+      placeholder: KDE Plasma 6.8, Wayland
+    validations:
+      required: false
+  - type: input
+    id: caption-language
+    attributes:
+      label: Language you were captioning
+      placeholder: English
+    validations:
+      required: false
+  - type: checkboxes
+    id: accessibility
+    attributes:
+      label: Accessibility
+      options:
+        - label: This is an accessibility problem, for example with reading the captions, the keyboard or a screen reader
+  - type: markdown
+    attributes:
+      value: |
+        **To get the log** (optional, but it often helps): quit NowCaption, start it from a terminal with the line for your install, make the problem happen again, then copy what the terminal shows.
+
+        - Flatpak: `flatpak run --env=NOWCAPTION_LOG=INFO io.github.Techlm77.NowCaption`
+        - AppImage: `NOWCAPTION_LOG=INFO ./NowCaption-*.AppImage`
+        - Distro package or Nix: `NOWCAPTION_LOG=INFO nowcaption`
+        - From source: `NOWCAPTION_LOG=INFO ./tools/run-dev.sh`
+
+        The log can contain file and folder names, including your user name. Take out anything you'd rather not share.
+  - type: textarea
+    id: log
+    attributes:
+      label: Log (optional)
+      render: text
+    validations:
+      required: false

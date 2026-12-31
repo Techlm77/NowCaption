@@ -1,0 +1,29 @@
+name: Feature request
+description: Suggest something NowCaption could do, or do better
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the idea! Many of NowCaption's features began as a request here. For a new caption language, use the [language request form](https://github.com/Techlm77/NowCaption/issues/new?template=language-request.yml) instead, so that it's counted.
+  - type: textarea
+    id: need
+    attributes:
+      label: What would you like to be able to do?
+      description: What you are doing when you need it, and what gets in the way today.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How could it work? (optional)
+      description: Pictures, or examples from other apps, are welcome.
+    validations:
+      required: false
+  - type: textarea
+    id: details
+    attributes:
+      label: Anything else? (optional)
+      description: For example, your desktop, or how you manage without it now.
+    validations:
+      required: false

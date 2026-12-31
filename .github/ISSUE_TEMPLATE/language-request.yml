@@ -1,24 +1,46 @@
+# nowcaption.co.uk counts these requests: it finds them by the "language request" label, and reads the language from
+# the title after "Language request:", or else from the answer under the "Language" heading. Its links also fill in
+# the field with the id "language". Keep all four as they are (tests/packaging/test_issue_forms.py checks them).
 name: Language request
-description: Ask for a finished language to come to NowCaption first
+description: Ask for a language to come to NowCaption sooner
 title: "Language request: "
 labels: ["language request"]
 body:
   - type: markdown
     attributes:
       value: |
-        Thanks for asking! The languages marked **Ready** on [nowcaption.co.uk](https://nowcaption.co.uk/#languages) have finished training and are coming in NowCaption 1.2.5. The one you ask for goes to the front of the queue, and I'll reply on this issue when I start on it.
+        Thanks for asking! Please check [the list of languages](https://nowcaption.co.uk/languages/) first: yours may be ready to download already, under **More options… → Languages**.
+
+        **What happens next:** your request moves the language up the list, and the website shows how many people have asked for it. It counts each person who opens a request once, so please open your own even if someone else has asked. I'll reply here when work on it starts. I can't promise a date: each language needs enough freely licensed speech, and has to pass the same checks before it's released.
   - type: input
     id: language
     attributes:
       label: Language
-      description: One of the languages marked Ready on nowcaption.co.uk, for example French.
-      placeholder: French
+      description: One language per request. Use its English name, as in the list if it's there, so the website can count it.
+      placeholder: Catalan
     validations:
       required: true
+  - type: input
+    id: region
+    attributes:
+      label: Country, region or accent (optional)
+      description: Where the speech you want captioned comes from.
+    validations:
+      required: false
+  - type: dropdown
+    id: testing
+    attributes:
+      label: Could you try the language when it's ready and say how it does? (optional)
+      options:
+        - "Yes"
+        - "Maybe"
+        - "No"
+    validations:
+      required: false
   - type: textarea
     id: details
     attributes:
       label: Anything else? (optional)
-      description: For example, what you'd use it for, or the country or accent you speak it with.
+      description: For example, what you'd use it for, or freely licensed recordings you know of.
     validations:
       required: false
