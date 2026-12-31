@@ -22,7 +22,8 @@ from ..weak import weakly
 QUIET_MS = 10_000  # how long a lane stays after its last word: time to finish reading it
 LANE_GAP = 6  # px between the lanes
 NAME_GAP = 12  # px between a name and its rows
-NAME_SIZE = 0.55  # of the caption text's size: a name's
+NAME_SIZE = 0.75  # of the caption text's size: a name's
+SMALLEST_NAME = 14  # px: a name is never smaller
 WIDEST_NAME = 0.25  # of the rows' width: a longer name is cut short, and its tooltip has it all
 
 
@@ -31,7 +32,7 @@ def lanes_css(px: int) -> str:
     whatever is behind a see-through background, and each in a colour of its own as an extra cue (two
     that also differ for colour-blind readers). The caption text keeps the colour the user chose."""
     return f"""
-            window.nowcaption .lane-name {{ font-size: {max(13, round(px * NAME_SIZE))}px; font-weight: 700;
+            window.nowcaption .lane-name {{ font-size: {max(SMALLEST_NAME, round(px * NAME_SIZE))}px; font-weight: 700;
                                            padding: 1px 8px; background: rgba(0, 0, 0, 0.85); border-radius: 6px; }}
             window.nowcaption .lane-name.first {{ color: #00ff00; }}
             window.nowcaption .lane-name.second {{ color: #c8a2ff; }}"""

@@ -153,15 +153,45 @@ class LaneRowsTests(LanesCase):
         self.window.lanes.set_tight(True)  # and so does a language that is wrapped another way
         self.assertEqual(self.redrawn(lambda: rows.show(''))[0], [0, 1])
 
+    def test_a_new_text_size_tells_a_screen_reader_the_rows_it_wrapped(self):
+        """GTK applies the new size after restyle(), so the words on each row change once more then."""
+        rows = self.two(f'{FRIEND} {GAME}', f'{GAME} {FRIEND}')
+        before = [rows.spoken(lane) for lane in (0, 1)]
+        self.app.settings.set('size', 60)
+
+        def restyle():
+            self.window.restyle()
+            self.settle()
+        told = self.redrawn(restyle)[1]
+        for lane in (0, 1):
+            self.assertNotEqual(rows.spoken(lane), before[lane])
+            self.assertEqual(told[lane][-1], rows.spoken(lane))
+
+    def font_px(self, label):
+        """The size of label's text as GTK draws it."""
+        return label.get_pango_context().get_font_description().get_size() / lanes.Pango.SCALE
+
+    def test_a_name_is_three_quarters_of_the_texts_size_and_never_under_14_px(self):
+        rows = self.two(FRIEND, GAME)
+        for px, name in ((60, 45), (40, 30), (style.SIZES[0], 14)):
+            with self.subTest(px=px):
+                self.app.settings.set('size', px)
+                self.window.restyle()
+                self.settle()
+                self.assertEqual([self.font_px(label) for label in rows.labels], [name, name])
+        for share in (0.75, 0.55, 0.1):
+            with self.subTest(share=share), patch.object(lanes, 'NAME_SIZE', share):
+                for px in (8, *style.SIZES):
+                    self.assertIn(f'font-size: {max(14, round(px * share))}px', lanes.lanes_css(px))
+
     def test_the_names_size_is_one_number(self):
         self.app.settings.set('size', 40)
         rows = self.two(FRIEND, GAME)
-        for size in (lanes.NAME_SIZE, 0.75, 1.0):
+        for size in (lanes.NAME_SIZE, 0.55, 1.0):
             with self.subTest(size=size), patch.object(lanes, 'NAME_SIZE', size):
                 self.window.restyle()
                 self.settle()
-                font = rows.labels[0].get_pango_context().get_font_description()
-                self.assertEqual(font.get_size() / lanes.Pango.SCALE, round(40 * size))
+                self.assertEqual(self.font_px(rows.labels[0]), round(40 * size))
                 self.assertEqual(self.window.box.get_height(), self.window.box_height())
                 names, texts = [self.bounds(w) for w in rows.labels], [self.bounds(w) for w in rows.captions]
                 for name, text in zip(names, texts):
@@ -329,6 +359,18 @@ class OneSourceTests(LanesCase):
         self.settle()
         gc.collect()
         self.assertEqual([ref() for ref in gone], [None] * len(gone))
+
+    def test_a_label_still_in_use_does_not_keep_the_lanes(self):
+        """GTK may hold a label a little longer than its lanes, and the label hears about new styles."""
+        rows = self.two(FRIEND, GAME)
+        gone, held = weakref.ref(rows), [*rows.labels, *(caption.label for caption in rows.captions)]
+        del rows
+        self.window.set_lanes(None)
+        self.settle()
+        gc.collect()
+        self.assertIsNone(gone())
+        for label in held:
+            label.styled()  # and says nothing to lanes that are gone
 
 
 if __name__ == '__main__':
