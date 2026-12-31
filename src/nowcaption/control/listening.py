@@ -1,11 +1,11 @@
 """Listening: the recognition worker and the audio capture it hears. Starts and pauses them,
 switches the sound source (the desktop's sound, the microphone, one app's or two apps', each on a lane
-of its own), retries a capture or
-recognition that failed, and shows the worker's and the capture's events on the caption box.
-Uses the app's window, settings, transcript window and quit state; never imports the windows
-(ui), and app.py only for annotations."""
+of its own), retries a capture or recognition that failed, and shows the worker's and the capture's
+events on the caption box. Uses the app's window, settings, transcript window and quit state; never
+imports the windows (ui), and app.py only for annotations."""
 from __future__ import annotations
 
+import contextlib
 import logging
 import os
 import time
@@ -16,6 +16,7 @@ from gi.repository import GLib
 from .. import engine, words
 
 if TYPE_CHECKING:  # for annotations only
+    from collections.abc import Iterator
     from pathlib import Path
 
     from ..app import NowCaption
@@ -41,6 +42,7 @@ class Listening:
         self.recognition_retry_token = 0
         self.apps = None  # the two apps captioned, each on its lane, or None (see set_lanes)
         self.titles, self.names, self.playing = [], (), []  # their names, what the lanes are called, which play
+        self.holding = self.due = False  # see one_start
         self.cleared = None  # when this session was last cleared: its subtitles count from then
         self.capture = engine.Capture(
             on_audio=lambda gen, pcm, *lane: self.worker.feed(gen, pcm, *lane),
@@ -128,6 +130,18 @@ class Listening:
             self.worker.set_lanes(apps, self.names)
             self.app.window.set_lanes(self.names if apps else None)
         return apps
+
+    @contextlib.contextmanager
+    def one_start(self) -> Iterator[None]:
+        """For choices used together (More options' Apply): listening starts again once, after the last
+        of them. Two apps swapped one at a time would be the same app for a moment, and start twice."""
+        self.holding, self.due = True, False
+        try:
+            yield
+        finally:
+            self.holding = False
+            if self.due:
+                self.start_capture()
 
     def on_sound_labels(self, action, value):
         """Sound labels in the captions ("[Laughter]"), on ('True') or off ('False'), as More options
@@ -310,6 +324,9 @@ class Listening:
         """Capture from the chosen source, or NOWCAPTION_SOURCE, as a new source generation: once
         the speech model is ready, and not while paused or as the app closes."""
         if not self.ready or self.app.closing or self.paused:
+            return
+        if self.holding:
+            self.due = True
             return
         self.cancel_recognition_retry()
         if self.retry_id:

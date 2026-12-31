@@ -48,9 +48,10 @@ Changes show in the sample first, and **Apply** uses them.
   rerouted. Works with PipeWire and PulseAudio.
 - **Two apps, kept apart:** when the voices come from two different apps, such as a voice chat and a game, their
   words can mix in one line. Choose **One app**, turn on **Caption a second app separately** below it and choose the
-  second app: each app's captions then show beside its name, an app that goes quiet takes no space, and the transcript,
-  saved text and subtitles name the app in front of each line. It starts off because it only helps when the voices come
-  from different apps (it can't separate people in the same one) and uses about twice the processor time.
+  second app: each app's captions then show with its name, an app that goes quiet takes no space, and the transcript,
+  saved text and subtitles name the app in front of each line. It is off by default because it only helps when
+  the voices come from different apps (it can't separate people in the same one) and uses about twice the processor
+  time.
 - **Sound labels:** sounds that aren't speech show in brackets, such as **[Laughter]**,
   **[Applause]**, **[Music]**, **[Doorbell]** and **[Smoke alarm]**, about 30 in all. They are named
   in the caption language where NowCaption has the name (20 languages besides English). A small sound

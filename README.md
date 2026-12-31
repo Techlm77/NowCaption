@@ -68,7 +68,7 @@ The [user guide](docs/GUIDE.md) explains everything NowCaption can do:
 - <a id="captions"></a>**[Captions](docs/GUIDE.md#captions):** from your desktop's sound, your
   microphone or just one app, with sound labels such as **[Laughter]** and **[Doorbell]**, word fixes
   for names, and an optional profanity filter. Two apps, such as a voice chat and a game, can each have captions of
-  their own beside the app's name. That is off by default: it only helps when the voices come from different apps, and
+  their own, with the app's name. That is off by default: it only helps when the voices come from different apps, and
   uses about twice the processor time.
 - <a id="transcript-and-history"></a>**[Transcript](docs/GUIDE.md#transcript-and-history):** everything
   captioned so far, to search, copy or save as text or subtitles. Kept on your computer for 7 days,

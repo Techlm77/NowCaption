@@ -23,9 +23,9 @@ SOUNDS_NOTE = 'Sounds such as [Laughter], [Music] or [Doorbell], in the captions
 APPS_NOTE = 'Apps with sound now. Captions follow the app you choose, even when its sound stops and starts again.'
 NO_APPS = ('No app is playing sound right now. Start the sound in the app you want, such as a call or a '
            'video, and it shows here.')
-TWO_NOTE = ("So a call and a game don't mix in one line. Starts off: it only helps when the voices come from two apps, "
-            'and uses about twice the CPU.')
-SECOND_NOTE = ("Choose the second app below. Each app's captions show beside its name, and a quiet app takes no space. "
+TWO_NOTE = ('A call and a game never share a line. Off by default: it only helps when the voices come from two apps, '
+            'and uses about twice the processor time.')
+SECOND_NOTE = ("Choose the second app below. Each app's captions show with its name, and a quiet app takes no space. "
                'The captions have at least two rows.')
 NO_SECOND = 'No other app is playing sound right now. Start the sound in the second app, and it shows here.'
 
@@ -67,6 +67,15 @@ class CaptionsPage(OptionsPage):
         self.later.append(self.again_group())
         for group in self.later:
             self.add(group)
+
+    def apply(self) -> None:
+        """Use this page's choices (see OptionsPage). While two apps are captioned, or are to be,
+        listening starts again once for them all."""
+        if self.choice('two-apps') == 'True' or self.app.settings.get('two_apps'):
+            with self.app.one_start():
+                super().apply()
+        else:
+            super().apply()
 
     # --- the app listened to -----------------------------------------------------------------
 

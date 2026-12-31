@@ -184,8 +184,8 @@ class OptionTests(TwoAppsCase):
         row = self.page.two_row
         self.assertFalse(row.get_active())
         self.assertEqual((row.get_title(), row.get_subtitle()), ('Caption a second app separately', captions.TWO_NOTE))
-        for words in ('a call and a game', 'Starts off', 'only helps when the voices come from two apps',
-                      'twice the CPU'):
+        for words in ('A call and a game', 'Off by default', 'only helps when the voices come from two apps',
+                      'twice the processor time'):
             self.assertIn(words, captions.TWO_NOTE)
         self.assertEqual(self.second(), [])
         self.pick('source', 'desktop')
@@ -214,6 +214,40 @@ class OptionTests(TwoAppsCase):
         self.assertEqual((self.second(), self.page.second.get_description() or ''), ([], ''))
         self.options.apply_button.emit('clicked')
         self.assertIsNone(self.window.lanes)
+
+    def test_choices_applied_together_start_listening_once(self):
+        """Each on its own would start it: swapped one at a time, the two would be the same app for a
+        moment, which ends the lanes and starts them again."""
+        self.two()
+        self.options.close()
+        self.open()
+        for what, picks, apps in (
+                ('the two swapped', {'source-app': 'firefox', 'second-app': 'Discord'}, ('firefox', 'Discord')),
+                ('both others', {'source-app': 'mpv', 'second-app': 'zoom'}, ('mpv', 'zoom')),
+                ('the switch off, with another app', {'two-apps': 'False', 'source-app': 'Discord'}, None),
+                ('on again, with other apps', {'two-apps': 'True', 'source-app': 'mpv', 'second-app': 'firefox'},
+                 ('mpv', 'firefox')),
+                ('another source', {'source': 'desktop', 'second-app': 'Discord'}, None)):
+            with self.subTest(what):
+                self.worker.reset_mock()
+                self.capture.reset_mock()
+                for name, value in picks.items():
+                    self.pick(name, value)
+                self.assertEqual((self.worker.mock_calls, self.capture.mock_calls), ([], []))  # until Apply
+                self.options.apply_button.emit('clicked')
+                names = tuple(app.capitalize() for app in apps) if apps else ()
+                gen = self.listening.source_gen
+                self.assertEqual(self.worker.mock_calls, [call.set_lanes(apps, names), call.set_source(gen)])
+                self.assertEqual(self.capture.start.call_count, 1)
+                self.assertEqual(self.window.lanes.names if self.window.lanes else (), names)
+                self.assertFalse(self.options.apply_button.get_sensitive())
+
+    def test_with_one_app_apply_starts_listening_as_it_always_did(self):
+        with patch.object(type(self.listening), 'one_start', side_effect=AssertionError):
+            self.pick('source', 'app')
+            self.pick('source-app', 'Discord')
+            self.options.apply_button.emit('clicked')
+        self.assertEqual(self.capture.mock_calls, [call.start('app:Discord', self.listening.source_gen)])
 
     def test_it_keeps_up_with_the_apps_and_opens_as_it_was_left(self):
         self.two()
