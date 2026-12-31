@@ -93,7 +93,8 @@ class Lanes:
 
     def timed_lines(self) -> list[tuple[float, str]]:
         """Every line of both, oldest first, as (when it started, its text): Captioner.timed_lines."""
-        return self.store.timed_lines() + self.pending_lines()
+        pending = self.pending_lines()  # first: it may move lines into the store
+        return self.store.timed_lines() + pending
 
     def transcript(self) -> str:
         """The transcript of both, as Captioner.transcript gives one app's."""

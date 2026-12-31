@@ -320,6 +320,10 @@ class RecognitionWorker(threading.Thread):
                     self._safely(self._command, kind, value)
             elif kind in ('restart', 'source'):  # loading failed earlier: try again
                 loaded = self._load()
+            if self.lanes and kind != 'audio':
+                # What a command ended (Pause, a language switch) goes into the history now, not with
+                # the next audio: none may come for a while (_recognise writes after each block)
+                self._safely(self.lanes.write)
         if loaded and self.captioner:  # finish() needs no native stream, so a failed one does not matter
             for captioner in self._captioners():
                 self._safely(captioner.finish)  # the last words reach the session's history

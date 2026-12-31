@@ -123,6 +123,38 @@ class OrderTests(unittest.TestCase):
         self.assertEqual(self.kept(), expected)
         self.assertEqual([line[11:].lower() for line in self.history.read_text().splitlines()], expected)
 
+    def held_up(self):
+        """Four lines of the first app; the two that would be written wait for older words of the
+        second, which is still speaking. Returns the second app's Captioner."""
+        other = self.lanes.captioners[1]
+        other.partial, other.partial_since = 'hold the door', 1001
+        for i in range(4):
+            self.say(0, f'line {i}', 1002 + i)
+        self.assertEqual((self.kept(), len(self.lanes.held)), ([], 2))
+        return other
+
+    def saved(self):
+        """What Save as subtitles has now, and what the transcript shows, without their times."""
+        return ([text.lower() for _, text in self.lanes.timed_lines()],
+                [line[11:].lower() for line in self.lanes.transcript().splitlines()])
+
+    def test_saving_subtitles_straight_after_a_pause_has_every_line(self):
+        """Pause ends the second app's words as a line, so those waiting for it are free to go, and
+        saving is what moves them: none may be missed on the way."""
+        self.held_up().commit_partial()  # what Pause does; nothing has written since
+        expected = ['firefox: hold the door'] + [f'discord: line {i}' for i in range(4)]
+        self.assertEqual(self.saved(), (expected, expected))
+        self.assertEqual(self.kept(), expected[:3])
+
+    def test_saving_subtitles_once_lines_have_waited_long_enough_has_every_line(self):
+        """The same when the second app went quiet in the middle of a sentence more than WAIT_S ago,
+        and no audio has come since."""
+        self.held_up()
+        self.now += self.lanes.WAIT_S + 1
+        timed, plain = self.saved()
+        self.assertEqual(sorted(timed), sorted(['firefox: hold the door'] + [f'discord: line {i}' for i in range(4)]))
+        self.assertEqual(timed, plain)
+
     def test_subtitles_name_the_app_too(self):
         self.say(0, 'hang on', 1001)
         self.say(1, 'the bridge is out', 1003)
@@ -210,6 +242,49 @@ class WorkerLaneTests(unittest.TestCase):
         self.assertFalse(w.is_alive())
         self.assertEqual(sorted(line[11:] for line in (Path(folder.name) / 'history.txt').read_text().splitlines()),
                          ['Discord: Hang on', 'Firefox: Go now'])
+
+    def history_after(self, command, expected):
+        """Four lines of the first app wait for the second one, which is still speaking. Then the
+        command, and no more audio or commands: the history file comes to hold expected."""
+        folder = TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.addCleanup(lambda: w.join(3))  # it writes the last lines there as it stops
+        history = Path(folder.name) / 'history.txt'
+        w = self.worker(a=['one ', 'two ', 'three ', 'four '], b=['hold '])
+        w.set_history(history)
+        self.two()
+        w.feed(1, block('b'), 1)
+        self.events.wait('lanes', lambda v: v[1][1])
+        for word in ('one', 'two', 'three', 'four'):
+            w.feed(1, block('a'))
+            self.events.wait('lanes', lambda v, word=word: word in v[1][0].lower())
+            w.feed(1, SILENCE * 20)  # long enough to end the line
+        deadline = time.monotonic() + 3
+        while len(w.lanes.held) < 2 and time.monotonic() < deadline:
+            time.sleep(0.01)
+        self.assertFalse(history.exists())
+        command(w)
+        kept, deadline = [], time.monotonic() + 3
+        while kept != expected and time.monotonic() < deadline:
+            time.sleep(0.01)
+            kept = [line[11:].lower() for line in history.read_text().splitlines()] if history.exists() else []
+        self.assertEqual(kept, expected)
+
+    def test_a_pause_puts_the_lines_it_frees_in_the_history(self):
+        """While paused, no audio comes that would move them there, and NowCaption may be killed."""
+        self.history_after(lambda w: w.set_source(2),  # all but the first app's last two, as for one app
+                           ['firefox: hold', 'discord: one', 'discord: two'])
+
+    def test_another_language_puts_the_lines_so_far_in_the_history(self):
+        french = engine.Pack('nowcaption-fr-v1', 'fr', 'French', 1, Path('/nowhere'), (),
+                             writes='capitals and punctuation')
+        self.history_after(lambda w: w.set_language(french),
+                           ['firefox: hold', 'discord: one', 'discord: two', 'discord: three', 'discord: four'])
+
+    def test_an_app_that_falls_silent_frees_the_lines_waiting_for_it(self):
+        """The capture sends silence once when an app stops playing, and then nothing."""
+        self.history_after(lambda w: w.feed(1, engine.app_audio.SILENCE, 1),
+                           ['firefox: hold', 'discord: one', 'discord: two'])
 
     def test_a_better_name_is_used_from_then_on(self):
         w = self.worker(a=['hello '])
