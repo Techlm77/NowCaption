@@ -71,6 +71,20 @@
     <color type="primary" scheme_preference="dark">#7a5214</color>
   </branding>
   <releases>
+    <release version="1.2.39" date="2026-12-31">
+      <description>
+        <p>
+          Fixes a crash, and makes reading back in the transcript steadier.
+        </p>
+        <ul>
+          <li>On some desktops, where the accessibility service is installed but cannot start, NowCaption no longer closes when a new line comes in while you read back in the transcript</li>
+          <li>The transcript keeps the place you scrolled to, even while a long history is still being laid out for a new window size</li>
+          <li>The new-lines button works well from the keyboard: press it, and the arrow keys carry on from the newest line</li>
+          <li>The button counts correctly after Clear, and when the transcript is slow to open</li>
+          <li>Vietnamese capitals such as Ỗ keep both of their marks after a change of font, and while new words arrive with a pixel effect</li>
+        </ul>
+      </description>
+    </release>
     <release version="1.2.38" date="2026-12-30">
       <description>
         <p>
