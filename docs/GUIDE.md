@@ -31,7 +31,7 @@ Right-clicking NowCaption in your app launcher also gives **Open transcript**, *
 
 | Page | Settings |
 |---|---|
-| **Captions** | Desktop audio, your microphone or one app; sound labels |
+| **Captions** | Desktop audio, your microphone, one app or two kept apart; sound labels |
 | **Languages** | Download, update or remove languages |
 | **Look** | The caption font and how new words appear |
 | **Word fixes** | Word fixes and the profanity filter |
@@ -46,6 +46,11 @@ Changes show in the sample first, and **Apply** uses them.
 - **One app:** captions only the app you choose, such as Discord or a browser, so game sounds and
   music are left out. It follows the app from call to call and video to video, and nothing is
   rerouted. Works with PipeWire and PulseAudio.
+- **Two apps, kept apart:** when the voices come from two different apps, such as a voice chat and a game, their
+  words can mix in one line. Choose **One app**, turn on **Caption a second app separately** below it and choose the
+  second app: each app's captions then show beside its name, an app that goes quiet takes no space, and the transcript,
+  saved text and subtitles name the app in front of each line. It starts off because it only helps when the voices come
+  from different apps (it can't separate people in the same one) and uses about twice the processor time.
 - **Sound labels:** sounds that aren't speech show in brackets, such as **[Laughter]**,
   **[Applause]**, **[Music]**, **[Doorbell]** and **[Smoke alarm]**, about 30 in all. They are named
   in the caption language where NowCaption has the name (20 languages besides English). A small sound
