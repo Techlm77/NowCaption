@@ -195,6 +195,22 @@ class WorkerLaneTests(unittest.TestCase):
         w.feed(2, block('a'))
         self.assertEqual(self.events.wait('lanes', lambda v: 'two' in v[1][0].lower())[1], ('One two', 'Three'))
 
+    def test_quitting_keeps_the_last_words_of_both_in_the_history(self):
+        folder = TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        w = self.worker(a=['hang ', 'on '], b=['go ', 'now '])
+        w.set_history(Path(folder.name) / 'history.txt')
+        self.two()
+        for _ in range(2):
+            w.feed(1, block('a'))
+            w.feed(1, block('b'), 1)
+        self.events.wait('lanes', lambda v: v[1] == ('Hang on', 'Go now'))
+        w.stop()
+        w.join(3)
+        self.assertFalse(w.is_alive())
+        self.assertEqual(sorted(line[11:] for line in (Path(folder.name) / 'history.txt').read_text().splitlines()),
+                         ['Discord: Hang on', 'Firefox: Go now'])
+
     def test_a_better_name_is_used_from_then_on(self):
         w = self.worker(a=['hello '])
         self.two()
