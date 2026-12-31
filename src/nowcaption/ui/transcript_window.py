@@ -104,10 +104,9 @@ class TranscriptWindow(Adw.Window):
         self.stamps, self.read = None, None
         # Whether the view follows the end. Only the reader scrolling up stops it: a desktop sizing the window as
         # it opens, or the text wrapping again, moves the end away from a view that was following it (1.2.37
-        # showed "1 new line" as the transcript opened). seen is (value, (upper, page size)) as last seen, and
-        # top (the line at the top of the view, page size), from the last time the view moved or the layout settled.
+        # showed "1 new line" as the transcript opened). seen is (value, (upper, page size)) as last seen.
         self.following, self.relayout, self.settle_id, self.follow_id = True, False, None, None
-        self.seen, self.top = (0.0, (0.0, 0.0)), (0, 0.0)
+        self.seen = (0.0, (0.0, 0.0))
         self.pill_content = Adw.ButtonContent(icon_name='go-down-symbolic')  # the arrow, then "3 new lines"
         self.pill = Gtk.Button(child=self.pill_content, halign=Gtk.Align.CENTER, valign=Gtk.Align.END, margin_bottom=18,
                                visible=False, css_classes=['pill', 'suggested-action'],
@@ -256,7 +255,6 @@ class TranscriptWindow(Adw.Window):
         self.current = self.buffer.create_mark(None, self.buffer.get_end_iter(), True)  # stays before this session
         self.block, self.stamps = [], None
         self.clear_unread()
-        self.top = (0, 0.0)
         self.following = True  # opened, or the history deleted: at the end of what is there
         self.actions.lookup_action('save-subtitles').set_enabled(False)
         self.find(keep=True)  # the old matches went with the text
@@ -372,25 +370,17 @@ class TranscriptWindow(Adw.Window):
     def scrolled(self) -> None:
         """The view moved. At the end, it follows new lines again, and the pill goes as they are in sight.
         Moved up by the reader, it stays where it is as lines come in. Moved as the text's height or the
-        view's changed (relaid), it follows the end as before."""
+        view's changed (relaid), or while it has no height yet (GTK moves it to and fro as the window opens),
+        it follows the end as before."""
         adjustment = self.scroller.get_vadjustment()
         value, measures = adjustment.get_value(), (adjustment.get_upper(), adjustment.get_page_size())
-        (last_value, last_measures), (last_top, last_page) = self.seen, self.top
-        self.seen, self.top = (value, measures), (self.top_line(), measures[1])
+        last_value, last_measures = self.seen
+        self.seen = (value, measures)
         if self.at_end():
             self.following = True
             self.clear_unread()
-            return
-        still = measures == last_measures and not self.relayout  # the layout did not change: the reader's doing
-        # While a long text wraps again, the layout changes with the reader's own scroll too, as the lines that come
-        # into view are wrapped. Wrapping alone does not take the view both back and to an earlier line, unless
-        # the window got taller with it.
-        if value < last_value and (still or (self.top[0] < last_top and self.top[1] <= last_page)):
+        elif value < last_value and measures == last_measures and measures[1] and not self.relayout:
             self.following = False
-
-    def top_line(self) -> int:
-        """The number of the line at the top of the view."""
-        return self.view.get_line_at_y(self.view.get_visible_rect().y)[0].get_line()
 
     def relaid(self) -> None:
         """The text's height or the view's changed: lines came in, the window was resized, or the text
@@ -401,7 +391,8 @@ class TranscriptWindow(Adw.Window):
         if self.settle_id is None:
             # After drawing (GDK_PRIORITY_REDRAW, 120) and before GtkTextView lays out more of the text (125). At an
             # idle's own priority it waited for the whole of a long history to wrap again, a second or more, and a
-            # reader who scrolled up meanwhile was not noticed and was taken back to the end.
+            # reader who scrolled up meanwhile was taken back to the end. One who scrolls up at the very moment the
+            # layout changes still is: nothing here tells that from the layout moving the view.
             self.settle_id = GLib.idle_add(self.settled, priority=GLib.PRIORITY_HIGH_IDLE + 22)
 
     def settled(self) -> bool:
@@ -409,7 +400,6 @@ class TranscriptWindow(Adw.Window):
         come to (the text got shorter, or all fits) follows it from now on. False, so it runs once as an
         idle callback."""
         self.settle_id, self.relayout = None, False
-        self.top = (self.top_line(), self.scroller.get_vadjustment().get_page_size())
         if self.at_end():
             self.following = True
             self.clear_unread()

@@ -32,11 +32,16 @@ if nc:  # GTK and a display are there
     from nowcaption.ui import transcript_window
 
 
-def settle():
+def settle(quiet=0.05):
+    """Run the main loop until it has had nothing to do for quiet seconds, or 20 s. Not only until nothing is
+    waiting: between two frames nothing is, and a window just opened, or text just added, has no height yet."""
+    start = last = time.monotonic()
     context = nc.GLib.MainContext.default()
-    for _ in range(50):
-        while context.pending():
-            context.iteration(False)
+    while time.monotonic() - last < quiet and time.monotonic() - start < 20:
+        if context.iteration(False):
+            last = time.monotonic()
+        else:
+            time.sleep(0.002)
 
 
 @unittest.skipIf(nc is None, SKIP)
@@ -463,7 +468,7 @@ class UnreadPillTests(unittest.TestCase):
     def test_the_app_survives_where_the_accessibility_bus_cannot_start(self):
         """org.a11y.Bus is installed, but its service fails: 1.2.38 took that for a bus and the first new line
         while scrolled up ended the program (a segmentation fault), so this runs in a process of its own."""
-        folder = tempfile.mkdtemp(prefix='nowcaption-bus-')
+        folder = tempfile.mkdtemp(prefix='nc-bus-', dir='/tmp')  # a socket's path must be short; $TMPDIR may not be
         self.addCleanup(shutil.rmtree, folder, True)
         with open(os.path.join(folder, 'org.a11y.Bus.service'), 'w') as f:
             f.write(f"[D-BUS Service]\nName=org.a11y.Bus\nExec={shutil.which('false')}\n")
@@ -482,8 +487,11 @@ class UnreadPillTests(unittest.TestCase):
 </busconfig>
 """)
         env = {name: value for name, value in os.environ.items() if name not in ('AT_SPI_BUS_ADDRESS', 'GTK_A11Y')}
-        child = subprocess.run(['dbus-run-session', f'--config-file={folder}/bus.conf', '--', sys.executable,
-                                os.path.abspath(__file__), 'UnreadPillTests.'
+        session = ['dbus-run-session', f'--config-file={folder}/bus.conf', '--']
+        bus = subprocess.run([*session, 'true'], env=env, capture_output=True, text=True, timeout=30)
+        if bus.returncode:
+            self.skipTest(f'a private D-Bus cannot start here: {bus.stderr.strip()}')
+        child = subprocess.run([*session, sys.executable, os.path.abspath(__file__), 'UnreadPillTests.'
                                 'test_lines_arriving_out_of_sight_are_counted_and_the_view_stays_put'],
                                env=env, capture_output=True, text=True, timeout=120)
         self.assertEqual(child.returncode, 0, child.stdout + child.stderr)
@@ -649,10 +657,7 @@ class PillOnOpenTests(unittest.TestCase):
             self.addCleanup(w.destroy)
             w.set_default_size(680, 400)
             w.present()
-            for _ in range(10):
-                settle()
-                time.sleep(0.05)
-            settle()
+            settle(0.5)  # longer than the longest delay
         return w
 
     def test_the_first_line_of_this_session_is_not_a_new_line(self):
@@ -663,15 +668,36 @@ class PillOnOpenTests(unittest.TestCase):
             self.assertTrue(w.at_end(), f'answered after {delay} ms')
             w.destroy()
 
+    def test_many_lines_that_come_in_late_are_followed_with_no_history_kept(self):
+        """The text has no height until its first line, and GTK moves the view to and fro in it as the window
+        opens: that is not the reader scrolling up."""
+        self.app.settings.set('history', False)
+        self.forget_history()
+        lines = [f'[22:{40 + i // 60}:{i % 60:02d}] Line {i}' for i in range(81)]
+        for delay in (0, 0.01, 0.03, 0.1, 0.5):
+            asked = []
+            with patch.object(self.app.listening, 'worker', NS(snapshot=asked.append)):
+                w = transcript_window.TranscriptWindow(self.app)
+                self.addCleanup(w.destroy)
+                w.set_default_size(680, 400)
+                w.present()
+                settle(delay)
+            asked[0]('\n'.join(lines[:80]))
+            settle()
+            self.assertTrue(w.at_end(), f'answered after {delay} s')
+            w.apply('\n'.join(lines))
+            settle()
+            self.assertTrue(w.at_end(), f'answered after {delay} s')
+            self.assertFalse(w.pill.get_visible(), f'answered after {delay} s')
+            w.destroy()
+
     def test_the_view_stays_at_the_end_as_the_window_is_resized(self):
         """A desktop gives the window its size after it opens, and the text wraps again: the end moves
         down past the view, but the view was following it, so it goes with it."""
         for width, height in ((420, 400), (680, 260), (360, 600)):
             w = self.opened(None)
             w.set_default_size(width, height)
-            for _ in range(10):
-                settle()
-                time.sleep(0.05)
+            settle(0.1)
             self.assertTrue(w.at_end(), f'resized to {width}x{height}')
             w.apply('[22:40:01] [Music]\n[22:40:09] And the next line.')
             settle()
@@ -684,9 +710,7 @@ class PillOnOpenTests(unittest.TestCase):
         adjustment.set_value(adjustment.get_upper() / 2)
         settle()
         w.set_default_size(420, 400)
-        for _ in range(10):
-            settle()
-            time.sleep(0.05)
+        settle(0.1)
         self.assertFalse(w.at_end(), 'the reader is still up in the history')
         w.apply('[22:40:01] [Music]\n[22:40:09] And the next line.')
         settle()
@@ -695,8 +719,8 @@ class PillOnOpenTests(unittest.TestCase):
 
 @unittest.skipIf(nc is None, SKIP)
 class LongHistoryTests(unittest.TestCase):
-    """GTK lays a long text out bit by bit. 1.2.38 looked at where the view was only once all of it was done:
-    someone who scrolled up meanwhile, as the window was made narrower, was taken back to the end."""
+    """GTK lays a long text out part by part, and moves the view itself as it does: GTK 4.14 (Ubuntu 24.04 and the
+    AppImage) not even to the same line each time. A view nobody scrolled follows the end all the same."""
 
     LINES = 6000
 
@@ -717,24 +741,13 @@ class LongHistoryTests(unittest.TestCase):
         self.addCleanup(self.window.destroy)
         self.window.set_default_size(680, 400)
         self.window.present()
-        self.laid_out()
+        settle(0.1)
         self.window.apply('[22:40:01] Hello')
-        self.laid_out()
+        settle(0.1)
 
     def forget_history(self):
         for _, path in nc.engine.history_files():  # the tests after these expect no earlier sessions
             path.unlink()
-
-    def laid_out(self):
-        """Run the main loop until GTK has laid out the whole text: until it has had nothing else to do for
-        100 ms (the desktop's answer to a new window size takes a moment), or 20 s."""
-        start = quiet = time.monotonic()
-        context = nc.GLib.MainContext.default()
-        while time.monotonic() - quiet < 0.1 and time.monotonic() - start < 20:
-            if context.iteration(False):
-                quiet = time.monotonic()
-            else:
-                time.sleep(0.002)
 
     def resize(self, width, height=400):
         """Ask for a window size, and return as GTK begins to lay the text out for it."""
@@ -748,33 +761,37 @@ class LongHistoryTests(unittest.TestCase):
         adjustment.disconnect(handler)
         self.assertTrue(begun, 'the window never changed size')
 
-    def test_a_reader_who_scrolls_up_while_the_text_wraps_again_stays_there(self):
-        w, context = self.window, nc.GLib.MainContext.default()
-        adjustment = w.scroller.get_vadjustment()
-        for width, steps, line in ((420, 3, False), (680, 10, False), (430, 25, True), (690, 40, True),
-                                   (440, 60, False)):
-            w.jump_to_end()
-            self.laid_out()
-            self.assertTrue(w.at_end())
-            self.resize(width)
-            for _ in range(steps):  # further and further into it
-                context.iteration(False)
-            adjustment.set_value(adjustment.get_value() - 300)  # a turn of the wheel
-            if line:  # and someone says something
-                w.apply(f'[22:40:01] Hello\n[22:41:{steps:02d}] And the next line.')
-            self.laid_out()
-            self.assertFalse(w.at_end(), f'taken back to the end, {width} px wide after {steps} steps')
-            self.assertEqual(w.pill.get_visible(), line)
-
     def test_a_view_nobody_scrolled_ends_at_the_end_however_the_window_is_resized(self):
         w = self.window
         for i, (width, height) in enumerate(((420, 400), (680, 640), (900, 300), (500, 700), (980, 560), (390, 420))):
             self.resize(width, height)
             w.apply('\n'.join(f'[22:40:{n:02d}] Hello, and a few more words so that this one wraps too'
                               for n in range(i + 2)))
-            self.laid_out()
+            settle(0.1)
             self.assertTrue(w.at_end(), f'{width}x{height}')
             self.assertFalse(w.pill.get_visible(), f'{width}x{height}')
+
+    def test_a_view_nobody_scrolled_ends_at_the_end_however_large_the_text_is(self):
+        w, settings = self.window, nc.Gtk.Settings.get_default()
+        self.addCleanup(settings.reset_property, 'gtk-font-name')
+        for i, font in enumerate(('Sans 16', 'Sans 10', 'Sans 20', 'Sans 8')):
+            settings.set_property('gtk-font-name', font)
+            settle(0.1)
+            w.apply('\n'.join(f'[22:40:{n:02d}] Hello, and a few more words' for n in range(i + 2)))
+            settle(0.1)
+            self.assertTrue(w.at_end(), font)
+            self.assertFalse(w.pill.get_visible(), font)
+
+    def test_a_reader_who_scrolls_up_between_two_parts_of_the_layout_stays_there(self):
+        """1.2.38 looked at where the view was only once the whole text was laid out, and took them back."""
+        w = self.window
+        adjustment = w.scroller.get_vadjustment()
+        w.relaid()  # one part is done
+        nc.GLib.idle_add(lambda: adjustment.set_value(adjustment.get_value() - 300) or False,
+                         priority=nc.GLib.PRIORITY_HIGH_IDLE + 25)  # as GtkTextView would go on to the next one
+        settle(0.1)
+        self.assertFalse(w.at_end())
+        self.assertFalse(w.following)
 
 
 @unittest.skipIf(nc is None, SKIP)
