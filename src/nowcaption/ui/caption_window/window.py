@@ -1,7 +1,8 @@
 """The caption box's window: it builds the box, follows the screens, sizes and places the box, and
 shows the captions and status messages in it. Its parts have modules of their own: docking.py
 (floating, or docked along an edge with layer shell), pointer.py (dragging and resizing), menu.py,
-stylesheet.py, and stage.py (Stage and Drawer, which place and slide the box)."""
+stylesheet.py, lanes.py (the rows while two apps are captioned), and stage.py (Stage and Drawer,
+which place and slide the box)."""
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -20,6 +21,7 @@ from ..caption_text import CaptionText, StyledLabel
 from ..fonts import JAPANESE, chinese_first, desktop_family, devanagari_first
 from . import layer_shell, x11
 from .docking import Docking
+from .lanes import LaneRows, lanes_css, lanes_lift
 from .menu import CaptionMenu
 from .pointer import Pointer
 from .stage import Drawer, Stage
@@ -82,6 +84,7 @@ class CaptionWindow(Gtk.ApplicationWindow):
         self.caption = CaptionText(self.label, margin_start=PAD_X, margin_end=PAD_X,
                                    margin_top=PAD_Y, margin_bottom=PAD_Y)
         self.caption.set_effect(*app.word_effect())
+        self.lanes = None  # the LaneRows in caption's place while two apps are captioned (set_lanes)
         self.rows_area = Gtk.Overlay(child=self.caption)  # docked, status messages show over it
         self.box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         self.box.add_css_class('caption-box')
@@ -404,8 +407,8 @@ class CaptionWindow(Gtk.ApplicationWindow):
         first = self.first_font(font)
         before, self.look = getattr(self, 'look', None), (px, font, first, alpha, colour)
         recoloured = before is not None and before[:3] == self.look[:3] and before != self.look
-        self.css.load_from_string(caption_css(px, (font.strip() or desktop_family()) if first else font,
-                                              alpha, colour, first))
+        css = caption_css(px, (font.strip() or desktop_family()) if first else font, alpha, colour, first)
+        self.css.load_from_string(css + lanes_css(px) if self.lanes else css)
         self.menu.show_values()
         if not recoloured:
             self.fit()
@@ -460,7 +463,7 @@ class CaptionWindow(Gtk.ApplicationWindow):
         geo = self.monitor.get_geometry() if self.monitor else None
         if self.edge in ('top', 'bottom'):
             self.box_width = self.dock_span()
-            self.rows = max(1, min(self.settings.get('dock_rows'), self.max_rows()))
+            self.rows = max(self.fewest_rows(), min(self.settings.get('dock_rows'), self.max_rows()))
         elif self.edge:  # a width edited by hand is kept to what dragging the edge allows
             width = self.settings.get('dock_width')
             widest = int(geo.width * 0.6) if geo else 2000
@@ -472,7 +475,7 @@ class CaptionWindow(Gtk.ApplicationWindow):
                 self.box_width = min(width, geo.width) if geo else width
             elif before and before[0]:  # back from docked
                 self.box_width = self.width_for(self.monitor)
-            self.rows = max(1, min(self.settings.get('rows'), self.max_rows()))
+            self.rows = max(self.fewest_rows(), min(self.settings.get('rows'), self.max_rows()))
         self.relayout()
         x, y = self.settings.get('x'), self.settings.get('y')
         floated = before and before[0] is None and self.edge is None  # floating before and now
@@ -485,6 +488,10 @@ class CaptionWindow(Gtk.ApplicationWindow):
         self.move_window()
         self.fitted = (self.edge, self.caption_height())
         self.render()
+
+    def fewest_rows(self) -> int:
+        """The fewest caption rows the box can have: one, or one for each of two apps' lanes."""
+        return 2 if self.lanes else 1
 
     @staticmethod
     def dock_width_for(monitor: Gdk.Monitor | None) -> int:
@@ -508,6 +515,43 @@ class CaptionWindow(Gtk.ApplicationWindow):
         self.stage.fill = bool(self.edge)
         if self.edge:  # let the strip shrink with the box too, not only grow
             self.set_default_size(1, 1)
+
+    # --- two apps, each on a lane of its own ------------------------------------------------
+
+    def set_lanes(self, names: tuple[str, str] | None) -> None:
+        """Two apps with these names are captioned from here on, each on a lane of its own (LaneRows,
+        in the caption rows' place); None: one source again. The box is emptied, as the captions
+        start afresh."""
+        if self.lanes and names:
+            self.lanes.set_names(names)
+        elif names:
+            plain = self.caption
+            self.rows_area.set_child(None)
+            plain.set_size_request(-1, -1)  # the lanes have the width and the margins now
+            for side in ('margin-start', 'margin-end', 'margin-top', 'margin-bottom'):
+                plain.set_property(side, 0)
+            self.caption = self.lanes = LaneRows(plain, names, self.on_fonts, margin_start=PAD_X, margin_end=PAD_X,
+                                                 margin_top=PAD_Y, margin_bottom=PAD_Y)
+            self.lanes.set_effect(*self.app.word_effect())
+            self.rows_area.set_child(self.lanes)
+        elif self.lanes:
+            self.rows_area.set_child(None)
+            self.caption, self.lanes = self.lanes.release(), None
+            self.caption.set_properties(margin_start=PAD_X, margin_end=PAD_X, margin_top=PAD_Y, margin_bottom=PAD_Y)
+            self.rows_area.set_child(self.caption)
+        self.text = ''
+        self.restyle()
+
+    def name_lanes(self, names: tuple[str, str]) -> None:
+        """The two apps' names, now that their sound has told them better."""
+        if self.lanes:
+            self.lanes.set_names(names)
+
+    def show_lanes(self, texts: tuple[str, str]) -> None:
+        """New caption passages, the first app's and the second's."""
+        if self.lanes:
+            self.lanes.texts = list(texts)
+            self.show_text('\n'.join(text for text in texts if text))
 
     # --- text -----------------------------------------------------------------------------
 
@@ -536,11 +580,13 @@ class CaptionWindow(Gtk.ApplicationWindow):
 
     def row_lift(self) -> int:
         """Px of room above the top row: how far the marks of Vietnamese's tallest capitals reach
-        above a row in the caption font, and a pixel for smoothing; 0 until Vietnamese is shown."""
-        if not self.vietnamese_rows:
-            return 0
-        ink, logical = self.label.create_pango_layout('ẪỄỖẴẨỂỔẲ').get_pixel_extents()
-        return max(0, logical.y - ink.y + 1)
+        above a row in the caption font, and a pixel for smoothing; 0 until Vietnamese is shown.
+        Two apps' lanes need it above each, and a gap between them."""
+        lift = 0
+        if self.vietnamese_rows:
+            ink, logical = self.label.create_pango_layout('ẪỄỖẴẨỂỔẲ').get_pixel_extents()
+            lift = max(0, logical.y - ink.y + 1)
+        return lanes_lift(lift) if self.lanes else lift
 
     def check_chinese(self, text: str) -> None:
         """Chinese captions: NowCaption's own font for them (chinese_font), rows as tall as

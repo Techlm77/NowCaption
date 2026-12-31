@@ -164,6 +164,13 @@ class CaptionText(Gtk.Widget):
         self.glide, self.appeared, self.pieces = 0.0, {}, {}
         self.queue_resize()
 
+    def set_rows(self, rows: int) -> None:
+        """Another number of rows, nothing else changed: the text keeps its wrapping, at rest."""
+        if rows != self.rows:
+            self.rows, self.glide = rows, 0.0
+            self.queue_resize()
+            self.start()
+
     def set_tight(self, tight: bool) -> None:
         """Whether the rows run Latin words on with the characters around them (Japanese, words.TIGHT)."""
         self.tight = tight

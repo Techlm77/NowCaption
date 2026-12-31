@@ -1,6 +1,6 @@
 """More options' Captions page: what to listen to (the desktop's sound, the microphone, or one app
-picked from those playing sound), sound labels, and starting to listen again. The language spoken is
-in the captions' menu. Live translation adds its row here (captions_language_row)."""
+picked from those playing sound, and beside it a second one), sound labels, and starting to listen
+again. The language spoken is in the captions' menu. Live translation adds its row here (captions_language_row)."""
 from __future__ import annotations
 
 import gi
@@ -23,16 +23,23 @@ SOUNDS_NOTE = 'Sounds such as [Laughter], [Music] or [Doorbell], in the captions
 APPS_NOTE = 'Apps with sound now. Captions follow the app you choose, even when its sound stops and starts again.'
 NO_APPS = ('No app is playing sound right now. Start the sound in the app you want, such as a call or a '
            'video, and it shows here.')
+TWO_NOTE = ("So a call and a game don't mix in one line. Starts off: it only helps when the voices come from two apps, "
+            'and uses about twice the CPU.')
+SECOND_NOTE = ("Choose the second app below. Each app's captions show beside its name, and a quiet app takes no space. "
+               'The captions have at least two rows.')
+NO_SECOND = 'No other app is playing sound right now. Start the sound in the second app, and it shows here.'
 
 
 class CaptionsPage(OptionsPage):
-    """Captions: Listen to (desktop audio, the microphone or one app), the app and Sound labels,
-    choices that wait for Apply, and Start again, which listens again at once.
+    """Captions: Listen to (desktop audio, the microphone or one app), the app, a second app beside it
+    (off by default; it shows while One app is chosen) and Sound labels, choices that wait for Apply,
+    and Start again, which listens again at once.
     Sound labels show only where the sound model is (see engine.sound_model_dir)."""
 
     NAME, TITLE = 'captions', 'Captions'
     # The app comes before the source: Apply then starts listening to the app chosen with it once.
-    SETTINGS = {'source-app': 'source_app', 'source': 'source', 'sound-labels': 'sound_labels'}
+    SETTINGS = {'second-app': 'second_app', 'two-apps': 'two_apps', 'source-app': 'source_app', 'source': 'source',
+                'sound-labels': 'sound_labels'}
 
     def __init__(self, app, chosen, on_change) -> None:
         """See OptionsPage."""
@@ -43,28 +50,40 @@ class CaptionsPage(OptionsPage):
         self.apps = Adw.PreferencesGroup(title='App')
         self.app_rows, self.apps_shown, self.apps_timer = [], None, None
         self.add(self.apps)
-        chosen.lookup_action('source').connect('notify::state', weakly(self.on_source))
+        self.later: list[Adw.PreferencesGroup] = []  # the groups under the apps
+        self.second = self.two_row = None  # the second app's group and its switch, once One app is chosen
+        self.second_rows, self.second_shown = [], None
+        for name in ('source', 'source-app', 'second-app', 'two-apps'):
+            chosen.lookup_action(name).connect('notify::state', weakly(self.on_source))
         self.show_apps_group()
         shown = self.captions_language_row()
         if shown:
             language = Adw.PreferencesGroup(title='Language')
             language.add(shown)
-            self.add(language)
+            self.later.append(language)
         self.sounds_row = None
         if engine.sound_model_dir() is not None:
-            self.add(self.sounds_group())
-        self.add(self.again_group())
+            self.later.append(self.sounds_group())
+        self.later.append(self.again_group())
+        for group in self.later:
+            self.add(group)
 
     # --- the app listened to -----------------------------------------------------------------
 
     def on_source(self, action, pspec):
-        """Listen to changed here or with Apply: the apps show while one app is chosen."""
+        """Listen to, or an app, changed here or with Apply: the apps show while one app is chosen."""
         self.show_apps_group()
+        if self.apps_timer and action.get_name() != 'source':
+            self.show_second()
 
     def show_apps_group(self) -> None:
         """Show the apps, kept up to date, while One app is chosen; hide them otherwise."""
         wanted = self.choice('source') == 'app'
         self.apps.set_visible(wanted)
+        if wanted and self.second is None:
+            self.add_second_group()
+        if self.second:
+            self.second.set_visible(wanted)
         if wanted and not self.apps_timer:
             self.show_apps()
             self.apps_timer = GLib.timeout_add_seconds(APPS_EVERY_S, weakly(self.show_apps))
@@ -83,12 +102,14 @@ class CaptionsPage(OptionsPage):
         if (listed, problem) != self.apps_shown:
             self.apps_shown = (listed, problem)
             self.fill_apps(listed, problem)
+        self.found = found
+        self.show_second()
         return True
 
-    def app_options(self, found: list[engine.App]) -> list[tuple[str, str, str, str]]:
-        """(value, title, subtitle, icon) for each app found, and for the app chosen if it is not
-        among them."""
-        chosen = self.choice('source-app')
+    def app_options(self, found: list[engine.App], name: str = 'source-app') -> list[tuple[str, str, str, str]]:
+        """(value, title, subtitle, icon) for each app found, and for the app chosen (the choice name)
+        if it is not among them."""
+        chosen = self.choice(name)
         options = []
         for app in found:
             key = chosen if app.key.casefold() == chosen.casefold() else app.key
@@ -108,6 +129,43 @@ class CaptionsPage(OptionsPage):
         else:
             note = APPS_NOTE if options else NO_APPS
         self.apps.set_description(note)
+
+    # --- a second app -------------------------------------------------------------------------
+
+    def add_second_group(self) -> None:
+        """The second app's switch, and while it is on, the apps to choose it from: under the first app's."""
+        self.two_row = Adw.SwitchRow(title='Caption a second app separately', subtitle=TWO_NOTE)
+        self.two_row.set_active(self.choice('two-apps') == 'True')
+        self.two_row.connect('notify::active', weakly(self.on_two_switch))
+        self.second = Adw.PreferencesGroup(title='Second app')
+        self.second.add(self.two_row)
+        for group in self.later:  # a page only adds at its end
+            self.remove(group)
+        for group in (self.second, *self.later):
+            self.add(group)
+
+    def on_two_switch(self, row, pspec):
+        """The switch turned: choose it, so Apply uses it."""
+        value = str(row.get_active())
+        if value != self.choice('two-apps'):
+            self.chosen.lookup_action('two-apps').activate(GLib.Variant('s', value))
+
+    def show_second(self) -> None:
+        """Show the switch as chosen, and while it is on, the apps with sound but the first one."""
+        on = self.choice('two-apps') == 'True'
+        if self.two_row.get_active() != on:
+            self.two_row.set_active(on)
+        first = self.choice('source-app').casefold()
+        listed = [option for option in self.app_options(self.found, 'second-app')
+                  if option[0].casefold() != first] if on else []
+        if (on, listed) == self.second_shown:
+            return
+        self.second_shown = on, listed
+        for row in self.second_rows:
+            self.second.remove(row)
+        texts = [(key, GLib.markup_escape_text(title), subtitle) for key, title, subtitle, _ in listed]
+        self.second_rows = radio_rows(self.second, 'options.second-app', texts, [icon for *_, icon in listed])
+        self.second.set_description((SECOND_NOTE if listed else NO_SECOND) if on else None)
 
     @staticmethod
     def icon(names) -> str:
