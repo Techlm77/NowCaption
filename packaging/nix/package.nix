@@ -1,6 +1,6 @@
 # NowCaption for Nix and NixOS, in nixpkgs' style (callPackage, finalAttrs). The flake at the top
 # of the repository builds it from this checkout (packages.default, apps.default, overlays.default);
-# see README.md, NixOS. As in the pacman, Debian and RPM packages (packaging/arch, packaging/debian,
+# see docs/INSTALL.md, NixOS. As in the pacman, Debian and RPM packages (packaging/arch, packaging/debian,
 # packaging/rpm): the app in share/nowcaption with the models and the font, its own sherpa-onnx in
 # lib/nowcaption/vendor, the core tests and packaging/arch/smoke-test.py at build time.
 #

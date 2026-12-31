@@ -3,7 +3,7 @@
 export PYTHONPATH=/app/share/nowcaption${PYTHONPATH:+:$PYTHONPATH}
 # Flatpak sets WAYLAND_DISPLAY whenever the app may use Wayland. It is empty only when the user
 # turned Flatpak's own Wayland socket off and shared the desktop's instead (the opt-in override
-# for docking on Hyprland and Sway, see README.md): use that socket if it is the only one.
+# for docking on Hyprland and Sway, see docs/GUIDE.md): use that socket if it is the only one.
 if [ -z "${WAYLAND_DISPLAY:-}" ] && [ -n "${XDG_RUNTIME_DIR:-}" ]; then
     socket='' count=0
     for path in "$XDG_RUNTIME_DIR"/wayland-*; do

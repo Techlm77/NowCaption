@@ -3,8 +3,8 @@
 it downloads the same models and sherpa-onnx as the Flatpak and the Debian package, with
 sherpa-onnx's binding for each Python on both architectures the flake offers; the sources it
 changes still have what it changes; it installs where the app looks; its launcher's gtk4-layer-shell
-part does what the Debian launcher's does; the flake's nixpkgs is pinned; README.md gives the
-flake's commands. The workflow is test_nix_workflow.py's.
+part does what the Debian launcher's does; the flake's nixpkgs is pinned; docs/INSTALL.md
+gives the flake's commands. The workflow is test_nix_workflow.py's.
 
 package.nix is read as text. No network, Nix, models or GTK needed.
 """
@@ -186,9 +186,9 @@ class NixPackageTests(unittest.TestCase):
         self.assertRegex(nixpkgs['locked']['rev'], r'^[0-9a-f]{40}$')
         self.assertRegex(nixpkgs['locked']['narHash'], r'^sha256-[A-Za-z0-9+/]{43}=$')
 
-    def test_readme_gives_the_flakes_commands(self):
-        readme = (ROOT / 'README.md').read_text()
-        section = re.search(r'^### NixOS\n(.*?)^## ', readme, re.S | re.M).group(1)
+    def test_install_guide_gives_the_flakes_commands(self):
+        guide = (ROOT / 'docs/INSTALL.md').read_text()
+        section = re.search(r'^### NixOS\n(.*?)^## ', guide, re.S | re.M).group(1)
         flat = ' '.join(section.split())
         self.assertIn('```sh\nnix profile add github:Techlm77/NowCaption\n```', section)
         for command in ('nix run github:Techlm77/NowCaption', 'nix profile upgrade NowCaption',
@@ -200,8 +200,8 @@ class NixPackageTests(unittest.TestCase):
             self.assertIn(command, flat)
         self.assertIn('nowcaption = final.callPackage ./packaging/nix/package.nix { };', FLAKE.read_text())
         # the table's NixOS row points here
-        self.assertIn('| NixOS 26.05 |', readme)
-        self.assertIn('[NixOS](#nixos)', readme)
+        self.assertIn('| NixOS 26.05 |', guide)
+        self.assertIn('[NixOS](#nixos)', guide)
 
 
 if __name__ == '__main__':

@@ -2,8 +2,8 @@
 """The pacman package (packaging/arch, built and published by .github/workflows/arch-repo.yml):
 the PKGBUILD downloads the same models and sherpa-onnx as the Flatpak, has sherpa-onnx's binding
 for each Python it names, pins its own files, installs where the app looks, and its launcher
-gives the app its own sherpa-onnx; the install commands in README.md are the published ones and
-trust the key in packaging/arch/nowcaption.asc.
+gives the app its own sherpa-onnx; the install commands in docs/INSTALL.md are the published ones
+and trust the key in packaging/arch/nowcaption.asc.
 
 The PKGBUILD is read with bash, as makepkg reads it. No network, models, GTK or gpg needed.
 """
@@ -149,15 +149,16 @@ class ArchPackageTests(unittest.TestCase):
             self.assertEqual(seen['PYTHONSAFEPATH'], '1')
             self.assertEqual((root / 'args').read_text().splitlines(), ['-m', 'nowcaption', '--options', 'two words'])
 
-    def test_readme_gives_the_published_commands_and_they_trust_the_key_in_the_repository(self):
+    def test_install_guide_gives_the_published_commands_and_they_trust_the_key_in_the_repository(self):
         notes = (ARCH / 'release-notes.md').read_text()
         commands = install_commands(notes)
-        self.assertIn(commands, (ROOT / 'README.md').read_text())
+        guide = (ROOT / 'docs/INSTALL.md').read_text()
+        self.assertIn(commands, guide)
         fingerprint = key_fingerprint((ARCH / 'nowcaption.asc').read_text())
         self.assertIn(f'sudo pacman-key --lsign-key {fingerprint}\n', commands)
         self.assertIn(f'KEY_FINGERPRINT: {fingerprint}\n', (ROOT / '.github/workflows/arch-repo.yml').read_text())
         spaced = ' '.join(fingerprint[i:i + 4] for i in range(0, 40, 4))
-        for text in (notes, (ROOT / 'README.md').read_text()):  # in groups of four, for checking by eye
+        for text in (notes, guide, (ROOT / 'README.md').read_text()):  # in groups of four, for checking by eye
             self.assertIn(f'`{spaced}`', text)
         base = 'https://github.com/Techlm77/NowCaption/releases/download/arch-repo'
         self.assertIn(f'curl -fsSL {base}/nowcaption.asc | sudo pacman-key --add -\n', commands)

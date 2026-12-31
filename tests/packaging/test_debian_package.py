@@ -3,7 +3,7 @@
 downloads.txt pins the same models and sherpa-onnx as the Flatpak, with sherpa-onnx's binding for
 each Python debian/rules names on both architectures, which debian/control's python3 range
 matches; debian/rules installs where the app looks; the launcher gives the app its own
-sherpa-onnx; the install commands in README.md are the published ones, trust only the key in
+sherpa-onnx; the install commands in docs/INSTALL.md are the published ones, trust only the key in
 packaging/debian/nowcaption.asc, and the uninstall commands take out every file they add; the
 copyright file has every licence it names.
 
@@ -139,19 +139,19 @@ class DebianPackageTests(unittest.TestCase):
             self.assertEqual(seen['PYTHONSAFEPATH'], '1')
             self.assertEqual((root / 'args').read_text().splitlines(), ['-m', 'nowcaption', '--options', 'two words'])
 
-    def test_readme_gives_the_published_commands_and_they_trust_the_key_in_the_repository(self):
+    def test_install_guide_gives_the_published_commands_and_they_trust_the_key_in_the_repository(self):
         notes = (DEB / 'release-notes.md').read_text()
-        readme = (ROOT / 'README.md').read_text()
+        guide = (ROOT / 'docs/INSTALL.md').read_text()
         install, uninstall = sh_blocks(notes)
         self.assertEqual(install, install_commands(notes))
         for block in (install, uninstall):
-            self.assertIn(block, readme)
+            self.assertIn(block, guide)
         key = (DEB / 'nowcaption.asc').read_text()
         self.assertEqual(key, (ROOT / 'packaging/arch/nowcaption.asc').read_text())  # the Flatpak's key
         fingerprint = key_fingerprint(key)
         self.assertIn(f'KEY_FINGERPRINT: {fingerprint}\n', (ROOT / '.github/workflows/apt-repo.yml').read_text())
         spaced = ' '.join(fingerprint[i:i + 4] for i in range(0, 40, 4))
-        for text in (notes, readme):  # in groups of four, for checking by eye
+        for text in (notes, guide, (ROOT / 'README.md').read_text()):  # in groups of four, for checking by eye
             self.assertIn(f'`{spaced}`', ' '.join(text.split()))
         lines = install.splitlines()
         self.assertEqual(lines[0], f'sudo wget -qO /etc/apt/keyrings/nowcaption.asc {BASE}/nowcaption.asc')

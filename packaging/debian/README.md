@@ -2,8 +2,14 @@
 
 NowCaption's own apt repository for Debian 13, Ubuntu 24.04 and 26.04, and the systems built on them
 (Linux Mint 22, Pop!_OS 24.04, Zorin OS 18, ...), for amd64 and arm64. It is not part of Debian or
-Ubuntu. How people add it is in the top-level
-[README](../../README.md#debian-ubuntu-linux-mint-pop_os-zorin-os) and in the
+Ubuntu.
+
+**To install NowCaption,** follow the [install guide](../../docs/INSTALL.md#debian-ubuntu-linux-mint-pop_os-zorin-os).
+This page is for maintainers: [which systems](#which-systems) · [what gets installed](#what-gets-installed) ·
+[releasing](#releasing) · [why it is built this way](#why-it-is-built-this-way) ·
+[tested on desktops](#tested-on-desktops).
+
+The install commands are in that guide and in the
 [`apt-repo` release](https://github.com/Techlm77/NowCaption/releases/tag/apt-repo), whose text is
 [release-notes.md](release-notes.md). Both must give the same commands: the tests check that.
 
@@ -39,24 +45,32 @@ Debian 12 and Ubuntu 22.04 would need newer GTK and libadwaita than they have, s
 out: the Flatpak (with its own runtime) and the AppImage (which brings GTK, libadwaita and, before
 glibc 2.39, its own C library) work there.
 
-**gtk4-layer-shell**, which docks the captions on desktops with layer shell (KDE Plasma, COSMIC,
-Sway, Hyprland, ...): the system's copy wherever there is one (Debian 13: 1.0.4, Ubuntu 26.04:
-1.3.0; the package recommends it), else NowCaption's own. Ubuntu 24.04 has no package of it, so the
-package brings gtk4-layer-shell 1.3.0, built from its tag's source (sha256 in
-[downloads.txt](downloads.txt)) with the AppImage's options, in `/usr/lib/nowcaption/gtk4-layer-shell`
-(the library and its typelib). [nowcaption.sh](nowcaption.sh) chooses: on Wayland, when neither
-ldconfig's cache nor the folders launch.py searches have a `libgtk4-layer-shell.so.0`, it preloads
-NowCaption's own and puts its typelib first on `GI_TYPELIB_PATH`, as the AppImage's AppRun does,
-and sets `NOWCAPTION_REEXEC` and `NOWCAPTION_HOST_LD_PRELOAD`, which launch.py already reads: it
-then does not preload again, and takes the library out of `LD_PRELOAD` for programs NowCaption
-starts (a browser opened from About). Elsewhere it changes nothing and launch.py finds the system's
-copy as in every other package. launch.py itself is unchanged, so the Flatpak, the AppImage and the
-pacman and RPM packages behave as before. `GI_TYPELIB_PATH` stays set for programs NowCaption starts;
-it only adds a folder with this one typelib. Tested in containers ([check-layer-shell.py](check-layer-shell.py),
-run by check-installed.sh through the installed launcher): Ubuntu 24.04 loads NowCaption's 1.3.0,
-Debian 13 the system's 1.0.4, Ubuntu 26.04 the system's 1.3.0, one copy each time.
+### gtk4-layer-shell
 
-amd64 and arm64 both: sherpa-onnx has wheels for both, and GitHub has runners for both, so each
+It docks the captions on desktops with layer shell (KDE Plasma, COSMIC, Sway, Hyprland, ...).
+
+- **Which copy:** the system's wherever there is one (Debian 13: 1.0.4, Ubuntu 26.04: 1.3.0; the package
+  recommends it), else NowCaption's own.
+- **NowCaption's own:** Ubuntu 24.04 has no package of it, so the package brings gtk4-layer-shell
+  1.3.0, built from its tag's source (sha256 in [downloads.txt](downloads.txt)) with the AppImage's
+  options, in `/usr/lib/nowcaption/gtk4-layer-shell` (the library and its typelib).
+- **How it is chosen:** on Wayland, when neither ldconfig's cache nor the folders launch.py searches
+  have a `libgtk4-layer-shell.so.0`, [nowcaption.sh](nowcaption.sh) preloads NowCaption's own and puts
+  its typelib first on `GI_TYPELIB_PATH`, as the AppImage's AppRun does. It also sets
+  `NOWCAPTION_REEXEC` and `NOWCAPTION_HOST_LD_PRELOAD`, which launch.py already reads: it then does not
+  preload again, and takes the library out of `LD_PRELOAD` for programs NowCaption starts (a browser
+  opened from About).
+- **Elsewhere** it changes nothing, and launch.py finds the system's copy as in every other package.
+  launch.py itself is unchanged, so the Flatpak, the AppImage and the pacman and RPM packages behave as
+  before. `GI_TYPELIB_PATH` stays set for programs NowCaption starts; it only adds a folder with this
+  one typelib.
+- **Tested in containers** ([check-layer-shell.py](check-layer-shell.py), run by check-installed.sh
+  through the installed launcher): Ubuntu 24.04 loads NowCaption's 1.3.0, Debian 13 the system's 1.0.4,
+  Ubuntu 26.04 the system's 1.3.0, one copy each time.
+
+### Architectures
+
+Both amd64 and arm64: sherpa-onnx has wheels for both, and GitHub has runners for both, so each
 package is built and tested on its own architecture. 32-bit ARM (armhf) is left out for now:
 sherpa-onnx has wheels for it, but GitHub has no runner that runs 32-bit ARM code to build and test
 the package on.
@@ -87,7 +101,7 @@ the package leaves them.
   Ubuntu repository > Run workflow*, with `publish` ticked. Leave `tag` empty for the newest
   release and `revision` empty for one more than the published one. Without `publish` it only
   builds, tests, signs and checks.
-- Every Monday the workflow installs the published package from the repository, with the README's
+- Every Monday the workflow installs the published package from the repository, with the install guide's
   commands, on each release and architecture, and fails if anything in those releases broke it.
 - When a supported release moves to a Python newer than 3.15 (or a new release is added): add
   that CPython's wheels to downloads.txt (sha256 from `https://pypi.org/pypi/sherpa-onnx/2.0.1/json`),
@@ -114,7 +128,8 @@ Checked in December 2026 against apt's and Debian's own documentation (the manua
 in Debian 13, the Debian wiki, Debian Policy and the tools' manuals) and tested with apt 2.8
 (Ubuntu 24.04, gpgv), 3.0 (Debian 13, sqv) and 3.2 (Ubuntu 26.04).
 
-**The repository on a GitHub release.**
+### The repository on a GitHub release
+
 - A release's files have names without folders, so this is a
   [flat repository](https://wiki.debian.org/DebianRepository/Format#Flat_Repository_Format):
   `Packages`, `Release` and the packages side by side, written `Suites: ./` with no `Components`, as
@@ -142,11 +157,12 @@ in Debian 13, the Debian wiki, Debian Policy and the tools' manuals) and tested 
   and `-`; the workflow refuses to publish such a name. The repository's files are replaced in place,
   so the `apt-repo` release must stay editable (not one of GitHub's immutable releases).
 
-**The key and the `.sources` file.**
+### The key and the `.sources` file
+
 - [sources.list(5)](https://manpages.debian.org/trixie/apt/sources.list.5.en.html): third-party
   repositories go in `/etc/apt/sources.list.d` (deb822 `.sources` files; names only of letters,
   digits, `_`, `-` and `.`), and keyrings the administrator adds go in `/etc/apt/keyrings`.
-  `Signed-By` takes keyring files and fingerprints that select keys from them: the README gives both,
+  `Signed-By` takes keyring files and fingerprints that select keys from them: the install commands give both,
   so apt accepts this repository only when it is signed by `04FF...45C2`, even if the file had
   another key in it (tested: refused), as `pacman-key --lsign-key` does for the pacman repository.
   `apt-key` and `trusted.gpg.d` are not used (the
@@ -172,7 +188,8 @@ in Debian 13, the Debian wiki, Debian Policy and the tools' manuals) and tested 
   change, a `nowcaption-archive-keyring` package signed by the old key is the way to move people
   across.
 
-**The package.**
+### The package
+
 - A real `debian/` folder with debhelper 13 (`dh`), so the parts Debian's tools know are done the
   usual way: `dh_python3` makes the app's bytecode in `postinst` for the system's Python (and
   `rtupdate` again when that Python changes; [Python Policy](https://www.debian.org/doc/packaging-manuals/python-policy/):
@@ -219,21 +236,33 @@ in Debian 13, the Debian wiki, Debian Policy and the tools' manuals) and tested 
   and runs [check-installed.sh](check-installed.sh) before anything is signed. `SOURCE_DATE_EPOCH`
   is the release commit's date.
 
-**Tested on desktops** on 13 December 2026, in fresh, fully updated VMs, with the README's commands
-as written against the live repository (1.2.14-1): Debian 13 (GNOME 48), Ubuntu 24.04 (GNOME 46),
-Linux Mint 22.3 (Cinnamon 6.6, with i386 enabled) and Pop!_OS 24.04 (COSMIC 1.12). On each: no
-warning from `apt update`, the app found in the desktop's own launcher, 93 to 95 words in 100 right
-on the test clips (from the desktop's sound), the launch options, More options, sound labels on
-screen and in the history, a language downloaded into `~/.local/share/nowcaption/models`, and
-`apt remove` plus the repository's removal leaving nothing behind. The captions float on GNOME
-and on Cinnamon (X11), which have no layer shell. On Pop!_OS's COSMIC they floated with 1.2.14-1;
-with 1.2.14-2, which brings its own gtk4-layer-shell, they **dock** there (the lab's dock check:
-"Docked at the bottom" gives a full-width strip above COSMIC's dock, 94 words in 100 right, all other
-checks passed). Docking with the system's copy (Debian 13 or Ubuntu 26.04 with KDE Plasma, Sway or
-Hyprland) is untested on a desktop; the containers check that it is the copy that loads there.
+### GitHub Actions
 
-**GitHub Actions** follows GitHub's [security hardening guide](https://docs.github.com/en/actions/security-for-github-actions/security-guides/security-hardening-for-github-actions),
+The workflow follows GitHub's [security hardening guide](https://docs.github.com/en/actions/security-for-github-actions/security-guides/security-hardening-for-github-actions),
 as the pacman workflow does: actions pinned by commit, containers by digest; read-only permissions
 except the publishing job; inputs reach scripts only through environment variables; checkouts keep
 no credentials; the signing key exists only in the job that signs, which runs only Debian's tools
 (gpg, apt-ftparchive, apt), and is never printed. The tests check these rules.
+
+## Tested on desktops
+
+On 13 December 2026, in fresh, fully updated VMs, with the install commands as written against the live
+repository (1.2.14-1): Debian 13 (GNOME 48), Ubuntu 24.04 (GNOME 46), Linux Mint 22.3 (Cinnamon 6.6,
+with i386 enabled) and Pop!_OS 24.04 (COSMIC 1.12).
+
+**On each:**
+
+- no warning from `apt update`, and the app found in the desktop's own launcher;
+- 93 to 95 words in 100 right on the test clips (from the desktop's sound);
+- the launch options, More options, and sound labels on screen and in the history;
+- a language downloaded into `~/.local/share/nowcaption/models`;
+- `apt remove` plus the repository's removal leaving nothing behind.
+
+**Docking:**
+
+- The captions float on GNOME and on Cinnamon (X11), which have no layer shell.
+- On Pop!_OS's COSMIC they floated with 1.2.14-1. With 1.2.14-2, which brings its own
+  gtk4-layer-shell, they **dock** there (the lab's dock check: "Docked at the bottom" gives a full-width
+  strip above COSMIC's dock, 94 words in 100 right, all other checks passed).
+- Docking with the system's copy (Debian 13 or Ubuntu 26.04 with KDE Plasma, Sway or Hyprland) is
+  untested on a desktop; the containers check that it is the copy that loads there.

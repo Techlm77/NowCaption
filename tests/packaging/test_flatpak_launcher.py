@@ -2,7 +2,7 @@
 """Which Wayland display the Flatpak's launcher (flatpak/nowcaption.sh) gives NowCaption.
 
 Flatpak sets WAYLAND_DISPLAY itself, and then the launcher must change nothing. Hyprland and Sway
-hide docking from Flatpak's own (sandboxed) Wayland socket, so README.md offers an opt-in
+hide docking from Flatpak's own (sandboxed) Wayland socket, so docs/GUIDE.md offers an opt-in
 override that turns that socket off and shares the desktop's: Flatpak then sets no
 WAYLAND_DISPLAY, and the launcher uses the one shared socket. Once that override is undone,
 Flatpak's link to its own socket can't come back until the next login, and the launcher

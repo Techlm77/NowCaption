@@ -1,6 +1,6 @@
 {
   # NowCaption for Nix and NixOS: `nix run github:Techlm77/NowCaption`, or the package in a NixOS
-  # configuration (README.md, NixOS). The package is packaging/nix/package.nix, built from this
+  # configuration (docs/INSTALL.md, NixOS). The package is packaging/nix/package.nix, built from this
   # checkout with the pinned nixpkgs below (flake.lock), or with yours through overlays.default.
   description = "NowCaption: on-device live captions for desktop audio, one app or the microphone";
 

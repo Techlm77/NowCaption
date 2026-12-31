@@ -3,7 +3,7 @@
 downloads the same models and sherpa-onnx as the Flatpak and the pacman package, has sherpa-onnx's
 binding for each Python it names on both architectures, pins every source but the release's own,
 installs where the app looks, and its launcher gives the app its own sherpa-onnx; the .repo files
-check every signature; the install commands in README.md are the published ones; repo-files.py
+check every signature; the install commands in docs/INSTALL.md are the published ones; repo-files.py
 reads a repository's lists.
 
 The spec is read as text (no rpm needed), with its few macros filled in here. No network, models,
@@ -209,7 +209,7 @@ class RepositoryTests(unittest.TestCase):
 
     def test_release_notes_give_the_commands_and_the_fingerprint(self):
         spaced = ' '.join(FINGERPRINT[i:i + 4] for i in range(0, 40, 4))
-        readme = (ROOT / 'README.md').read_text()
+        guide = (ROOT / 'docs/INSTALL.md').read_text()
         fedora = install_commands((RPM / 'fedora-release-notes.md').read_text())
         self.assertEqual(fedora, 'sudo dnf config-manager addrepo '
                                  f'--from-repofile={RELEASES}/fedora-repo/repodata/nowcaption.repo\n'
@@ -219,9 +219,10 @@ class RepositoryTests(unittest.TestCase):
                                'sudo zypper install nowcaption\n')
         for distro in ('fedora', 'opensuse'):
             self.assertIn(f'`{spaced}`', (RPM / f'{distro}-release-notes.md').read_text(), distro)
-        self.assertIn(fedora, readme)
-        self.assertIn(suse, readme)
-        self.assertIn(f'`{spaced}`', readme)
+        self.assertIn(fedora, guide)
+        self.assertIn(suse, guide)
+        for text in (guide, (ROOT / 'README.md').read_text()):
+            self.assertIn(f'`{spaced}`', text)
 
 
 class RepoFilesTests(unittest.TestCase):

@@ -1,8 +1,13 @@
 # NowCaption's pacman repository
 
 NowCaption's own pacman repository for Arch Linux, CachyOS, EndeavourOS and Manjaro (x86_64). It
-is not an official Arch Linux repository and not the AUR. How people add it is in the top-level
-[README](../../README.md#arch-linux-cachyos-endeavouros-manjaro) and in the
+is not an official Arch Linux repository and not the AUR.
+
+**To install NowCaption,** follow the [install guide](../../docs/INSTALL.md#arch-linux-cachyos-endeavouros-manjaro).
+This page is for maintainers: [what gets installed](#what-gets-installed) · [releasing](#releasing) ·
+[why it is built this way](#why-it-is-built-this-way).
+
+The install commands are in that guide and in the
 [`arch-repo` release](https://github.com/Techlm77/NowCaption/releases/tag/arch-repo), whose text is
 [release-notes.md](release-notes.md). Both must give the same commands: the tests check that.
 
@@ -33,7 +38,7 @@ Everything else comes from Arch's repositories (the `depends` list). Language pa
 
 ## Releasing
 
-- A release changes `pkgver` here along with the other version numbers (tests/packaging/test_version.py
+- A release changes `pkgver` here along with the other version numbers (`tests/packaging/test_version.py`
   checks it). Pushing the `v*` tag builds that tag and publishes it, as the Flatpak and AppImage
   workflows do; the `arch-repo` release is never marked Latest.
 - A rebuild of the same version (a PKGBUILD fix, or Arch's Python moved on): run the workflow by
@@ -67,7 +72,8 @@ Checked in December 2026 against Arch's own documentation (the ArchWiki read off
 `arch-wiki-docs` package, snapshot 2026-11-01, and the pacman 7.1 manual pages) and against other
 projects that run their own pacman repositories.
 
-**The repository and its key.**
+### The repository and its key
+
 - [Unofficial user repositories](https://wiki.archlinux.org/index.php?title=Unofficial_user_repositories&oldid=888941):
   signed repositories give the key's full ID (the wiki flags Sublime Text's 8-digit ID as "not
   secure"), and users add the repository to `pacman.conf` and the key with
@@ -98,9 +104,10 @@ projects that run their own pacman repositories.
   a small `nowcaption-keyring` package (signed with the old key) is the way to move people across.
 - The key is not on a keyserver: keys.openpgp.org publishes a key's name only after a mail to its
   address, and this key's address is GitHub's no-reply one. The key file in the release, the same
-  file in this folder, and the fingerprint in both READMEs are how users get and check it.
+  file in this folder, and the fingerprint in both READMEs (this one and the top-level one) are how users get and check it.
 
-**The package.**
+### The package
+
 - [Arch package guidelines](https://wiki.archlinux.org/index.php?title=Arch_package_guidelines&oldid=872747):
   private libraries in `/usr/lib/$pkgname`, data in `/usr/share/$pkgname`; HTTPS sources; tags
   can be moved, so the workflow checks that the source it built is the commit the tag named when
@@ -138,7 +145,8 @@ projects that run their own pacman repositories.
   catches a missing dependency in the same way; `check()` runs NowCaption's core tests and the smoke
   test against the files about to be packaged.
 
-**GitHub.**
+### GitHub
+
 - A release file's address redirects to a new address for every upload, sent with
   `Cache-Control: no-cache`, so pacman gets a new list as soon as it is uploaded. pacman follows the
   redirect (as with ArchZFS's repository).

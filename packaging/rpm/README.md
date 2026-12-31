@@ -2,9 +2,14 @@
 
 NowCaption's own repositories for **Fedora** (dnf) and **openSUSE Tumbleweed** (zypper), x86_64
 and aarch64. They are not official Fedora or openSUSE repositories, not a COPR and not on the
-Open Build Service. How people add one is in the top-level [README](../../README.md#fedora) (and
-[openSUSE Tumbleweed](../../README.md#opensuse-tumbleweed)) and in
-each repository's release ([`fedora-repo/repodata`](https://github.com/Techlm77/NowCaption/releases/tag/fedora-repo/repodata),
+Open Build Service.
+
+**To install NowCaption,** follow the install guide for [Fedora](../../docs/INSTALL.md#fedora) or
+[openSUSE Tumbleweed](../../docs/INSTALL.md#opensuse-tumbleweed). This page is for maintainers:
+[what gets installed](#what-gets-installed) · [releasing](#releasing) ·
+[why it is built this way](#why-it-is-built-this-way).
+
+The install commands are in that guide and in each repository's release ([`fedora-repo/repodata`](https://github.com/Techlm77/NowCaption/releases/tag/fedora-repo/repodata),
 [`opensuse-repo/repodata`](https://github.com/Techlm77/NowCaption/releases/tag/opensuse-repo/repodata)),
 whose text is [fedora-release-notes.md](fedora-release-notes.md) or
 [opensuse-release-notes.md](opensuse-release-notes.md). Both must give the same commands: the
@@ -87,7 +92,8 @@ Checked in December 2026 against the distributions' own documentation and tools,
 Fedora 44, Fedora 45 and Tumbleweed containers and lab VMs (notes in the lab's
 `results/rpm-repo-2026-12-13/NOTES.md`).
 
-**Hosting on GitHub releases.**
+### Hosting on GitHub releases
+
 - dnf and zypper read `<baseurl>/repodata/repomd.xml`, and the files it names, from
   `<baseurl>/repodata/`. A GitHub release's files are served at
   `releases/download/<tag>/<file>`, and a file name cannot hold `/`, but a tag can: the release
@@ -111,11 +117,12 @@ Fedora 44, Fedora 45 and Tumbleweed containers and lab VMs (notes in the lab's
   after main moved on during the run). Later runs only replace the release's files.
 - GitHub Pages is not used: this repository's site serves the Flatpak repository.
 
-**The repositories and the key.**
+### The repositories and the key
+
 - `repo_gpgcheck=1` makes dnf and zypper refuse the package list unless the key signed
   `repomd.xml` (detached, armored `repomd.xml.asc`), and `gpgcheck=1` (dnf) / `pkg_gpgcheck=1`
   (zypper) the package. dnf imports the key from `gpgkey=` after showing its fingerprint and
-  asking; zypper shows it with "trust always". The fingerprint is in both READMEs to compare with.
+  asking; zypper shows it with "trust always". The fingerprint is in both READMEs (this one and the top-level one) to compare with.
 - `skip_if_unavailable=True` (as COPR's repositories have): if GitHub cannot be reached, dnf goes
   on with Fedora's own repositories instead of failing. `metadata_expire=6h`, as Fedora's updates
   repository. zypper's `autorefresh=1` reads the list before each update.
@@ -124,7 +131,8 @@ Fedora 44, Fedora 45 and Tumbleweed containers and lab VMs (notes in the lab's
   Fedora 44's `rpmsign` (RPM 6.0), in the RPM v4 header-signature form both RPMs read (checked).
   RPM 6 names an imported key `gpg-pubkey-<fingerprint>`, RPM 4 `gpg-pubkey-159445c2`.
 
-**The package.**
+### The package
+
 - [Fedora's packaging guidelines](https://docs.fedoraproject.org/en-US/packaging-guidelines/):
   private architecture-specific files in `%{_libdir}/%{name}` (for a 64-bit package, not
   `/usr/lib`, which is only for multilib-exempt files), data in `%{_datadir}/%{name}`; the licence
@@ -155,7 +163,9 @@ Fedora 44, Fedora 45 and Tumbleweed containers and lab VMs (notes in the lab's
 - rpmlint (Fedora 2.8, openSUSE 2.10): no errors, no warnings. The manual page is the Debian
   package's (`packaging/debian/debian/nowcaption.1`, in the release's files since 1.2.13).
 
-**COPR or the Open Build Service instead.** Either would host the same spec, but needs an account
+### COPR or the Open Build Service instead
+
+Either would host the same spec, but needs an account
 of the owner's. COPR's rules ("What I can build in Copr") allow software under licences on
 Fedora's allowed list (all of this package's are: CC-BY-4.0 for content, OFL-1.1
 for fonts) and do not require Fedora's packaging guidelines. COPR builds without internet access

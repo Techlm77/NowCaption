@@ -1,7 +1,7 @@
 #!/bin/sh
 # Run NowCaption from a checkout without installing it.
 # Needs: python3, python-gobject with cairo support, GTK >= 4.12, libadwaita >= 1.5,
-# and GStreamer with gst-plugins-good (pulse). See README.md for package names.
+# and GStreamer with gst-plugins-good (pulse). See CONTRIBUTING.md for package names.
 # Checks the models and Python packages on every start and repairs them if a
 # previous setup was interrupted or requirements.txt changed.
 set -eu
