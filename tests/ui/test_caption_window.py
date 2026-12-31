@@ -594,11 +594,12 @@ class VietnameseTests(unittest.TestCase):
 
     def test_vietnamese_capitals_get_room_above_the_top_row(self):
         w = self.window
-        before = w.caption_height()
+        before, latin = w.caption_height(), w.row_height
         w.show_text('Ở đây MỖI NGƯỜI đều hiểu')
         self.assertGreater(w.lift, 0)
-        self.assertEqual(w.caption.lift, w.lift)
-        self.assertEqual(w.caption_height(), before + w.lift, 'the box grows by the room, the rows stay')
+        self.assertEqual((w.caption.lift, w.caption.drop), (w.lift, w.drop))
+        # the box grows by the room, and by taller rows in a font that lacks some of the letters
+        self.assertEqual(w.caption_height(), before + w.lift + w.drop + w.rows * (w.row_height - latin))
         ink, logical = w.label.create_pango_layout('ẪỄỖ').get_pixel_extents()
         self.assertLessEqual(logical.y - ink.y, w.lift, 'the tallest marks fit in the room')
 
@@ -607,8 +608,8 @@ class VietnameseTests(unittest.TestCase):
         the new font (on_fonts) a frame after restyle() measured the old one."""
         w = self.window
         w.show_text('MỖI')
-        heights, lift, before = w.font_heights(), w.lift, w.caption_height()
-        with patch.object(w, 'row_lift', lambda: lift + 9):
+        heights, lift, drop, before = w.font_heights(), w.lift, w.drop, w.caption_height()
+        with patch.object(w, 'row_room', lambda: (lift + 9, drop)):
             w.on_fonts()
             self.assertEqual(w.font_heights(), heights)
             self.assertEqual((w.lift, w.caption.lift), (lift + 9, lift + 9))
@@ -619,11 +620,11 @@ class VietnameseTests(unittest.TestCase):
 
     def test_other_languages_get_no_room(self):
         w = self.window
-        before = w.caption_height()
+        before = (0, 0, w.row_height, w.caption_height())
         # ă and đ are not only Vietnamese: Romanian and Croatian write them too
         for text in ('Hello there, how are you?', 'Bună ziua, Țară și Ăla', 'Đorđe i ćevapi'):
             w.show_text(text)
-            self.assertEqual((w.lift, w.caption_height()), (0, before), text)
+            self.assertEqual((w.lift, w.drop, w.row_height, w.caption_height()), before, text)
 
 
 @unittest.skipIf(nc is None, SKIP)

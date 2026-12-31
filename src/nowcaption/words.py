@@ -41,6 +41,10 @@ _DEVANAGARI_CHAR = re.compile(f'[{DEVANAGARI}]')
 # Letters only Vietnamese writes: the precomposed letters with a tone mark (Latin Extended Additional, ầ ỗ ữ),
 # and ơ ư. Not ă or đ, which Romanian and Croatian write too.
 _VIETNAMESE_CHAR = re.compile('[\u1ea0-\u1ef9\u01a0\u01a1\u01af\u01b0]')
+# Every letter Vietnamese writes that English does not, and the letters with tails: what a caption row
+# must have room for (ui/caption_window).
+VIETNAMESE = ('ÀÁÂÃÈÉÊÌÍÒÓÔÕÙÚÝàáâãèéêìíòóôõùúýĂăĐđĨĩŨũƠơƯư' + ''.join(map(chr, range(0x1ea0, 0x1efa)))
+              + 'Qgjpqy')
 _LATIN = re.compile(r'[^\W_]', re.ASCII)  # letters and digits
 # Languages written with no space either side of Latin letters and digits: Japanese runs them on with
 # its own characters ("10月1日", "Tシャツ", "OKです"), where Chinese keeps one ("看 YouTube 视频").
