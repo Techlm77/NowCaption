@@ -11,15 +11,18 @@ published for 1.2.0 (measured on 26 and 27 October 2026) and v4's were measured 
 
 ## At a glance
 
-Speech model v4 against v3, through the app's own caption pipeline on the eight everyday test sets:
+Speech model v4 against v3:
 
-- **Fewer words wrong:** 13.04% against 13.31% in continuous use, and 12.89% against 13.18% with a
-  fresh stream per clip; both changes are beyond chance.
-- **Less than half the CPU:** 0.073 CPU seconds per second of audio against 0.161 (−55%), and 7.2%
-  of one core for the speech model when fed in real time against 17.7%.
-- **Words show a little sooner:** 0.204 s against 0.210 s at the median in continuous use.
-- **Less memory, smaller download:** 331 MB against 352 MB peak memory (caption process alone), and
-  a 111 MB download against 127 MB.
+- **Fewer words wrong:** through the app's own caption pipeline on the eight everyday test sets,
+  13.04% against 13.31% in continuous use, and 12.89% against 13.18% with a fresh stream per clip;
+  both changes are beyond chance.
+- **Less than half the CPU:** 0.073 CPU seconds per second of audio against 0.161 (−55%) for
+  NowCaption alone on 78 min of speeches, and 7.2% of one core for the speech model when fed in real
+  time for 10 minutes against 17.7%.
+- **Words show a little sooner:** 0.204 s against 0.210 s at the median in continuous use on the
+  eight everyday test sets.
+- **Less memory, smaller download:** 331 MB against 352 MB peak memory (caption process alone, 78 min
+  of speeches), and a 111 MB download against 127 MB.
 
 Against other engines:
 
@@ -60,10 +63,6 @@ speech, so calls, games, music, overlapping voices and strong accents do worse; 
 [everyday speech](#everyday-speech-streaming), [accent](#accents-streaming) and
 [hard-case](#hard-cases-streaming) sets cover those.
 
-**Beyond chance.** A change counts as beyond chance when its whole 95% range lies on one side of
-zero: the clips of each set are drawn again 2,000 times (the same draw for both models), and the
-range covers the middle 95% of the changes (`compare.py`, as for 1.2.0).
-
 ## What's new in 1.2.2: speech model v4
 
 v4 continues v3's training on the same 3,300 hours of CC0 and CC-BY speech, with new transcripts:
@@ -94,6 +93,9 @@ caption pipeline, on the everyday test sets below unless noted:
 
 Notes on this table:
 
+- **Beyond chance.** A change counts as beyond chance when its whole 95% range lies on one side of
+  zero: the clips of each set are drawn again 2,000 times (the same draw for both models), and the
+  range covers the middle 95% of the changes (`compare.py`, as for 1.2.0).
 - **Delays** are percentiles over every timed word of the eight sets together, as in 1.2.0's tables.
   Each set's percentile averaged over the sets gives 0.222 / 0.416 / 0.601 s for v3 and 0.215 /
   0.411 / 0.604 s for v4 (median / 90% / 99%, continuous use).
@@ -180,8 +182,8 @@ How it was run:
 
 ## Against other offline engines (streaming)
 
-The same 3,200 clips as [everyday speech](#everyday-speech-streaming), captioned in continuous use by
-each engine through `stream.py`, which also runs the engines other Linux caption apps use (its
+The 3,200 clips of the eight everyday test sets (described under
+[Everyday speech](#everyday-speech-streaming) below), captioned in continuous use by each engine through `stream.py`, which also runs the engines other Linux caption apps use (its
 docstring shows how each is run). Delays here are "shown" (on screen and lined up with the final
 text), each set's median and 90% averaged over the sets; CPU is the whole process's.
 
@@ -263,10 +265,10 @@ including the first words after a pause, are in [`results/1.2.2/`](results/1.2.2
 2,992 clips in 20 regions, from Common Voice 22's accent tags (CC0), the Edinburgh International
 Accents of English Corpus (CC-BY-SA-4.0), Google's British Isles recordings (OpenSLR 83,
 CC-BY-SA-4.0) and CORAAL for African-American English (CC-BY-NC-SA-4.0), used only for testing.
-Words wrong in continuous use, v3 → v4:
+v3 → v4, in continuous use unless noted:
 
-- **All 2,992 clips:** 13.78% → 13.47%.
-- **Average of the 20 regions:** 0.51 points lower, beyond chance (−0.85 to −0.11); 14 regions are
+- **Words wrong, all 2,992 clips:** 13.78% → 13.47%.
+- **Words wrong, average of the 20 regions:** 0.51 points lower, beyond chance (−0.85 to −0.11); 14 regions are
   lower, and none is better or worse beyond chance on its own.
 - **Delay:** words show 6 ms sooner at the median (0.242 against 0.248 s; 7 ms on the words both got
   right).
@@ -318,7 +320,7 @@ patterns for test-clean and six for test-other (`--seed`), audio fed in 40 ms bl
 
 WER varies by up to 0.9 points with the gap pattern alone. v4 makes fewer errors than v3 on
 test-clean in all three patterns, and more on test-other in all six (by 4 to 16 of 2,369 words; see the
-[known limitations](#whats-new-in-122-speech-model-v4)). The first two words after a pause are wrong
+[known limitations](#known-limitations-of-v4)). The first two words after a pause are wrong
 about twice as often as the rest (on the everyday sets, 16.9% against 9.8% with v4): the model has
 heard nothing yet to go on.
 
@@ -329,7 +331,8 @@ app does. With v4, words showed 0.192 s (test-clean) and 0.226 s (test-other) af
 median (v3: 0.201 s and 0.240 s), using 0.093 core while a clip plays (v3: 0.195 and 0.191). In
 v4's runs the worker's audio queue stayed empty and no audio was dropped.
 
-The full table (p90 to p99, first words, CPU at rest, memory, audio blocks) and what the timing
+The full table (p90 to p99, first words, timed words recognised correctly, CPU after each clip and
+during digital silence, memory, audio blocks) and what the timing
 includes are in [Detailed results](detailed-results.md#real-audio-capture).
 
 ## Where the time goes
@@ -358,14 +361,14 @@ caption delay comes from are in [Detailed results](detailed-results.md#where-the
 
 ## Why NowCaption works the way it does
 
-Each of these choices was measured; the numbers are in
+Most of these choices were measured; the numbers are in
 [Design choices](design.md#why-nowcaption-works-the-way-it-does):
 
 - **The stream is never reset at pauses:** on 30 clips joined by 0.4 s gaps, resetting at every
   pause raised WER from 4.0% to 8.4%. Pauses only start a new caption line.
 - **40 ms capture blocks:** smaller blocks reach the model sooner, down to 40 ms.
 - **0.96 s of silence before a new stream:** without it, words that start on a stream's first
-  sample showed 80 ms later.
+  sample showed 80 ms later with speech model v2.
 - **Greedy search:** sherpa-onnx supports only greedy search for streaming NeMo transducers.
 - **No music filter:** the filters that run live made clear speech worse or let most music through.
   Robustness to music has to come from the speech model.
@@ -375,9 +378,11 @@ Each of these choices was measured; the numbers are in
 
 NVIDIA's streaming FastConformer (80 ms lookahead, CC-BY-4.0) was chosen as the base after a screen
 of several streaming engines, then fine-tuned into NowCaption's own speech model v2 in 1.1.6 and
-trained further into v3 for 1.2.0. v4 learned from new transcripts of every training clip, and was
-picked on a held-back dev slice; none of the test sets decided it. Only int8 is shipped: full
-precision made no measurable difference to accuracy.
+trained further into v3 for 1.2.0. v4 learned from new machine transcripts, which replaced the old
+machine labels wherever they were plausible for the clip's length (human transcripts were kept), and
+was picked on a held-back dev slice; none of the test sets decided it. Only int8 is shipped: full
+precision was no more accurate but showed words 20 ms later, with about 80% more CPU and 2.5 times
+the memory, and int4 made more mistakes, beyond chance.
 
 The whole story, with every run, rejected idea and number format, is in
 [Design choices](design.md#how-the-model-was-chosen). The model cards
@@ -429,7 +434,7 @@ python compare.py --models v4 v3 --base v3
 
 `results/1.2.2/` has `compare.py`'s tables for the 1.2.2 release (and `results/1.2.0/` for 1.2.0).
 
-**Per-clip results.** The per-clip results behind them are attached to the GitHub release as
+**Per-clip results** for 1.2.2 are attached to the GitHub release as
 `nowcaption-1.2.2-benchmark-results.tar.xz`: every clip's word errors and word times, and what
 NowCaption recognised for the sets whose licence allows passing on text from them (LibriSpeech, AMI,
 Common Voice and VoxPopuli). Reference transcripts are left out, as some test sets' licences don't

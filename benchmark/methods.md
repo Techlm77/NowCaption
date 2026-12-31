@@ -23,11 +23,10 @@ different numbers in different tables. How to run the tests yourself is in
   form); NowCaption never rewrites a word, so the two are the same for it.
 - Word end times come from offline Parakeet TDT 0.6B v2 timestamps (`word_times.py`), used only
   where that model heard the word correctly.
-- Changes in lag are compared on the words both models got right.
+- Changes in lag and delay are compared on the words both models got right.
 - **Delay percentiles** in `stream.py`'s tables are taken over every timed word of the sets together
   ("pooled", as in `compare.py` and the benchmark page); the engine comparison averages each set's
-  percentile over the sets instead. Both are given where they differ. Changes in delay are compared
-  on the words both models got right.
+  percentile over the sets instead. Both are given where they differ.
 
 ## CPU
 

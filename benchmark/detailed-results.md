@@ -1,7 +1,7 @@
 # Detailed results
 
 The per-test detail behind the [benchmark summary](README.md): the same machine, versions and
-clips as described there. How words wrong, delay and CPU are counted is in [Methods](methods.md).
+clips as described there. How words wrong, delay and CPU are counted is in [How things are measured](methods.md).
 
 - [Everyday speech: 400 other clips per set](#everyday-speech-400-other-clips-per-set)
 - [Accents by region](#accents-by-region)
