@@ -1,7 +1,22 @@
 # Licenses
 
 NowCaption's own code is MIT licensed ([LICENSE](LICENSE)). The Flatpak and the AppImage also
-contain the models and libraries below, each under its own license.
+contain the models and libraries below, each under its own license. This file lists each of them
+with the credit it asks for, and the data and tools the models were made with.
+
+## At a glance
+
+| Part | License | Details |
+|---|---|---|
+| NowCaption's own code, and the names it gives sounds | MIT | [LICENSE](LICENSE), [Sound model](#sound-model) |
+| English speech model | CC-BY-4.0 | [Models](#models) |
+| Punctuation and capital letters model | Apache-2.0 | [Models](#models) |
+| Sound model | Apache-2.0 | [Sound model](#sound-model) |
+| Speech models for the languages you download (not in the packages) | CC-BY-4.0 | [Languages you download](#languages-you-download) |
+| Speech engine and other libraries | each its own: Apache-2.0, MIT, BSD-2-Clause, BSD-3-Clause, MPL-2.0, LGPL-2.1-or-later | [Libraries](#libraries) |
+| Profanity filter lists | CC-BY-4.0 | [Profanity filter lists](#profanity-filter-lists) |
+| Fonts | SIL Open Font License 1.1 | [Font](#font) |
+| Speech and tools used for training (not in the packages) | each its own | [Speech the model was trained on](#speech-the-model-was-trained-on), [Tools the models were trained with](#tools-the-models-were-trained-with) |
 
 ## Models
 
@@ -15,27 +30,40 @@ Every NowCaption speech model, English and every language pack, builds on NVIDIA
 [stt_en_fastconformer_hybrid_large_streaming_multi](https://huggingface.co/nvidia/stt_en_fastconformer_hybrid_large_streaming_multi),
 which NVIDIA releases under CC-BY-4.0. NVIDIA trained it on its NeMo ASRSET collection, which includes
 openly licensed speech and also corpora that are not (Fisher, Switchboard and WSJ, from the Linguistic
-Data Consortium). NowCaption's own training adds only openly licensed speech; English v2 to v4 and the
-packs made before 26 December 2026 also mixed in all of MUSAN (see below), the packs made since then
-only its CC0, CC-BY and public-domain files.
+Data Consortium).
 
-The speech model is NowCaption's fourth fine-tune. Version 2 was trained with the text NVIDIA's
-Parakeet TDT 0.6B v2 (CC-BY-4.0) heard in each recording; version 3 continued from it on the
-recordings below with their own transcripts, or NVIDIA's Granary labels (CC-BY-4.0) for the
-YODAS videos; version 4 continued from version 3 on the same recordings, with Parakeet TDT 0.6B
-v2's transcripts in place of Granary labels that leave out words at a clip's edges. It is exported
-to ONNX with an 80 ms lookahead and quantized to int8, with an export script adapted from k2-fsa's
-sherpa-onnx (for version 4, rewritten into an equivalent but faster form). Its README.md, in the
-model archive, has the details; it is the same text as [MODEL-CARD-v4.md](MODEL-CARD-v4.md).
-Version 3, used by NowCaption 1.2.0 and 1.2.1, stays available from the
-[models-v3](https://github.com/Techlm77/NowCaption/releases/tag/models-v3) release
-([model card](MODEL-CARD-v3.md)).
+NowCaption's own training adds only openly licensed speech. English v2 to v4 and the packs made before
+26 December 2026 also mixed in all of MUSAN (see below); the packs made since then mix in only its CC0,
+CC-BY and public-domain files.
+
+### English speech model
+
+The speech model is NowCaption's fourth fine-tune:
+
+- **Version 2** was trained with the text NVIDIA's Parakeet TDT 0.6B v2 (CC-BY-4.0) heard in each
+  recording.
+- **Version 3** continued from it on the recordings listed under
+  [Speech the model was trained on](#speech-the-model-was-trained-on), with their own transcripts, or
+  NVIDIA's Granary labels (CC-BY-4.0) for the YODAS videos. Version 3, used by NowCaption 1.2.0 and
+  1.2.1, stays available from the
+  [models-v3](https://github.com/Techlm77/NowCaption/releases/tag/models-v3) release
+  ([model card](MODEL-CARD-v3.md)).
+- **Version 4**, the one in the table above, continued from version 3 on the same recordings, with
+  Parakeet TDT 0.6B v2's transcripts in place of Granary labels that leave out words at a clip's edges.
+
+It is exported to ONNX with an 80 ms lookahead and quantized to int8, with an export script adapted
+from k2-fsa's sherpa-onnx (for version 4, rewritten into an equivalent but faster form). Its README.md,
+in the model archive, has the details; it is the same text as [MODEL-CARD-v4.md](MODEL-CARD-v4.md).
+
+### Sound model
 
 The sound model is the authors' own release of CED-Tiny ("CED: Consistent Ensemble Distillation
 for Audio Tagging", ICASSP 2024), trained on Google's AudioSet. NowCaption exported it to ONNX for
 sherpa-onnx and quantized its weights to 8 bits (`tools/export-sound-model.py`); nothing was trained
 again. The Apache-2.0 text is its `LICENSE`, beside the model file, and its `README.md` there says
-what was changed. NowCaption names the sounds it labels itself: the names and their translations, in
+what was changed.
+
+NowCaption names the sounds it labels itself: the names and their translations, in
 `src/nowcaption/engine/sounds.json`, are NowCaption's own (MIT), and the model's label file
 (`class_labels_indices.csv`) holds only placeholder names ("class 137"), as sherpa-onnx wants one. The
 sound classes are those of Google's AudioSet. (Version 1 of the sound model also carried AudioSet's
@@ -50,9 +78,30 @@ Each is NowCaption's own speech model for that language, trained from the same N
 licensed CC-BY-4.0. NowCaption's About window lists, for every language installed, the speech and
 labels it was trained on, each with its licence (from the pack's `manifest.json`).
 
-Chinese (Mandarin), from NowCaption 1.2.6, starts from NowCaption's Italian model and was trained
-on the speech below. Its transcripts were written by other speech models, none of whose weights
-are in the pack:
+For every pack below:
+
+- Its transcripts were written by other speech models, none of whose weights are in the pack.
+- Background sound was mixed into part of the speech while training, as it was for English:
+  [MUSAN](https://www.openslr.org/17) and [RIRS_NOISES](https://www.openslr.org/28), listed
+  under "Speech the model was trained on" below. None of it is in the packs.
+
+| Language | In NowCaption | Starts from |
+|---|---|---|
+| [Chinese (Mandarin)](#chinese-mandarin) | from 1.2.6 | NowCaption's Italian model |
+| [Persian](#persian) | from 1.2.16 | NowCaption's Italian model |
+| [Japanese](#japanese) | from 1.2.18 | NowCaption's Chinese model (zh-v2) |
+| [Hebrew](#hebrew) | 1.2.16 and later can download it | NowCaption's Italian model |
+| [Turkish](#turkish) | every NowCaption with language packs (1.2.5 and later) can download it | NowCaption's Italian model |
+| [Hindi](#hindi) | 1.2.27 and later can download it (it needs the Devanagari font they bring) | NowCaption's Italian model |
+| [Arabic](#arabic) | 1.2.16 and later can download it | NowCaption's Persian model (fa-v1, itself started from NowCaption's Italian model) |
+| [Indonesian](#indonesian) | every NowCaption with language packs (1.2.5 and later) can download it | NowCaption's Italian model |
+| [Bulgarian](#bulgarian) | every NowCaption with language packs (1.2.5 and later) can download it | NowCaption's Russian model (ru-v3, itself trained from the NVIDIA model on [espnet/yodas-granary](https://huggingface.co/datasets/espnet/yodas-granary)) |
+| [Lithuanian](#lithuanian) | every NowCaption with language packs (1.2.5 and later) can download it | NowCaption's Polish model (pl-v5, itself trained from the NVIDIA model on [espnet/yodas-granary](https://huggingface.co/datasets/espnet/yodas-granary)) |
+| [Vietnamese](#vietnamese) | every NowCaption with language packs (1.2.5 and later) can download it | NowCaption's Italian model (it-v4) |
+
+Each language was trained on the speech in its table.
+
+#### Chinese (Mandarin)
 
 | Used for | Data or model | By | License |
 |---|---|---|---|
@@ -64,9 +113,7 @@ are in the pack:
 | Transcripts | [Qwen3-ASR-1.7B](https://huggingface.co/Qwen/Qwen3-ASR-1.7B) | Qwen team | Apache-2.0 |
 | Checking the transcripts and the language spoken | [FireRedASR2-AED](https://huggingface.co/FireRedTeam/FireRedASR2-AED) and [FireRedLID](https://huggingface.co/FireRedTeam/FireRedLID) | FireRedTeam | Apache-2.0 |
 
-Persian, from NowCaption 1.2.16, also starts from NowCaption's Italian model and was trained on the
-speech below. Its transcripts were written by other speech models, none of whose weights are in the
-pack:
+#### Persian
 
 | Used for | Data or model | By | License |
 |---|---|---|---|
@@ -78,9 +125,7 @@ pack:
 | Transcripts | [Whisper large-v3](https://huggingface.co/openai/whisper-large-v3) | OpenAI | Apache-2.0 |
 | Checking the transcripts and the language spoken | [Qwen3-ASR-1.7B](https://huggingface.co/Qwen/Qwen3-ASR-1.7B) | Qwen team | Apache-2.0 |
 
-Japanese, from NowCaption 1.2.18, starts from NowCaption's Chinese model (zh-v2) and was trained on the
-speech below. Its transcripts were written by other speech models, none of whose weights are in the
-pack:
+#### Japanese
 
 | Used for | Data or model | By | License |
 |---|---|---|---|
@@ -91,9 +136,7 @@ pack:
 | Transcripts | [Cohere Transcribe 2.0](https://huggingface.co/CohereLabs/cohere-transcribe-2.0) | Cohere Labs | Apache-2.0 |
 | Checking the transcripts and the language spoken | [Qwen3-ASR-1.7B](https://huggingface.co/Qwen/Qwen3-ASR-1.7B) | Qwen team | Apache-2.0 |
 
-Hebrew, which NowCaption 1.2.16 and later can download, also starts from NowCaption's Italian model
-and was trained on the speech below. Its transcripts were written by other speech models, none of
-whose weights are in the pack:
+#### Hebrew
 
 | Used for | Data or model | By | License |
 |---|---|---|---|
@@ -104,9 +147,7 @@ whose weights are in the pack:
 | Transcripts | [Whisper large-v3](https://huggingface.co/openai/whisper-large-v3) | OpenAI | Apache-2.0 |
 | Checking the transcripts and the language spoken | [Whisper large-v3-turbo](https://huggingface.co/openai/whisper-large-v3-turbo) | OpenAI | MIT |
 
-Turkish, which every NowCaption with language packs (1.2.5 and later) can download, also starts from
-NowCaption's Italian model and was trained on the speech below. Its transcripts were written by other
-speech models, none of whose weights are in the pack:
+#### Turkish
 
 | Used for | Data or model | By | License |
 |---|---|---|---|
@@ -117,9 +158,7 @@ speech models, none of whose weights are in the pack:
 | Transcripts | [Qwen3-ASR-1.7B](https://huggingface.co/Qwen/Qwen3-ASR-1.7B) | Qwen team | Apache-2.0 |
 | Checking the transcripts | [Whisper large-v3-turbo](https://huggingface.co/openai/whisper-large-v3-turbo) | OpenAI | MIT |
 
-Hindi, which NowCaption 1.2.27 and later can download (it needs the Devanagari font they bring), also
-starts from NowCaption's Italian model and was trained on the speech below. Its transcripts were written by
-other speech models, none of whose weights are in the pack:
+#### Hindi
 
 | Used for | Data or model | By | License |
 |---|---|---|---|
@@ -130,9 +169,7 @@ other speech models, none of whose weights are in the pack:
 | Transcripts | [Qwen3-ASR-1.7B](https://huggingface.co/Qwen/Qwen3-ASR-1.7B) | Qwen team | Apache-2.0 |
 | Checking the transcripts | [Whisper large-v3-turbo](https://huggingface.co/openai/whisper-large-v3-turbo) | OpenAI | MIT |
 
-Arabic, which NowCaption 1.2.16 and later can download, starts from NowCaption's Persian model (fa-v1,
-itself started from NowCaption's Italian model) and was trained on the speech below. Its transcripts were
-written by other speech models, none of whose weights are in the pack:
+#### Arabic
 
 | Used for | Data or model | By | License |
 |---|---|---|---|
@@ -143,9 +180,7 @@ written by other speech models, none of whose weights are in the pack:
 | Transcripts | [Cohere Transcribe 2.0](https://huggingface.co/CohereLabs/cohere-transcribe-2.0) | Cohere Labs | Apache-2.0 |
 | Checking the transcripts and the language spoken | [Qwen3-ASR-1.7B](https://huggingface.co/Qwen/Qwen3-ASR-1.7B) | Qwen team | Apache-2.0 |
 
-Indonesian, which every NowCaption with language packs (1.2.5 and later) can download, also starts from
-NowCaption's Italian model and was trained on the speech below. Its transcripts were written by other
-speech models, none of whose weights are in the pack:
+#### Indonesian
 
 | Used for | Data or model | By | License |
 |---|---|---|---|
@@ -156,10 +191,7 @@ speech models, none of whose weights are in the pack:
 | Transcripts | [Qwen3-ASR-1.7B](https://huggingface.co/Qwen/Qwen3-ASR-1.7B) | Qwen team | Apache-2.0 |
 | Checking the transcripts | [Whisper large-v3-turbo](https://huggingface.co/openai/whisper-large-v3-turbo) | OpenAI | MIT |
 
-Bulgarian, which every NowCaption with language packs (1.2.5 and later) can download, starts from
-NowCaption's Russian model (ru-v3, itself trained from the NVIDIA model on
-[espnet/yodas-granary](https://huggingface.co/datasets/espnet/yodas-granary)) and was trained on the speech
-below. Its transcripts were written by other speech models, none of whose weights are in the pack:
+#### Bulgarian
 
 | Used for | Data or model | By | License |
 |---|---|---|---|
@@ -172,11 +204,9 @@ below. Its transcripts were written by other speech models, none of whose weight
 | Transcripts of the parliament and read speech, and checking the videos' | [Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) | NVIDIA NeMo team | CC-BY-4.0 |
 | Checking the parliament transcripts | [Granary](https://huggingface.co/datasets/nvidia/Granary), Bulgarian VoxPopuli part | NVIDIA | CC-BY-4.0 |
 
-Lithuanian, which every NowCaption with language packs (1.2.5 and later) can download, starts from
-NowCaption's Polish model (pl-v5, itself trained from the NVIDIA model on
-[espnet/yodas-granary](https://huggingface.co/datasets/espnet/yodas-granary)) and was trained on the speech below,
-on an AMD Radeon AI PRO R9700. Its transcripts were written by other speech models, none of whose weights are in the
-pack; its read speech is labelled with the sentence that was read:
+#### Lithuanian
+
+Trained on an AMD Radeon AI PRO R9700. Its read speech is labelled with the sentence that was read.
 
 | Used for | Data or model | By | License |
 |---|---|---|---|
@@ -189,10 +219,9 @@ pack; its read speech is labelled with the sentence that was read:
 | Transcripts of the parliament speech, and checking the videos' and the read speech | [Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) | NVIDIA NeMo team | CC-BY-4.0 |
 | Checking the parliament transcripts | [Granary](https://huggingface.co/datasets/nvidia/Granary), Lithuanian VoxPopuli part | NVIDIA | CC-BY-4.0 |
 
-Vietnamese, which every NowCaption with language packs (1.2.5 and later) can download, also starts from
-NowCaption's Italian model (it-v4) and was trained on the speech below, on an NVIDIA GeForce RTX 5060 Ti. Its
-transcripts were written by other speech models, none of whose weights are in the pack; its read speech is labelled
-with the sentence that was read:
+#### Vietnamese
+
+Trained on an NVIDIA GeForce RTX 5060 Ti. Its read speech is labelled with the sentence that was read.
 
 | Used for | Data or model | By | License |
 |---|---|---|---|
@@ -203,13 +232,13 @@ with the sentence that was read:
 | Transcripts | [Cohere Transcribe 2.0](https://huggingface.co/CohereLabs/cohere-transcribe-2.0) | Cohere Labs | Apache-2.0 |
 | Checking the transcripts, and punctuation where the transcripts had none | [Qwen3-ASR-1.7B](https://huggingface.co/Qwen/Qwen3-ASR-1.7B) | Qwen team | Apache-2.0 |
 
-For every language, background sound was mixed into part of the speech while training, as it was for
-English: [MUSAN](https://www.openslr.org/17) and [RIRS_NOISES](https://www.openslr.org/28), listed
-under "Speech the model was trained on" below. None of it is in the packs.
-
 ## Libraries
 
-The speech engine, in every package:
+The libraries' copyright notices and license texts are in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt),
+which every package contains. `onnxruntime-ThirdPartyNotices.txt`, beside it there, is ONNX
+Runtime's own list for the code inside it.
+
+### The speech engine, in every package
 
 | Library | By | License |
 |---|---|---|
@@ -229,7 +258,7 @@ The speech engine, in every package:
 | [simple-sentencepiece](https://github.com/pkufool/simple-sentencepiece), inside sherpa-onnx | Wei Kang | Apache-2.0 |
 | [utf8proc](https://github.com/JuliaStrings/utf8proc), inside sherpa-onnx | Julia developers | MIT |
 
-In the Flatpak and the AppImage:
+### In the Flatpak and the AppImage
 
 | Library | By | License |
 |---|---|---|
@@ -237,9 +266,20 @@ In the Flatpak and the AppImage:
 | [gtk4-layer-shell](https://github.com/wmww/gtk4-layer-shell) | Sophie Winter | MIT |
 | [FFmpeg](https://ffmpeg.org)'s sound decoders, in the AppImage, with GStreamer's plugin for them ([gst-libav](https://gstreamer.freedesktop.org/modules/gst-libav.html)) | FFmpeg developers; GStreamer developers | LGPL-2.1-or-later |
 
-Their copyright notices and license texts are in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt),
-which every package contains. `onnxruntime-ThirdPartyNotices.txt`, beside it there, is ONNX
-Runtime's own list for the code inside it.
+### The rest of the AppImage
+
+The AppImage also contains Python 3.12, GTK 4, libadwaita, GStreamer, PyGObject, the Adwaita
+icons and the libraries they need, taken from Ubuntu 24.04. Each keeps its own license, such as
+Python's PSF license and the LGPL for GLib, GTK, libadwaita and GStreamer; their source is
+available from [Ubuntu](https://packages.ubuntu.com/noble/). The Flatpak gets these from the
+GNOME runtime instead.
+
+Inside the AppImage (see it with `./NowCaption-*.AppImage --appimage-extract`),
+`usr/share/licenses/<package>/copyright` has the copyright and license notice of each Ubuntu
+package it contains files from, `usr/share/licenses/ubuntu-packages.txt` lists those packages
+with their exact versions and source packages, `usr/share/licenses/gtk4-layer-shell` has
+gtk4-layer-shell's license, and `usr/share/licenses/ffmpeg` has FFmpeg's, with where its source is
+and how it was built.
 
 ## Profanity filter lists
 
@@ -262,19 +302,6 @@ gives the same credit.
 NowCaption puts them first for Chinese, Japanese and Hindi captions, so they show on systems with no
 such font and look the same on every system, Japanese in its own shapes. As modified versions they have
 names of their own, as the license asks.
-
-The AppImage also contains Python 3.12, GTK 4, libadwaita, GStreamer, PyGObject, the Adwaita
-icons and the libraries they need, taken from Ubuntu 24.04. Each keeps its own license, such as
-Python's PSF license and the LGPL for GLib, GTK, libadwaita and GStreamer; their source is
-available from [Ubuntu](https://packages.ubuntu.com/noble/). The Flatpak gets these from the
-GNOME runtime instead.
-
-Inside the AppImage (see it with `./NowCaption-*.AppImage --appimage-extract`),
-`usr/share/licenses/<package>/copyright` has the copyright and license notice of each Ubuntu
-package it contains files from, `usr/share/licenses/ubuntu-packages.txt` lists those packages
-with their exact versions and source packages, `usr/share/licenses/gtk4-layer-shell` has
-gtk4-layer-shell's license, and `usr/share/licenses/ffmpeg` has FFmpeg's, with where its source is
-and how it was built.
 
 ## Speech the model was trained on
 
