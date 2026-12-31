@@ -55,8 +55,10 @@ For the `nowcaption` commands on this page, the Flatpak uses `flatpak run io.git
 ## Screen readers
 
 - Buttons that show only an icon or a colour have a name for screen readers to read.
-- The captions are real text, marked as a status message. While two apps are captioned separately, each app's name comes
-  before its words, there and in the transcript.
+- The captions are real text, marked as a status message.
+- While two apps are captioned separately, each app has a status message of its own, with the app's name before its
+  words. Those messages are labels for a screen reader to read out, not text you can move through; the transcript is
+  text, with the names too. I haven't tried two apps with Orca or a braille display yet.
 - The transcript has a text cursor, so you can move through it with the keyboard.
 - When you have scrolled up in the transcript, new lines are announced politely ("3 new lines below"): when the button
   first appears, then at most every 30 seconds.
