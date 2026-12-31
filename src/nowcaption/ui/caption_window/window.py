@@ -442,8 +442,10 @@ class CaptionWindow(Gtk.ApplicationWindow):
 
     def on_fonts(self):
         """GTK applied new CSS to a label. A new text size reaches the labels only now, a frame
-        after restyle() measured them, so size the box again if the fonts measure differently."""
-        if hasattr(self, 'status_height') and self.font_heights() != (self.row_height, self.status_height):
+        after restyle() measured them, so size the box again if the fonts measure differently: the
+        rows, or the room above them, which two fonts with rows of one height can need differently."""
+        if hasattr(self, 'status_height') and (*self.font_heights(), self.row_lift()) != (
+                self.row_height, self.status_height, self.lift):
             self.fit()
 
     def fit(self) -> None:

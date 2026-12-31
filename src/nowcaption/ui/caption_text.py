@@ -36,6 +36,17 @@ def ease_out(p: float) -> float:
     return 1 - (1 - p) ** 3
 
 
+def only(start: int, end: int) -> Pango.AttrList:
+    """Pango attributes that hide all but the bytes from start to end of a layout's text."""
+    attrs = Pango.AttrList()
+    for a, b in ((0, start), (end, GLib.MAXUINT)):
+        if a < b:
+            attr = Pango.attr_foreground_alpha_new(1)  # 0 means opaque
+            attr.start_index, attr.end_index = a, b
+            attrs.insert(attr)
+    return attrs
+
+
 class StyledLabel(Gtk.Label):
     """A Gtk.Label that calls styled() once GTK has applied new CSS to it. GTK applies a new
     font size only when it next lays the window out, after restyle() has measured the font."""
@@ -323,8 +334,9 @@ class CaptionText(Gtk.Widget):
         first, last = layout.index_to_pos(start), layout.index_to_pos(start + len(word[:-1].encode()))
         # the edges of its first and last characters, which a right-to-left word has the other way round
         edges = (first.x, first.x + first.width, last.x, last.x + last.width)
-        box = (min(edges) / Pango.SCALE, first.y / Pango.SCALE, (max(edges) - min(edges)) / Pango.SCALE,
-               first.height / Pango.SCALE)
+        # with the room above the row, for marks that reach above it (Vietnamese Ỗ)
+        box = (min(edges) / Pango.SCALE, first.y / Pango.SCALE - self.lift, (max(edges) - min(edges)) / Pango.SCALE,
+               first.height / Pango.SCALE + self.lift)
         native = self.get_native()
         surface = native.get_surface() if native else None
         scale = surface.get_scale() if surface else self.get_scale_factor()
@@ -333,6 +345,9 @@ class CaptionText(Gtk.Widget):
         pieces = self.pieces.get(i)
         if pieces is None or pieces.key != key:
             old = pieces
+            if self.lift:  # the room has the feet of the row above in it (g, y): cut the word alone
+                layout = layout.copy()
+                layout.set_attributes(only(start, end))
             try:
                 pieces = Pieces(layout, colour, box, scale, self.row_height)
             except (cairo.Error, GLib.Error, ValueError) as e:
@@ -357,12 +372,13 @@ class CaptionText(Gtk.Widget):
         Gtk.Widget.do_snapshot(self, snapshot)  # the label
         width, height = self.get_width(), self.get_height()
         left = self.layout_x() if self.drawing else 0
+        top = self.lift - self.offset  # where the label is (do_size_allocate)
         for pieces, p in self.drawing:  # over the label, moved up with it while the rows glide
-            x, y, w, h = pieces.bounds(self.effect, p, left, -self.offset) or (0, 0, 0, 0)
+            x, y, w, h = pieces.bounds(self.effect, p, left, top) or (0, 0, 0, 0)
             x0, y0, x1, y1 = max(0, x), max(0, y), min(width, x + w), min(height, y + h)
             if x1 > x0 and y1 > y0:
                 cr = snapshot.append_cairo(Graphene.Rect().init(x0, y0, x1 - x0, y1 - y0))
-                pieces.draw(cr, self.effect, p, left, -self.offset)
+                pieces.draw(cr, self.effect, p, left, top)
 
     def start(self, now: int | None = None) -> None:
         """Show the current state, and keep updating it while anything moves."""

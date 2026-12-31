@@ -602,6 +602,21 @@ class VietnameseTests(unittest.TestCase):
         ink, logical = w.label.create_pango_layout('ẪỄỖ').get_pixel_extents()
         self.assertLessEqual(logical.y - ink.y, w.lift, 'the tallest marks fit in the room')
 
+    def test_a_font_with_rows_of_the_same_height_gets_the_room_it_needs(self):
+        """DejaVu Sans Mono to Hack: the rows stay 35 px, and Ỗ reaches 9 px further up. GTK says it has applied
+        the new font (on_fonts) a frame after restyle() measured the old one."""
+        w = self.window
+        w.show_text('MỖI')
+        heights, lift, before = w.font_heights(), w.lift, w.caption_height()
+        with patch.object(w, 'row_lift', lambda: lift + 9):
+            w.on_fonts()
+            self.assertEqual(w.font_heights(), heights)
+            self.assertEqual((w.lift, w.caption.lift), (lift + 9, lift + 9))
+            self.assertEqual(w.caption_height(), before + 9)
+            with patch.object(w, 'fit') as fit:
+                w.on_fonts()  # nothing changed since
+            self.assertEqual(fit.call_count, 0)
+
     def test_other_languages_get_no_room(self):
         w = self.window
         before = w.caption_height()

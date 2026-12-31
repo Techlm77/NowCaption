@@ -602,6 +602,35 @@ class EffectFixTests(unittest.TestCase):
             self.assertEqual(landed, self.render(), effect)
             w.show_text('')
 
+    def test_landed_vietnamese_pieces_on_screen_are_exactly_the_label(self):
+        # The rows have room above them for the marks of capitals such as Ỗ: the pieces flew in that much too
+        # high, without the marks (MỖI showed as MÔI until it landed).
+        w = self.window
+        w.show_text('Mỗi người đều')
+        self.assertGreater(w.lift, 0)
+        feet, wrap = ['gypjy'], w.caption.wrapper.greedy  # a row of letters with feet, for the word to land under
+        while len(wrap([*feet, 'MỖI'], 0, len(feet) + 1)) < 2:
+            feet.append('gypjy')
+        for text, new, rows in (('Mỗi người đều', 'MỖI', 1), ('Mỗi người đều', 'hiểu', 1), (' '.join(feet), 'MỖI', 2)):
+            for effect in ('assemble', 'dissolve', 'rain'):
+                self.effect(effect)
+                w.show_text(text)
+                self.at(1000)
+                w.show_text(f'{text} {new}')
+                self.at(style.PIXEL_MS * 0.8)
+                self.assertTrue(w.caption.drawing, (effect, new))
+                self.assertEqual(len(w.label.get_text().splitlines()), rows)
+                landed = np.frombuffer(self.render(), np.uint8).astype(int)
+                self.at(style.PIXEL_MS + 50)
+                self.assertEqual(w.caption.drawing, [], (effect, new))
+                differ = abs(landed - np.frombuffer(self.render(), np.uint8))
+                # In a few fonts (DejaVu Sans Mono) an edge of a letter or two is a shade different, 36 values of
+                # the picture; the word in the wrong place, or without its marks, was 580 or more in every font.
+                self.assertLess((differ > 64).sum(), 100, (effect, new, rows))
+                if rows == 2:  # the feet above the word are not drawn a second time, over the label's
+                    self.assertLessEqual(differ.max(), 8, (effect, new))
+                w.show_text('')
+
     def test_landed_persian_pieces_on_screen_are_exactly_the_label(self):
         # Rows against the right edge: the pieces land where the label shows the word, not
         # where it would be on a row against the left edge.
