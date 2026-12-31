@@ -18,7 +18,7 @@ Only you and the maintainer can see the report.
 
 ## What happens next
 
-NowCaption is maintained by one person. You can expect a first reply within a week. If the problem is confirmed,
+NowCaption is maintained by one person. You can usually expect a first reply within a week. If the problem is confirmed,
 I'll fix it in a new release, keep you up to date in the report, and publish an advisory once the fix is out,
 with credit to you if you'd like it.
 
@@ -34,6 +34,8 @@ with credit to you if you'd like it.
 - Problems in your desktop or in libraries your system provides: please tell those projects.
 - Anything that needs someone to control your user account already.
 - Forks, and copies from places not listed under [Official NowCaption](README.md#official-nowcaption).
+
+No GitHub account? Email [techlm77@nowcaption.co.uk](mailto:techlm77@nowcaption.co.uk) with "Security" in the subject.
 
 NowCaption for OBS and the web version take reports in their own repositories:
 [nowcaption-obs](https://github.com/Techlm77/nowcaption-obs/security) and

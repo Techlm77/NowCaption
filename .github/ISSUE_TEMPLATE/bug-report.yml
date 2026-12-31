@@ -9,6 +9,7 @@ body:
 
         - **Security problem?** Please [report it privately](https://github.com/Techlm77/NowCaption/security/advisories/new) instead.
         - **NowCaption for OBS?** Use [its own issues](https://github.com/Techlm77/nowcaption-obs/issues).
+        - **The web version (web.nowcaption.co.uk)?** Use [its own issues](https://github.com/Techlm77/nowcaption-web/issues).
 
         This page is public. Screenshots of captions and transcripts can show private conversations, so check them before you post.
   - type: textarea
@@ -52,7 +53,6 @@ body:
         - Distro package (apt, dnf, zypper or pacman)
         - Nix
         - From source
-        - Web version (web.nowcaption.co.uk)
         - Something else, or not sure
     validations:
       required: true
@@ -60,7 +60,6 @@ body:
     id: distro
     attributes:
       label: Linux distribution and version
-      description: For the web version, your system and browser.
       placeholder: Fedora 45
     validations:
       required: true
@@ -90,7 +89,7 @@ body:
         **To get the log** (optional, but it often helps): quit NowCaption, start it from a terminal with the line for your install, make the problem happen again, then copy what the terminal shows.
 
         - Flatpak: `flatpak run --env=NOWCAPTION_LOG=INFO io.github.Techlm77.NowCaption`
-        - AppImage: `NOWCAPTION_LOG=INFO ./NowCaption-*.AppImage`
+        - AppImage: `NOWCAPTION_LOG=INFO ./NowCaption-1.2.38-x86_64.AppImage` (with your AppImage's own file name)
         - Distro package or Nix: `NOWCAPTION_LOG=INFO nowcaption`
         - From source: `NOWCAPTION_LOG=INFO ./tools/run-dev.sh`
 

@@ -70,7 +70,7 @@ downloaded. There is no account, and your audio never leaves your computer.
 - **The captions' menu needs a mouse or a touchscreen.** No key opens it, so there is no keyboard way to change the
   text colour, the background, the language or the position from the captions. Moving and resizing them needs a
   pointer too.
-- **Where the captions can dock** (KDE Plasma on Wayland, for example), they never take the keyboard, so the keys in
+- **Where the captions can dock** (KDE Plasma on Wayland, for example), they take the keyboard only while their menu is open, so the keys in
   the table above don't work, and changing the text size needs the menu. **Open transcript**, **More options** and
   **Quit** are also in the menu of NowCaption's icon in your app launcher, or run `nowcaption --transcript`,
   `nowcaption --options` or `nowcaption --quit`.

@@ -11,7 +11,7 @@ body:
       value: |
         Thanks for asking! Please check [the list of languages](https://nowcaption.co.uk/languages/) first: yours may be ready to download already, under **More options… → Languages**.
 
-        **What happens next:** your request moves the language up the list, and the website shows how many people have asked for it. It counts each person who opens a request once, so please open your own even if someone else has asked. I'll reply here when work on it starts. I can't promise a date: each language needs enough freely licensed speech, and has to pass the same checks before it's released.
+        **What happens next:** your request moves the language towards the front of the queue, and for a language on the list, the website shows how many people have asked for it. It counts each person who opens a request once, so please open your own even if someone else has asked. I'll reply here when work on it starts. I can't promise a date: each language needs enough freely licensed speech, and has to pass the same checks before it's released.
   - type: input
     id: language
     attributes:
