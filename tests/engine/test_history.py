@@ -71,6 +71,82 @@ class HistoryStoreTests(unittest.TestCase):
         self.assertEqual(self.store.history, blocker / 'session.txt')  # tried again with the next line
 
 
+class WaitingLinesTests(unittest.TestCase):
+    """The newest finished lines are in the history file at once, before they are final (1.2.39 and before lost up
+    to two whenever NowCaption crashed, as its Flatpak did when the transcript was closed)."""
+
+    def setUp(self):
+        self.dir = Path(tempfile.mkdtemp())
+        self.path = self.dir / 'history' / '2026-12-31 10.00.00.txt'
+        self.warnings = []
+        self.store = engine.TranscriptStore(self.dir / 'cache', on_warning=self.warnings.append)
+        self.store.set_history(self.path)
+        self.at = time.mktime((2026, 12, 31, 10, 0, 5, 0, 0, -1))
+
+    def test_they_make_way_for_their_final_form(self):
+        self.store.append(self.at, 'First.')
+        self.store.keep_waiting([(self.at + 1, 'second'), (self.at + 2, 'third')])
+        self.assertEqual(self.path.read_text(), '[10:00:05] First.\n[10:00:06] second\n[10:00:07] third\n')
+        self.store.append(self.at + 1, 'Second,')
+        self.store.keep_waiting([(self.at + 2, 'third.'), (self.at + 3, 'Fourth')])
+        self.assertEqual(lines(self.path), ['First.', 'Second,', 'third.', 'Fourth'])
+        self.store.keep_waiting([])
+        self.assertEqual(lines(self.path), ['First.', 'Second,'])
+        self.assertEqual(self.store.count, 2, 'Copy and Save have them from the captioner, not from the store')
+
+    def test_clear_takes_them_too(self):
+        self.store.keep_waiting([(self.at, 'Something private.')])
+        self.store.clear()
+        self.assertEqual(self.path.read_text(), '')
+        self.store.append(self.at, 'After the clear.')
+        self.assertEqual(lines(self.path), ['After the clear.'])
+
+    def test_turning_history_off_leaves_only_the_final_lines(self):
+        self.store.append(self.at, 'Kept.')
+        self.store.keep_waiting([(self.at + 1, 'Not final yet.')])
+        self.store.set_history(None)
+        self.store.keep_waiting([(self.at + 1, 'Not final yet.')])
+        self.store.append(self.at + 1, 'Not final yet.')
+        self.assertEqual(lines(self.path), ['Kept.'])
+
+    def test_a_full_disk_leaves_no_half_line(self):
+        self.store.append(self.at, 'First.')
+        self.store.keep_waiting([(self.at + 1, 'second')])
+        real, calls = os.write, []
+
+        def disk_fills(fd, data):
+            calls.append(len(data))
+            if len(calls) == 1:
+                return real(fd, data[:5])
+            raise OSError(errno.ENOSPC, os.strerror(errno.ENOSPC))
+        with patch.object(engine.transcript.os, 'write', disk_fills):
+            self.store.keep_waiting([(self.at + 1, 'second'), (self.at + 2, 'third')])
+        self.assertEqual(self.warnings, ['Could not save the history: No space left on device'])
+        self.assertEqual(lines(self.path), ['First.'])
+        self.store.append(self.at + 1, 'Second.')
+        self.store.keep_waiting([(self.at + 2, 'third')])
+        self.assertEqual(lines(self.path), ['First.', 'Second.', 'third'])
+
+    def test_each_line_is_in_the_file_as_soon_as_it_is_finished(self):
+        events = Events()
+        words = ['one', ' two', ' three', ' four']
+        worker = engine.RecognitionWorker(events, load=lambda: (StrippedRecognizer(words), FakePunct()))
+        self.addCleanup(worker.join, 3)
+        self.addCleanup(worker.stop)
+        worker.set_history(self.path)
+        worker.start()
+        events.wait('ready')
+        worker.set_source(1)
+        for number in range(1, 5):
+            worker.feed(1, BLOCK.tobytes())
+            for _ in range(22):  # a pause of 0.88 s: the line is finished
+                worker.feed(1, QUIET.tobytes())
+                events.snapshot(worker)  # it keeps up, however busy the PC is
+            shown = [line.split('] ', 1)[1] for line in events.snapshot(worker).splitlines()]
+            self.assertEqual(len(shown), number)
+            self.assertEqual(lines(self.path), shown, 'before anything else can happen to NowCaption')
+
+
 class PruneTests(unittest.TestCase):
     def test_sessions_older_than_seven_days_are_deleted(self):
         folder = Path(tempfile.mkdtemp())

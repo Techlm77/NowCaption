@@ -23,7 +23,10 @@ import weakref
 from types import SimpleNamespace as NS
 from unittest.mock import patch
 
+import numpy as np
+
 import support.sandbox  # noqa: F401 - private XDG folders and a quiet log for this process
+from support.fakes import FakePunct, StrippedRecognizer
 from support.windows import SKIP, nc, screen_size, shared_app
 
 if nc:  # GTK and a display are there
@@ -857,6 +860,36 @@ class ClosingTests(unittest.TestCase):
             w.close()
             settle()
         scroll.assert_not_called()
+
+    def test_what_it_showed_is_in_the_history_before_it_closes(self):
+        words, block = [' one', ' two', ' three'], np.full(640, 1000, dtype=np.int16).tobytes()
+        worker = nc.engine.RecognitionWorker(
+            lambda kind, value: kind == 'snapshot' and nc.GLib.idle_add(lambda: value[0](value[1]) and False),
+            load=lambda: (StrippedRecognizer(words), FakePunct()))
+        path = nc.engine.history_file(self.app.started)
+        self.addCleanup(path.unlink, True)
+        self.addCleanup(setattr, self.app.listening, 'worker', self.app.listening.worker)
+        self.addCleanup(worker.join, 3)
+        self.addCleanup(worker.stop)
+        self.app.listening.worker = worker
+        worker.set_history(path)
+        worker.start()
+        worker.set_source(1)
+        end = time.monotonic() + 10
+        for _ in words:
+            for sound in [block] + [bytes(1280)] * 22:  # a word, and a pause: the line is finished
+                worker.feed(1, sound)
+                while worker.backlog and time.monotonic() < end:
+                    time.sleep(0.001)
+        self.window.refresh()
+        while len(self.window.block) != 4 and time.monotonic() < end:
+            settle()
+        self.assertEqual(len(self.window.block), 4, 'a heading and three lines')
+        kept = []
+        self.window.connect('close-request', lambda w: kept.append(path.read_text().splitlines()) and False)
+        shown = self.window.block[1:]
+        self.window.close()
+        self.assertEqual(kept, [shown])
 
 
 @unittest.skipIf(nc is None, SKIP)
