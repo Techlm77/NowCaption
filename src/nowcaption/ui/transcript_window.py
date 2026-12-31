@@ -86,8 +86,11 @@ class TranscriptWindow(Adw.Window):
         self.japanese_tag = self.buffer.create_tag('japanese', family=chinese_families(JAPANESE_FAMILY))
         self.devanagari_tag = self.buffer.create_tag('devanagari', family=chinese_families(DEVANAGARI_FAMILY))
         self.end = self.buffer.create_mark('end', self.buffer.get_end_iter(), False)
-        # The caret shows, so the keyboard (Shift+arrows) can select, and screen readers can follow it
-        self.view = Gtk.TextView(buffer=self.buffer, editable=False,
+        # The caret shows, so the keyboard (Shift+arrows) can select, and screen readers can follow it. Nothing is
+        # typed here (Find has its own box), so the text needs no input method. GTK 4.24 tells it where the caret is
+        # even just after the window has closed, and IBus's then ended the whole program (the Flatpak's GNOME runtime
+        # 51, December 2026). GTK's own simple one takes no notice.
+        self.view = Gtk.TextView(buffer=self.buffer, editable=False, im_module='gtk-im-context-simple',
                                  wrap_mode=Gtk.WrapMode.WORD_CHAR, left_margin=18, right_margin=18,
                                  top_margin=6, bottom_margin=18)
         self.scroller = Gtk.ScrolledWindow(child=self.view, vexpand=True)
@@ -213,7 +216,8 @@ class TranscriptWindow(Adw.Window):
     def on_close(self, window):
         """Let go of what GTK holds that refers back to this window: the handlers and the refresh
         timer. Python's garbage collector cannot see those cycles, so otherwise the closed window and
-        the whole history in it would never be freed, and it would still follow the theme."""
+        the whole history in it would never be freed, and it would still follow the theme. The text
+        goes at once. Nothing here is left for after the window has gone."""
         self.closed = True
         for obj, handler in self.handlers:
             obj.disconnect(handler)
@@ -226,7 +230,10 @@ class TranscriptWindow(Adw.Window):
                 GLib.source_remove(source)
         self.settle_id = self.follow_id = None
         self.matches, self.match = [], -1
-        GLib.idle_add(self.buffer.set_text, '')  # after the window has gone, or its view starts scrolling as it closes
+        # Now, while the window is still whole. It used to be emptied just after, with the view still showing it: the
+        # view then laid itself out again in a window that had gone, and told its input method where the caret was.
+        self.view.set_buffer(Gtk.TextBuffer())
+        self.buffer.set_text('')
         return False
 
     def restyle(self) -> bool:
@@ -438,7 +445,8 @@ class TranscriptWindow(Adw.Window):
 
     def scroll_to_end(self) -> bool:
         """Scroll to the last line. False, so it runs once as an idle callback."""
-        self.view.scroll_to_mark(self.end, 0, False, 0, 1)
+        if not self.closed:  # closed as soon as it opened: the view has let go of the text
+            self.view.scroll_to_mark(self.end, 0, False, 0, 1)
         return False
 
     def show_page(self) -> None:

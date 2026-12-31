@@ -26,6 +26,7 @@ if nc:  # GTK and a display are there
     from nowcaption import engine, settings
     from nowcaption.control import prompter
     from nowcaption.ui import prompter_window
+    from support.input_method import watching_input
 
 SCRIPT = ('Good evening, and welcome to the museum. Tonight I would like to tell you about three paintings. '
           'The first was found in an attic in Bristol, behind a broken wardrobe. ' * 3 +
@@ -693,6 +694,21 @@ class LookTests(PrompterTests):
         settle()
         gc.collect()
         self.assertIsNone(gone(), 'something still holds the closed window')
+
+    def test_no_input_method_hears_of_the_closed_window(self):
+        """Were anything to hold the closed window a moment longer (this test does), IBus's input method would end
+        the program: see the transcript's ClosingTests. The script is typed, so it has one until then."""
+        w = self.window
+        self.assertIsNone(w.text.get_property('im-module'), "the desktop's own")
+        with watching_input() as watching:
+            w.text.get_buffer().set_text(SCRIPT)
+            w.text.grab_focus()
+            settle(0.1)
+            self.assertTrue(watching.told, 'it hears where the caret is while the window is open')
+            watching.without_surface.clear()
+            w.close()
+            settle(0.2)
+        self.assertEqual(watching.without_surface, [])
 
 
 del PrompterTests  # only its subclasses have tests

@@ -8,6 +8,7 @@ TranscriptWindowTests come from the first window tests, TranscriptFixTests from 
 TranscriptScreenTests from the distro test lab's laptop screens, and SaveMenuTests from the
 subtitles feature (2026-12-12), and UnreadPillTests from #24 (2026-12-30). The review of 1.2.35 to
 1.2.38 (2026-12-31) added the count, keyboard and accessibility tests there, and LongHistoryTests.
+ClosingTests are from the 1.2.39 lab round (2026-12-31): the Flatpak crashed when the window was closed.
 """
 import gc
 import os
@@ -30,6 +31,7 @@ if nc:  # GTK and a display are there
 
     from nowcaption.desktop import CHINESE_FAMILY, DEVANAGARI_FAMILY, JAPANESE_FAMILY
     from nowcaption.ui import transcript_window
+    from support.input_method import watching_input
 
 
 def settle(quiet=0.05):
@@ -792,6 +794,69 @@ class LongHistoryTests(unittest.TestCase):
         settle(0.1)
         self.assertFalse(w.at_end())
         self.assertFalse(w.following)
+
+
+@unittest.skipIf(nc is None, SKIP)
+class ClosingTests(unittest.TestCase):
+    """Closing the transcript ended NowCaption's Flatpak on GNOME, Cinnamon and Zorin (1.2.38 and 1.2.39, GNOME
+    runtime 51): GTK 4.24 told IBus's input method where the caret was in a window that had just gone."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.app = shared_app()
+
+    def setUp(self):
+        self.app.open_transcript()
+        self.addCleanup(lambda: self.app.transcript and self.app.transcript.close())
+        self.window = self.app.transcript
+        self.window.apply('\n'.join(f'[14:05:{n:02}] Line {n}.' for n in range(40)))
+        settle()
+
+    def test_no_input_method_hears_of_a_window_that_has_gone(self):
+        """With the keyboard in the text it was GTK's own doing, whatever NowCaption did; with it in Find, or
+        anywhere else, it came of emptying the text after the window had closed. Before GTK 4.23 neither happened."""
+        for place in ('view', 'entry'):
+            with self.subTest(keyboard=place):
+                self.app.open_transcript()
+                w = self.app.transcript  # held until the end of the test, as an open one is until Python lets go of it
+                w.apply('\n'.join(f'[14:05:{n:02}] Line {n}.' for n in range(40)))
+                settle()
+                with watching_input() as watching:
+                    w.search.set_search_mode(place == 'entry')
+                    getattr(w, place).grab_focus()
+                    settle()
+                    watching.without_surface.clear()
+                    w.close()
+                    settle(0.2)
+                    self.assertEqual(watching.without_surface, [], 'IBus ends the program at the first of these')
+
+    def test_the_text_has_no_use_for_an_input_method(self):
+        self.assertEqual(self.window.view.get_property('im-module'), 'gtk-im-context-simple')
+        self.assertFalse(self.window.view.get_editable(), 'if it can be typed in, it needs one')
+
+    def test_nothing_touches_the_text_once_the_window_has_gone(self):
+        w, going, late = self.window, [], []
+        w.connect('unrealize', lambda *a: going.append((w.buffer.get_char_count(), w.view.get_buffer() is w.buffer)))
+        w.changed()  # a refresh is due
+        w.relaid()  # and a look at where the view is
+        w.follow_soon()
+        w.close()
+        self.assertEqual(going, [(0, False)], 'the text was let go of while the window was still whole')
+        for buffer in (w.buffer, w.view.get_buffer()):
+            buffer.connect('changed', lambda b: late.append('changed'))
+            buffer.connect('mark-set', lambda b, where, mark: late.append('mark-set'))
+        w.scroller.get_vadjustment().connect('value-changed', lambda a: late.append('scrolled'))
+        settle(0.2)
+        self.assertEqual(late, [])
+
+    def test_it_can_be_closed_as_soon_as_it_opens(self):
+        self.window.close()
+        self.app.open_transcript()
+        w = self.app.transcript
+        with patch.object(type(w.view), 'scroll_to_mark') as scroll:  # the text's end is no longer in this view
+            w.close()
+            settle()
+        scroll.assert_not_called()
 
 
 @unittest.skipIf(nc is None, SKIP)
