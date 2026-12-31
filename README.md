@@ -13,8 +13,8 @@ your desktop. It is made for people who are deaf or hard of hearing.
 - **Accurate.** Punctuation and capital letters included. NowCaption's own speech model makes 2.7%
   word errors on clear speech, a third of upstream Live Captions' 8.1%, and 13.0% on everyday speech
   from meetings, calls, podcasts, accents and noisy recordings ([benchmark](benchmark/)).
-- **Light.** Runs on the CPU as speech arrives, with no GPU: about 7% of one CPU core for non-stop
-  speech since 1.2.2. A Raspberry Pi 5 keeps up too, with about a fifth of one core and the same
+- **Light.** Runs on the CPU as speech arrives, with no GPU: since 1.2.2, about 7% of one CPU core
+  for non-stop speech. A Raspberry Pi 5 keeps up too, with about a fifth of one core and the same
   accuracy as a PC ([measured](https://nowcaption.co.uk/#models-pi5)).
 - **30 languages.** English is built in, and [29 more](#languages) can be downloaded.
 
@@ -60,7 +60,8 @@ signed with the same key as the Flatpak repository,
 ## Use
 
 Captions start straight away from whatever your computer is playing. Drag them to move, drag an edge
-to resize, and <a id="the-menu"></a>**right-click** (or touch and hold) for the menu.
+to resize, and <a id="the-menu"></a>**right-click** (or touch and hold) for
+[the menu](docs/GUIDE.md#the-menu).
 
 The [user guide](docs/GUIDE.md) explains everything NowCaption can do:
 

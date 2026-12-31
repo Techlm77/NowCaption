@@ -7,7 +7,8 @@ to resize, and **right-click** (or touch and hold) for the menu.
 
 **On this page:** [The menu](#the-menu) · [More options](#more-options) · [Captions](#captions) ·
 [Transcript and history](#transcript-and-history) · [Subtitles from a file](#subtitles-from-a-file) ·
-[Teleprompter](#teleprompter) · [Look and position](#look-and-position) ·
+[Teleprompter](#teleprompter) · [From your file manager](#from-your-file-manager) ·
+[Look and position](#look-and-position) ·
 [Start at login and shortcuts](#start-at-login-and-shortcuts) · [Desktop notes](#desktop-notes) ·
 [Troubleshooting](#troubleshooting)
 
@@ -17,7 +18,7 @@ to resize, and **right-click** (or touch and hold) for the menu.
 |---|---|
 | **Pause captions** | Stops listening until you press **Resume captions** |
 | **Open transcript** | Everything captioned so far |
-| **Language** | Switch between the languages you have downloaded (see [Languages](LANGUAGES.md)) |
+| **Language** | Switch between the languages you have downloaded; shown once you have one besides English (see [Languages](LANGUAGES.md)) |
 | **Appearance** | Text size, background and text colour |
 | **Position** | Floating, or docked along an edge of the screen; reset the position and size |
 | **History** | Keep history, or clear this session |
@@ -77,25 +78,13 @@ Changes show in the sample first, and **Apply** uses them.
 
 Under **More options… → Tools**, choose a video or sound file (MP4, MKV, MP3 and others), or drop it
 on the window, and save its subtitles as SRT or WebVTT. The file isn't played, and it never leaves
-your computer.
+your computer. You can also open one [from your file manager](#from-your-file-manager).
 
 - **Speed:** an hour of English takes about 4 minutes on one processor core, or about a minute with
   **Turbo**, which uses up to 6 cores (measured on a Ryzen 7). Leave Turbo off while you play a game.
 - **Accuracy:** the subtitles come from the same live models as the captions, so they're about as
   accurate as live captions: good for following a video, not a finished transcript. Check them before
   you share them.
-
-### From your file manager
-
-From 1.2.24, right-click a file, then **Open with**, and choose NowCaption from the list of other
-apps. A video or sound file opens in Subtitles from a file, and a text file (TXT or Markdown) in the
-teleprompter. Most file managers then keep NowCaption in that menu.
-
-In KDE's Dolphin, the packages from NowCaption's own repositories add **Make subtitles with
-NowCaption** to the right-click menu instead, and **Open in NowCaption's teleprompter** under
-**Actions**.
-
-NowCaption never makes itself the app that opens your files.
 
 ## Teleprompter
 
@@ -108,12 +97,26 @@ you:
 - **Steady speed:** it scrolls by itself at 40 to 300 words a minute, in any language, and your
   microphone stays off. For when it can't follow your voice, or the room is loud. The left and right
   arrow keys change the speed as you go.
-- **Your script:** type it, paste it or open a text file (Markdown loses its marks). It is kept on
-  your computer for next time.
+- **Your script:** type it, paste it or open a text file, here or
+  [from your file manager](#from-your-file-manager) (Markdown loses its marks). It is kept on your
+  computer for next time.
 - **Made to be read:** text size and colour, full screen (F11), and **Mirrored** for teleprompter
   glass. Space pauses, and the up and down arrow keys or a click choose another place.
 - **Private:** it listens to your microphone only while it follows you (not while paused), and keeps
   nothing of what it hears. The captions hide meanwhile, unless you want them.
+
+## From your file manager
+
+From 1.2.24, right-click a file, then **Open with**, and choose NowCaption from the list of other
+apps. A video or sound file opens in [Subtitles from a file](#subtitles-from-a-file), and a text file
+(TXT or Markdown) in the [teleprompter](#teleprompter). Most file managers then keep NowCaption in
+that menu.
+
+In KDE's Dolphin, the packages from NowCaption's own repositories add **Make subtitles with
+NowCaption** to the right-click menu instead, and **Open in NowCaption's teleprompter** under
+**Actions**.
+
+NowCaption never makes itself the app that opens your files.
 
 ## Look and position
 
@@ -152,7 +155,7 @@ you:
 
 | Installed as | Show or hide | Pause |
 |---|---|---|
-| Package | `nowcaption --toggle` | `nowcaption --pause` |
+| Package or Nix | `nowcaption --toggle` | `nowcaption --pause` |
 | Flatpak | `flatpak run io.github.Techlm77.NowCaption --toggle` | `flatpak run io.github.Techlm77.NowCaption --pause` |
 | AppImage | its path followed by `--toggle` | its path followed by `--pause` |
 

@@ -300,7 +300,8 @@ PYTHONDONTWRITEBYTECODE=1 PYTHONSAFEPATH=1 \
 %files
 %license LICENSE MODEL-LICENSES.md THIRD-PARTY-NOTICES.txt NowCaptionSansSC-OFL.txt onnxruntime-LICENSE
 %license onnxruntime-ThirdPartyNotices.txt sound-model-LICENSE
-%doc README.md
+# docs/ has the guides the README links to (in releases after 1.2.38)
+%doc README.md docs
 %{_bindir}/%{name}
 %{_mandir}/man1/%{name}.1*
 %{_datadir}/%{name}/

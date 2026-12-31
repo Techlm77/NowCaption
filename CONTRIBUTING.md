@@ -2,14 +2,10 @@
 
 Thank you for helping. NowCaption is a GTK 4 / libadwaita app in Python, for Python 3.10 and newer.
 
-| I want to... | Go to |
-|---|---|
-| Run it from a checkout | [Run from source](#run-from-source) |
-| Check a change before sending it | [Before you send a change](#before-you-send-a-change) |
-| Find where something lives, and what may import what | [Package layout](#package-layout) |
-| Follow the code style | [Conventions](#conventions) |
-| Run or add tests | [Running the tests](#running-the-tests) |
-| Make a release | [Releases](#releases) |
+**On this page:** [Run from source](#run-from-source) ·
+[Before you send a change](#before-you-send-a-change) · [Package layout](#package-layout) ·
+[Conventions](#conventions) · [Running the tests](#running-the-tests) · [Lint](#lint) ·
+[Releases](#releases)
 
 ## Run from source
 
@@ -30,14 +26,11 @@ sudo dnf install python3-gobject python3-cairo gtk4 libadwaita gstreamer1-plugin
 
 ## Before you send a change
 
-```sh
-python3 tests/run.py                               # the core tests: fast, no models
-/usr/bin/python3 tests/run.py --gui                # the GTK tests, under Xvfb
-python3 -m compileall -q src tests benchmark tools # everything compiles
-ruff check src benchmark tools tests               # the lint rules
-```
+Run [the tests](#running-the-tests) and [the lint](#lint), and check that everything compiles:
 
-[Running the tests](#running-the-tests) and [Lint](#lint) say what each needs.
+```sh
+python3 -m compileall -q src tests benchmark tools
+```
 
 ## Package layout
 
@@ -48,8 +41,7 @@ src/nowcaption/
   control/     # what the app does, one collaborator per job: Listening, History, Saving, Quitting,
                # Appearance, Languages, FileSubtitles (media.py reads its files), Prompter, the actions and menu (actions.py) and launch options (commands.py)
   engine/      # speech pipeline + transcript storage, and the language packs: finding them (packs.py),
-               # the list of languages (catalogue.py) and installing them (installer.py).
-               # No GTK/Adw (GStreamer only in capture.py)
+               # the list of languages (catalogue.py) and installing them (installer.py)
   ui/          # every GTK widget and window
   desktop/     # desktop integration: XDG portals, autostart, KDE Plasma/KWin
 ```
@@ -66,7 +58,7 @@ Dependencies go one way, with no modules importing each other in a circle:
 | `control` | `engine`, `words` and `style` |
 | `ui` | `engine`, `desktop`, `settings`, `style` and `words`, never `control` or `app` |
 | `desktop` | Nothing else |
-| `engine` | `words` only, and never gi |
+| `engine` | `words` |
 | `settings` | `style` and `engine` (the history constants and `ENGLISH`) |
 | `style`, `words` | Nothing else |
 | `__init__` | Nothing: the package's own `__init__.py` holds the version |
@@ -83,8 +75,9 @@ Dependencies go one way, with no modules importing each other in a circle:
   - its actions (`app.colour`, `lookup_action()`);
   - the attributes `settings`, `word_list`, `shortcuts`, `fullscreen_watch`, `panel_float`,
     `prompter`, `closing` and `started`.
-- **`engine`** imports with NumPy alone: `engine/capture.py` imports GStreamer inside
-  `Capture.__init__`, when a Capture is made.
+- **`engine`** never imports gi (GTK, Adw), and must import with NumPy alone, so its tests run
+  anywhere. The one exception, `engine/capture.py`, imports GStreamer inside `Capture.__init__`, when
+  a Capture is made.
 - **`settings`, `style` and `words`** don't import GTK at module level (`settings` keeps its file with
   GLib's key file).
 
@@ -98,7 +91,7 @@ write `engine.RecognitionWorker`. It stays short, with no logic in it.
 `tests/layout/test_architecture.py` checks these rules. It reads the source with `ast` and imports
 nothing, so it needs only the standard library, and each failure names the file, the line and the
 rule broken. A new top-level module or package goes in the layout above and in the test's `MAY_USE`
-table.
+table. Each package's `__init__.py` docstring repeats its own rule in a line.
 
 ## Conventions
 
@@ -106,12 +99,9 @@ table.
 
 - One clear responsibility per module and per class. Each module starts with a short docstring saying
   what it does.
-- The dependency rules live here, under "Package layout", and each package's `__init__.py` docstring
-  repeats its own rule in a line.
 - Comments explain *why*, not what the next line does. Plain English, British spelling.
 - Public classes, functions and methods have a docstring (a class's covers its `__init__`), GTK signal
   handlers and virtual methods (`on_*`, `do_*`) included.
-- Python 3.10 is the oldest supported version; CI also runs 3.12 and 3.14.
 
 ### Type hints
 
@@ -124,9 +114,8 @@ table.
 - `Callable` and `Iterable` come from `collections.abc` (the standard library has loaded it already);
   anything else needed only for annotations is imported under `if TYPE_CHECKING:`.
 
-### The engine, models and going online
+### Models and going online
 
-- No GTK or Adw in `engine/`: it must import with NumPy alone, so its tests run anywhere.
 - Only `engine/installer.py` goes online, and only when the user presses Download, Update or
   Check for updates in More options: never at start or in the background. Its addresses are its
   fixed `BASE_URL` plus a file name that `catalogue.py` has checked, never an address from the
@@ -137,12 +126,6 @@ table.
   `RecognitionWorker.set_language`, which lets the old model go before the new one loads. Subtitles
   from a file load one of their own while they are made (`engine/file_transcriber.py`), and so does
   the teleprompter while it is read (`control/prompter.py`).
-
-### Tests
-
-- Tests are never weakened: don't loosen an assertion or delete a test to make a change pass.
-- When code moves, point the test at its new place (a monkeypatch must target the module where the
-  name is looked up).
 
 ## Running the tests
 
@@ -186,8 +169,11 @@ tests/
   tools/       # the scripts in tools/ and tests/, and the benchmark's scoring
 ```
 
-### Adding a test
+### Adding or changing a test
 
+- Tests are never weakened: don't loosen an assertion or delete a test to make a change pass.
+- When code moves, point the test at its new place (a monkeypatch must target the module where the
+  name is looked up).
 - A new test goes in the module named after what it tests (`ui/caption_window/docking.py` is tested in
   `ui/test_docking.py`), as a `unittest.TestCase` whose docstring says why it exists.
 - Every test module that imports NowCaption imports `support.sandbox` among its first imports: it
@@ -233,5 +219,6 @@ ruff check src benchmark tools tests
 3. Push the `v*` tag: it builds the Flatpak and AppImage release files.
 
 The Debian package ([packaging/debian](packaging/debian/)) has no version of its own to change: its
-workflow takes it from the tag. The [pacman](packaging/arch/#releasing), [Debian](packaging/debian/#releasing)
-and [RPM](packaging/rpm/#releasing) notes say more about each repository.
+workflow takes it from the tag. The [pacman](packaging/arch/README.md#releasing),
+[Debian](packaging/debian/README.md#releasing) and [RPM](packaging/rpm/README.md#releasing) notes say
+more about each repository.

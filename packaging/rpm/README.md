@@ -40,6 +40,7 @@ publishes the packages.
 | `/usr/share/nowcaption/models`, `/usr/share/nowcaption/fonts` | The speech, punctuation and sound models, and the Chinese, Japanese and Devanagari fonts: the same as in the Flatpak. |
 | `/usr/share/applications`, `metainfo`, `icons` | The desktop file, metainfo and icon from `data/`. |
 | `/usr/share/licenses/nowcaption` | NowCaption's licence, MODEL-LICENSES.md, the font's OFL, ONNX Runtime's licence and third-party notices, the sound model's licences. |
+| `/usr/share/doc/nowcaption` (openSUSE: `/usr/share/doc/packages/nowcaption`) | The README and the guides it links to, from `docs/`. |
 
 Everything else comes from the distribution's own repositories. Language packs go in
 `~/.local/share/nowcaption/models` as in any other NowCaption, so removing the package leaves them.

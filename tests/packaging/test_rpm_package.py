@@ -165,6 +165,14 @@ class SpecTests(unittest.TestCase):
         self.assertIn('packaging/arch/smoke-test.py tests/fixtures', SPEC)
         self.assertTrue((ROOT / 'packaging/arch/smoke-test.py').is_file())
 
+    def test_installs_the_guides_the_readme_links_to(self):
+        # the folder itself, so the README's links to docs/ work where it is installed
+        self.assertIn('\n%doc README.md docs\n', SPEC)
+        guides = set(re.findall(r'\]\((docs/\w+\.md)', (ROOT / 'README.md').read_text()))
+        self.assertTrue(guides)
+        for guide in guides:
+            self.assertTrue((ROOT / guide).is_file(), guide)
+
     def test_launcher_gives_the_app_its_own_sherpa_onnx(self):
         root = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, root)

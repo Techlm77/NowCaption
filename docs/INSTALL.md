@@ -30,10 +30,10 @@ flatpak install --user --from https://techlm77.github.io/NowCaption/nowcaption.f
   [latest release](https://github.com/Techlm77/NowCaption/releases/latest) and run
   `flatpak install --user NowCaption-*.flatpak`.
 
-**No Flatpak on your system yet?** Install it, then log out and back in:
+**No Flatpak on your system yet?** Install it first:
 
-- Ubuntu and Debian: `sudo apt install flatpak`
-- Arch, CachyOS and EndeavourOS: `sudo pacman -S flatpak`
+- Ubuntu and Debian: `sudo apt install flatpak`, then log out and back in
+- Arch, CachyOS and EndeavourOS: `sudo pacman -S flatpak`, then log out and back in
 - NixOS: add `services.flatpak.enable = true;` to your configuration, then run
   `sudo nixos-rebuild switch`
 
