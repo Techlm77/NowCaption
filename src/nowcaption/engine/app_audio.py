@@ -164,23 +164,15 @@ class Follower:
     def run(self, stop) -> None:
         """Follow the app until stop (a threading.Event) is set. PulseError when the sound
         server goes away."""
-        self.connection.watch()
-        self.connection.refresh()
-        try:
-            while not stop.is_set():
-                self.connection.run(TICK)
-                self.step()
-        finally:
-            for index in list(self.recordings):
-                self.forget(index)
+        follow_apps(self.connection, [self], stop)
 
     def step(self) -> None:
         """Handle what the sound server sent: a new list of streams, and audio."""
+        self.hear(new_streams(self.connection))
+
+    def hear(self, streams: list[PlaybackStream] | None) -> None:
+        """Handle a new list of the server's streams (None: no new one), then the audio that came."""
         connection = self.connection
-        connection.ready()  # PulseError once the connection has ended
-        if connection.changed:
-            connection.refresh()  # nothing while the last answer is still on its way
-        streams = connection.streams()
         if streams is not None:
             self.follow(streams)
         now = self.clock()
@@ -238,3 +230,30 @@ class Follower:
     def title(self) -> str:
         """The app's name for people, as its streams last gave it."""
         return self.named or app_title(self.key)
+
+
+def new_streams(connection) -> list[PlaybackStream] | None:
+    """The sound server's playback streams, when a new list has come; None otherwise. PulseError once
+    the connection has ended."""
+    connection.ready()
+    if connection.changed:
+        connection.refresh()  # nothing while the last answer is still on its way
+    return connection.streams()
+
+
+def follow_apps(connection, followers: list[Follower], stop) -> None:
+    """Follow one app, or two at once, on one connection, until stop (a threading.Event) is set. Each
+    records its own app's streams only, so no sound reaches both. PulseError when the sound server
+    goes away."""
+    connection.watch()
+    connection.refresh()
+    try:
+        while not stop.is_set():
+            connection.run(TICK)
+            streams = new_streams(connection)
+            for follower in followers:
+                follower.hear(streams)
+    finally:
+        for follower in followers:
+            for index in list(follower.recordings):
+                follower.forget(index)

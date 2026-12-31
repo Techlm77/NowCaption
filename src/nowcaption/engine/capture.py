@@ -15,7 +15,7 @@ import threading
 from collections.abc import Callable
 
 from . import pulse
-from .app_audio import Follower
+from .app_audio import Follower, follow_apps
 
 LOG = logging.getLogger(__name__)
 
@@ -78,6 +78,8 @@ class Capture:
     start until the old pipeline has shut down. Callbacks carry the capture generation:
     on_audio(gen, pcm), on_started(gen), on_ended(gen, reason), and for one app's sound
     on_app(gen, playing, title) when it starts or stops playing. Requested stops are quiet.
+    With a second app, both apps' on_audio and on_app calls end with one more argument: the app's
+    lane, 0 or 1.
     """
 
     def __init__(self, on_audio: Callable[[int, bytes], None], on_started: Callable[[int], None] | None = None,
@@ -102,14 +104,15 @@ class Capture:
         self._desired = self._stop = self._thread = None
         self._stranded = None  # retain a pipeline whose shutdown failed; retry before replacing it
 
-    def start(self, device: str, gen: int) -> None:
+    def start(self, device: str, gen: int, second: str | None = None) -> None:
         """Capture from this PulseAudio device (DESKTOP, MICROPHONE, a source name, or an app's
         sound: app_device) as generation gen, in place of any capture running now. DESKTOP is
-        looked up again at each start, so starting again follows a change of the default output."""
+        looked up again at each start, so starting again follows a change of the default output.
+        second: when device is an app's sound, another app's to capture beside it, kept apart."""
         with self._lock:
             if self._stop:
                 self._stop.set()
-            self._desired = (device, gen)
+            self._desired = (device, gen, second)
             if self._thread is None:
                 self._thread = threading.Thread(target=self._run, name='nowcaption-capture', daemon=True)
                 self._thread.start()
@@ -135,7 +138,7 @@ class Capture:
                 if self._desired is None:
                     self._thread = None
                     return
-                device, gen = self._desired
+                device, gen, second = self._desired
                 self._desired = None
                 stop = self._stop = threading.Event()
             pipeline, reason = None, None
@@ -144,7 +147,7 @@ class Capture:
                     self._shutdown(self._stranded)
                     self._stranded = None
                 if device.startswith(APP):
-                    self._follow(device[len(APP):], gen, stop)
+                    self._follow(device[len(APP):], gen, stop, second and second[len(APP):])
                 else:
                     source = self._source(device)
                     pipeline = self.gst.parse_launch(PIPELINE)
@@ -192,23 +195,32 @@ class Capture:
         LOG.warning('Could not find the default output\'s monitor; recording %s', DESKTOP)
         return DESKTOP
 
-    def _follow(self, key, gen, stop):
-        """Capture the sound of the app followed by key alone until stop is set (app_audio.Follower).
-        PulseError when there is no sound server, or it goes away."""
-        connection, blocks = self.connect(), Blocks(lambda pcm: self.on_audio(gen, pcm))
+    def _follow(self, key, gen, stop, second=None):
+        """Capture the sound of the app followed by key alone until stop is set (app_audio.Follower),
+        or with second, of both apps, apart. PulseError when there is no sound server, or it goes away."""
+        connection = self.connect()
         try:
             connection.connect()
             with self._lock:
                 self.current = (gen, connection, stop, self._thread)
             if self.on_started:
                 self.on_started(gen)
-            Follower(connection, key, blocks.add, lambda playing, title: self._tell_app(gen, playing, title)).run(stop)
+            if second:
+                follow_apps(connection, [self._follower(connection, k, gen, lane) for lane, k in
+                                         enumerate((key, second))], stop)
+            else:
+                self._follower(connection, key, gen).run(stop)
         finally:
             connection.close()
 
-    def _tell_app(self, gen, playing, title):
+    def _follower(self, connection, key, gen, *lane):
+        """A Follower of the app followed by key, whose sound and news go to on_audio and on_app."""
+        blocks = Blocks(lambda pcm: self.on_audio(gen, pcm, *lane))
+        return Follower(connection, key, blocks.add, lambda playing, title: self._tell_app(gen, playing, title, *lane))
+
+    def _tell_app(self, gen, playing, title, *lane):
         if self.on_app:
-            self.on_app(gen, playing, title)
+            self.on_app(gen, playing, title, *lane)
 
     def _shutdown(self, pipeline):
         if pipeline.set_state(self.gst.State.NULL) == self.gst.StateChangeReturn.FAILURE:

@@ -1,9 +1,10 @@
 """RecognitionWorker: the one thread that touches the speech models. Other threads send it
 audio and commands; it answers through on_event, on its own thread (the app hands events on to
 GTK). Its SoundTagger (sounds.py), while sound labels are on, hears the same audio on a thread of its
-own and hands the sounds it hears back to this one, which adds them to the captions. Depends on
-captioner.py, memory.py, models.py, profanity.py, sounds.py and words.py (a language pack is only named
-in annotations).
+own and hands the sounds it hears back to this one, which adds them to the captions. While two apps
+are captioned (set_lanes), each has a Captioner, and with sound labels a SoundTagger, of its own; the
+one speech model serves both, on this thread. Depends on captioner.py, lanes.py, memory.py, models.py,
+profanity.py, sounds.py and words.py (a language pack is only named in annotations).
 """
 from __future__ import annotations
 
@@ -15,6 +16,7 @@ from typing import TYPE_CHECKING
 
 from ..words import WordFixes, tight
 from .captioner import RATE, Captioner
+from .lanes import Lanes
 from .memory import release_free_memory
 from .models import load_models
 from .profanity import ProfanityFilter, profanity_filter
@@ -49,6 +51,7 @@ class RecognitionWorker(threading.Thread):
       on_event(kind, value), called on this thread (overload comes from the thread feeding audio):
       ('ready', None)            models loaded
       ('caption', (gen, text))   new caption passage; gen is the clear() generation it belongs to
+      ('lanes', (gen, texts))    the same while two apps are captioned: the passages of both, in order
       ('snapshot', (fn, text))   reply to snapshot(fn); with timed, text is [(time, text)]
       ('snapshot-error', (fn, message)) reply to snapshot(..., on_error=fn) when export fails
       ('warning', message)       something degraded but captioning continues
@@ -98,28 +101,37 @@ class RecognitionWorker(threading.Thread):
         self.confirmed = False
         self.make_tagger = tagger or SoundTagger
         self.tagger = None  # the SoundTagger while sound labels are on (see set_sounds)
+        # Two apps, each on its lane (set_lanes); all of this is None, and streams 1, for anything else
+        self.wanted = None  # the apps asked for: set by any thread, with the lock
+        self.streams = 1  # how many streams of audio come at once
+        self.second_tagger = None  # the second app's SoundTagger
+        self.apps = self.names = None  # the apps, and what their lanes are called: this thread's from here on
+        self.lanes = self.second = None  # the lines of both (lanes.py), and the second app's Captioner
+        self.texts = ['', '']  # each lane's passage as last sent
 
     # --- called from any thread -------------------------------------------------------------
 
-    def feed(self, gen: int, pcm: bytes | bytearray | memoryview | np.ndarray) -> None:
-        """Queue a block of audio from capture generation gen; older generations are ignored."""
+    def feed(self, gen: int, pcm: bytes | bytearray | memoryview | np.ndarray, lane: int = 0) -> None:
+        """Queue a block of audio from capture generation gen; older generations are ignored. lane: 1
+        for the second of two apps (set_lanes)."""
         dropped = 0
         with self.lock:
             if self.stopping or gen != self.source_gen:
                 return
-            if self.tagger:  # it keeps its own copy of the last few seconds, so it never waits for this one
-                self.tagger.feed(pcm)
+            tagger = self.second_tagger if lane else self.tagger
+            if tagger:  # it keeps its own copy of the last few seconds, so it never waits for this one
+                tagger.feed(pcm)
             if self.switching:
                 return
-            if self.backlog >= self.MAX_BACKLOG:
+            if self.backlog >= self.MAX_BACKLOG * self.streams:
                 # Recognition is slower than real time. Skip all pending audio at once (commands
                 # keep their order) and go on from live audio after this one gap. Dropping one
                 # block at a time kept captions 2 s late and restarted the stream at every block.
-                dropped = sum(duration(value[1]) for kind, value in self.inbox if kind == 'audio')
+                dropped = sum(duration(value[1]) for kind, value in self.inbox if kind == 'audio') / self.streams
                 self._discard_audio()
                 self.discontinuity = True
             self.backlog += 1
-            self.inbox.append(('audio', (gen, pcm)))
+            self.inbox.append(('audio', (gen, pcm, lane) if lane else (gen, pcm)))
             self.lock.notify()
         if dropped:
             self.on_event('overload', dropped)  # visible even if the native worker is stalled
@@ -143,8 +155,7 @@ class RecognitionWorker(threading.Thread):
                 return
             self.source_gen = gen
             self._discard_audio()
-            if self.tagger:  # a new sound source: what was heard before no longer counts
-                self.tagger.reset()
+            self._reset_taggers()  # a new sound source: what was heard before no longer counts
             self.inbox.append(('source', gen))
             self.lock.notify()
 
@@ -155,10 +166,32 @@ class RecognitionWorker(threading.Thread):
             if self.stopping:
                 return
             self._discard_audio()
-            if self.tagger:
-                self.tagger.reset()
+            self._reset_taggers()
             self.inbox.append(('clear', ui_gen))
             self.lock.notify()
+
+    def _reset_taggers(self):
+        """Called with lock held."""
+        for tagger in (self.tagger, self.second_tagger):
+            if tagger:
+                tagger.reset()
+
+    def set_lanes(self, apps: tuple[str, str] | None, names: tuple[str, ...] = ()) -> None:
+        """Caption two apps at once from the next set_source, each on a lane of its own called by its
+        name: audio then comes with its lane (feed), captions as 'lanes' events, and each line of the
+        transcript has its app's name in front. None: one source again. The captions start afresh each
+        time the apps change; the transcript carries on."""
+        with self.lock:
+            if self.stopping or apps == self.wanted:
+                return
+            self.wanted, self.streams = apps, 2 if apps else 1
+            self.inbox.append(('lanes', (apps, names)))
+            self.lock.notify()
+        self._second_sounds()
+
+    def name_lanes(self, names: tuple[str, ...]) -> None:
+        """The two apps' names, now that their sound has told them better."""
+        self._put('names', names)
 
     def snapshot(self, fn: Callable[..., None], on_error: Callable[[str], None] | None = None,
                  timed: bool = False) -> None:
@@ -199,7 +232,24 @@ class RecognitionWorker(threading.Thread):
             stop.stop()
         if start:
             start.start()
+        self._second_sounds()
         return running
+
+    def _second_sounds(self) -> None:
+        """Start a SoundTagger for the second app while two are captioned with sound labels, or stop it."""
+        start, stop = None, None
+        with self.lock:
+            wanted = self.streams == 2 and self.tagger is not None and not self.stopping
+            if wanted and self.second_tagger is None:
+                self.second_tagger = start = self.make_tagger(
+                    lambda keys: self._put('second-sound', keys),
+                    on_failed=lambda message: None)  # the first one's failure says it for both
+            elif not wanted and self.second_tagger is not None:
+                stop, self.second_tagger = self.second_tagger, None
+        if stop:
+            stop.stop()
+        if start:
+            start.start()
 
     def _sounds_heard(self, keys: list[str]) -> None:
         """The SoundTagger's thread: these sounds start now. They join the captions in order, after
@@ -237,8 +287,9 @@ class RecognitionWorker(threading.Thread):
             self.inbox.clear()
             self.backlog = 0
             self.lock.notify()
-            tagger, self.tagger = self.tagger, None
-        if tagger:
+            taggers = [tagger for tagger in (self.tagger, self.second_tagger) if tagger]
+            self.tagger = self.second_tagger = None
+        for tagger in taggers:
             tagger.stop()
 
     # --- the worker thread ------------------------------------------------------------------
@@ -253,7 +304,8 @@ class RecognitionWorker(threading.Thread):
             kind, value, discontinuity = item
             if kind == 'audio':
                 if loaded:
-                    self._recognise(*value, discontinuity)
+                    gen, pcm, *lane = value
+                    self._recognise(gen, pcm, discontinuity, *lane)
             elif kind == 'clear':
                 self._safely(self._command, kind, value)  # generations apply even when loading failed
             elif kind == 'language':
@@ -261,7 +313,7 @@ class RecognitionWorker(threading.Thread):
                 with self.lock:
                     if not any(k == 'language' for k, _ in self.inbox):  # unless a newer choice is to come
                         self.switching = False
-            elif kind in ('snapshot', 'history', 'words', 'profanity'):
+            elif kind in ('snapshot', 'history', 'words', 'profanity', 'lanes', 'names'):
                 self._safely(self._command, kind, value)
             elif loaded:
                 if kind != 'source' or value == self.source_gen:
@@ -269,8 +321,11 @@ class RecognitionWorker(threading.Thread):
             elif kind in ('restart', 'source'):  # loading failed earlier: try again
                 loaded = self._load()
         if loaded and self.captioner:  # finish() needs no native stream, so a failed one does not matter
-            self._safely(self.captioner.finish)  # the last words reach the session's history
-        self.captioner = self.models = None  # whoever still holds this thread holds no model
+            for captioner in self._captioners():
+                self._safely(captioner.finish)  # the last words reach the session's history
+            if self.lanes:
+                self._safely(self.lanes.finish)
+        self.captioner = self.second = self.lanes = self.models = None  # whoever still holds this thread holds no model
         release_free_memory()
 
     def _next(self):
@@ -290,17 +345,25 @@ class RecognitionWorker(threading.Thread):
                 discontinuity, self.discontinuity = self.discontinuity, False
         return kind, value, discontinuity
 
-    def _recognise(self, gen, pcm, discontinuity):
-        """Recognise a block of the current source's audio; after dropped audio, on a new stream."""
+    def _captioners(self):
+        """The Captioners there are: one, or while two apps are captioned, each app's."""
+        return [captioner for captioner in (self.captioner, self.second) if captioner]
+
+    def _recognise(self, gen, pcm, discontinuity, lane=0):
+        """Recognise a block of the current source's audio; after dropped audio, on a new stream.
+        lane: 1 for the second app's."""
         if gen != self.source_gen or self.broken:
             return
         if discontinuity:
             self._safely(self._new_captioner)
-        if self.broken:
+        captioner = self.second if lane else self.captioner
+        if self.broken or captioner is None:
             return
-        if self._safely(self.captioner.feed, pcm) and self.captioner.decoded and not self.confirmed:
+        if self._safely(captioner.feed, pcm) and captioner.decoded and not self.confirmed:
             self.confirmed = True
             self.on_event('recognition-ok', gen)
+        if self.lanes:
+            self._safely(self.lanes.write)
 
     def _load(self):
         try:
@@ -330,10 +393,9 @@ class RecognitionWorker(threading.Thread):
             if loaded and self.pack == pack:
                 self.on_event('language', pack)
             return loaded
-        old = self.captioner
-        if old and not self.broken:
-            self._safely(old.flush)  # the last words heard, in the old language
-        if old:
+        for old in self._captioners():
+            if not self.broken:
+                self._safely(old.flush)  # the last words heard, in the old language
             self._safely(old.finish)  # its lines are final, as they were shown
             old.release()
         self.models = None  # the old model goes before the new one loads
@@ -359,37 +421,77 @@ class RecognitionWorker(threading.Thread):
 
     def _new_captioner(self, same_models=True, afresh=False):
         self.stream_gen += 1
-        rec, punct = self.models
         old = self.captioner
-        store = old.store if old else None if self.keep else NoTranscript()
-        new = Captioner(rec, punct, on_update=self._caption,
-                        on_warning=lambda m: self.on_event('warning', m),
-                        store=store, keep_raw=self.on_trace is not None,
-                        fixes=self.fixes, cased=self.pack is not None and self.pack.cased,
-                        profanity=self.profanity_filter(),
-                        tight=self.pack is not None and tight(self.pack.language))
-        if old:  # keep the session transcript when recovering from an error or changing language
-            new.continue_from(old, same_models)
-            if afresh:
-                new.start_afresh()
-        else:
+        new = self._captioner(old, old.store if old else None if self.keep else NoTranscript(),
+                              self._caption, same_models, afresh)
+        if not old:
             new.store.set_history(self.history)
+        if self.apps:
+            self._second_lane(new, same_models, afresh)
         self.captioner = new
         self.broken = False
         self.confirmed = False
         if old:
             self._caption(new.caption_text())
 
+    def _captioner(self, old, store, on_update, same_models, afresh):
+        """A Captioner in old's place (None: the first), which keeps the session transcript when
+        recovering from an error or changing language."""
+        rec, punct = self.models
+        new = Captioner(rec, punct, on_update=on_update,
+                        on_warning=lambda m: self.on_event('warning', m),
+                        store=store, keep_raw=self.on_trace is not None,
+                        fixes=self.fixes, cased=self.pack is not None and self.pack.cased,
+                        profanity=self.profanity_filter(),
+                        tight=self.pack is not None and tight(self.pack.language))
+        if old:
+            new.continue_from(old, same_models)
+            if afresh:
+                new.start_afresh()
+        return new
+
+    def _second_lane(self, first, same_models, afresh):
+        """Two apps are captioned: the second one's Captioner, beside a new first one."""
+        if self.lanes is None:  # they start: from here on, both write through Lanes
+            self.lanes, self.texts = Lanes(first.store, self.names), ['', '']
+            first.store = self.lanes.stores[0]
+        old = self.second
+        self.second = self._captioner(old, self.lanes.stores[1], lambda text: self._caption(text, 1),
+                                      same_models, afresh)
+        self.lanes.captioners = first, self.second
+        if old:
+            self._caption(self.second.caption_text(), 1)
+
+    def _change_lanes(self, apps, names):
+        """Other apps from the next source on (None: one source). What was said until now is final and
+        in the transcript, under the names it was captioned with, and the captions start afresh."""
+        for captioner in self._captioners():
+            if not self.broken:
+                self._safely(captioner.flush)
+            self._safely(captioner.finish)
+            captioner.start_afresh()
+        if self.lanes:
+            self._safely(self.lanes.finish)
+            self.captioner.store = self.lanes.store
+        self.lanes = self.second = None
+        self.apps, self.names = apps, names
+
     def _command(self, kind, value):
         # Not _handle: Python 3.13's Thread keeps its own _handle, set in Thread.__init__ over a method of that name
         if kind == 'words':
             self.fixes = value
-            if self.captioner:
-                self.captioner.set_fixes(value)
+            for captioner in self._captioners():
+                captioner.set_fixes(value)
         elif kind == 'profanity':
             self.profanity = value
-            if self.captioner:
-                self.captioner.set_profanity(self.profanity_filter())
+            for captioner in self._captioners():
+                captioner.set_profanity(self.profanity_filter())
+        elif kind == 'lanes':
+            self._change_lanes(*value)
+        elif kind == 'names':
+            self.names = value
+            if self.lanes:
+                self.lanes.names = value
         elif kind == 'history':
             self.history = value
             if self.captioner:
@@ -398,31 +500,33 @@ class RecognitionWorker(threading.Thread):
             if self.broken:
                 self._safely(self._new_captioner)
             else:
-                self._safely(self.captioner.flush)
+                for captioner in self._captioners():
+                    self._safely(captioner.flush)
                 if not self.broken:
                     self._safely(self._new_captioner)  # a new sound source is an acoustic boundary
         elif kind == 'clear':
             self.ui_gen = value
             if self.captioner:
                 self.stream_gen += 1
-                self._safely(self.captioner.clear)
+                for captioner in self._captioners():
+                    self._safely(captioner.clear)
         elif kind == 'snapshot':
             callback, on_error, timed = value
             try:
-                if timed:
-                    text = self.captioner.timed_lines() if self.captioner else []
-                else:
-                    text = self.captioner.transcript() if self.captioner else ''
+                source = self.lanes or self.captioner
+                read = source and (source.timed_lines if timed else source.transcript)
+                text = read() if read else [] if timed else ''
             except Exception as e:
                 LOG.exception('Could not prepare the transcript')
                 self.on_event('snapshot-error', (on_error, str(e)))
             else:
                 self.on_event('snapshot', (callback, text))
-        elif kind == 'sound':
-            if self.captioner and not self.broken and self.tagger:  # not if they were turned off meanwhile
+        elif kind in ('sound', 'second-sound'):
+            captioner = self.captioner if kind == 'sound' else self.second
+            if captioner and not self.broken and self.tagger:  # not if they were turned off meanwhile
                 language = self.pack.language if self.pack is not None else 'en'
                 for key in value:
-                    self.captioner.add_sound(label(key, language))
+                    captioner.add_sound(label(key, language))
         elif kind == 'restart':
             self._safely(self._new_captioner)
         elif kind == 'recover' and self.broken and (value is None or value == self.source_gen):
@@ -445,7 +549,11 @@ class RecognitionWorker(threading.Thread):
             return False
         return True
 
-    def _caption(self, text):
+    def _caption(self, text, lane=0):
+        if self.lanes:
+            self.texts[lane] = text
+            self.on_event('lanes', (self.ui_gen, tuple(self.texts)))
+            return
         self.on_event('caption', (self.ui_gen, text))
         if self.on_trace:
             self.on_trace(self.captioner.raw_text())

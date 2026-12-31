@@ -1,0 +1,336 @@
+#!/usr/bin/env python3
+"""Two apps captioned at once, each on a lane of its own: whose words a line is from, the one
+transcript both write to, its order, and the capture and worker that keep them apart. Fake models,
+a fake sound server and no GTK.
+"""
+import queue
+import time
+import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
+
+import support.sandbox  # noqa: F401 - private XDG folders and a quiet log for this process
+from nowcaption import engine
+from nowcaption.engine import lanes
+from nowcaption.engine.captioner import Captioner
+from support.fakes import SILENCE, SPEECH, Events, FakeConnection, FakeGst, FakeRecognizer, playback
+
+APPS, NAMES = ('Discord', 'firefox'), ('Discord', 'Firefox')
+
+
+class LaneRecognizer(FakeRecognizer):
+    """Each stream hears its own words: the first number in its audio says which script it reads."""
+
+    def __init__(self, **scripts):
+        super().__init__()
+        self.scripts = {ord(name): list(words) for name, words in scripts.items()}
+
+    def create_stream(self):
+        stream = super().create_stream()
+        accept = stream.accept_waveform
+
+        def accept_waveform(rate, samples):
+            spoken = [v for v in samples if v]
+            self.script = self.scripts.get(round(spoken[0] * 32768), []) if spoken else []
+            accept(rate, samples)
+        stream.accept_waveform = accept_waveform
+        return stream
+
+
+def block(name):
+    """100 ms of the app that reads the script name (a or b)."""
+    return ord(name).to_bytes(2, 'little') * 1600
+
+
+class NameTests(unittest.TestCase):
+    def test_lanes_are_called_by_the_apps_names(self):
+        self.assertEqual(engine.lane_names(APPS, ['Discord', 'Firefox']), NAMES)
+
+    def test_two_programs_with_one_name_are_told_apart(self):
+        self.assertEqual(engine.lane_names(('firefox', 'firefox-bin'), ['Firefox', 'Firefox']),
+                         ('Firefox (firefox)', 'Firefox (firefox-bin)'))
+
+    def test_a_right_to_left_line_stays_one_with_its_name_in_front(self):
+        self.assertEqual(lanes.tagged('Discord', 'Hang on.'), 'Discord: Hang on.')
+        self.assertEqual(lanes.tagged('Discord', 'שלום לכולם'), '\u200fDiscord: שלום לכולם')
+
+
+class OrderTests(unittest.TestCase):
+    """The lines of both go into the transcript in the order they were spoken, though a Captioner
+    lets go of a line only once two more have followed it."""
+
+    def setUp(self):
+        self.now = 1000.0
+        folder = TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.history = Path(folder.name) / 'history.txt'
+        self.store = engine.TranscriptStore()
+        self.store.set_history(self.history)
+        self.lanes = lanes.Lanes(self.store, NAMES)
+        self.lanes.captioners = tuple(Captioner(FakeRecognizer(), store=store, now=lambda: self.now)
+                                      for store in self.lanes.stores)
+        patcher = patch.object(lanes.time, 'time', lambda: self.now)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def say(self, lane, words, at):
+        """A finished line of a lane, that started at."""
+        captioner = self.lanes.captioners[lane]
+        self.now, captioner.partial_since = at, None
+        captioner.add_line(words)
+        captioner.caption_text()
+        self.lanes.write()
+
+    def kept(self):
+        return [text.lower() for _, text in self.store.timed_lines()]
+
+    def test_an_older_line_of_the_other_app_goes_first(self):
+        self.say(1, 'the bridge is out', 1001)
+        for i in range(4):
+            self.say(0, f'line {i}', 1002 + i)
+        self.assertEqual(self.kept(), ['firefox: the bridge is out', 'discord: line 0', 'discord: line 1'])
+
+    def test_a_line_waits_for_the_older_words_still_being_spoken(self):
+        other = self.lanes.captioners[1]
+        other.partial, other.partial_since = 'you will have to', 1001
+        for i in range(4):
+            self.say(0, f'line {i}', 1002 + i)
+        self.assertEqual(self.kept(), [])
+        other.commit_partial()
+        self.lanes.write()
+        self.assertEqual(self.kept(), ['firefox: you will have to', 'discord: line 0', 'discord: line 1'])
+
+    def test_it_does_not_wait_for_ever(self):
+        other = self.lanes.captioners[1]
+        other.partial, other.partial_since = 'stuck', 1001
+        for i in range(3):
+            self.say(0, f'line {i}', 1002 + i)
+        self.now += self.lanes.WAIT_S
+        self.lanes.write()
+        self.assertEqual(self.kept(), ['discord: line 0'])
+
+    def test_every_line_is_in_the_transcript_once_and_in_order_at_any_time(self):
+        said = [(0, 'one'), (1, 'two'), (1, 'three'), (0, 'four'), (0, 'five'), (1, 'six'), (0, 'seven'), (0, 'eight')]
+        for n, (lane, words) in enumerate(said, 1):
+            self.say(lane, words, 1000 + n)
+            expected = [f'{NAMES[i]}: {w}'.lower() for i, w in said[:n]]
+            self.assertEqual([text.lower() for _, text in self.lanes.timed_lines()], expected)
+            self.assertEqual([line[11:].lower() for line in self.lanes.transcript().splitlines()], expected)
+        for captioner in self.lanes.captioners:
+            captioner.finish()
+        self.lanes.finish()
+        self.assertEqual(self.kept(), expected)
+        self.assertEqual([line[11:].lower() for line in self.history.read_text().splitlines()], expected)
+
+    def test_subtitles_name_the_app_too(self):
+        self.say(0, 'hang on', 1001)
+        self.say(1, 'the bridge is out', 1003)
+        lines = self.lanes.timed_lines()
+        for kind in ('srt', 'vtt'):
+            text = engine.subtitle_file(kind, lines, 1000)
+            self.assertIn('Discord: Hang on', text)
+            self.assertIn('Firefox: The bridge is out', text)
+
+    def test_clear_forgets_both(self):
+        self.say(0, 'one', 1001)
+        self.say(1, 'two', 1002)
+        for captioner in self.lanes.captioners:
+            captioner.clear()
+        self.assertEqual((self.lanes.timed_lines(), self.lanes.transcript()), ([], ''))
+
+
+class WorkerLaneTests(unittest.TestCase):
+    """The worker with two apps: a Captioner each, on the one model and the one thread."""
+
+    def worker(self, tagger=None, **scripts):
+        self.rec, self.events = LaneRecognizer(**scripts), Events()
+        self.worker = engine.RecognitionWorker(self.events, load=lambda: (self.rec, None), tagger=tagger)
+        self.worker.start()
+        self.addCleanup(self.worker.stop)
+        self.events.wait('ready')
+        return self.worker
+
+    def two(self, gen=1):
+        self.worker.set_lanes(APPS, NAMES)
+        self.worker.set_source(gen)
+
+    def test_words_never_share_a_line_and_the_transcript_names_the_app(self):
+        w = self.worker(a=['hang ', 'on '], b=['the ', 'bridge '])
+        self.two()
+        for _ in range(2):
+            w.feed(1, block('a'))
+            w.feed(1, block('b'), 1)
+        gen, texts = self.events.wait('lanes', lambda v: 'bridge' in v[1][1])
+        self.assertEqual((gen, texts), (0, ('Hang on', 'The bridge')))
+        self.assertEqual(sorted(line[11:] for line in self.events.snapshot(w).splitlines()),
+                         ['Discord: Hang on', 'Firefox: The bridge'])
+        self.assertEqual(self.rec.max_active, 1)
+        self.assertEqual(len(self.rec.threads), 1)
+
+    def test_what_was_said_before_and_after_has_no_name(self):
+        w = self.worker(a=['before ', 'during ', 'after '])
+        w.set_source(1)
+        w.feed(1, block('a'))
+        self.events.wait('caption', lambda v: v[1] == 'Before')
+        self.two(2)
+        w.feed(2, block('a'))
+        self.assertEqual(self.events.wait('lanes', lambda v: v[1][0])[1], ('During', ''))  # it starts afresh
+        w.set_lanes(None)
+        w.set_source(3)
+        w.feed(3, block('a'))
+        self.events.wait('caption', lambda v: v[1] == 'After')
+        self.assertEqual([line[11:] for line in self.events.snapshot(w).splitlines()],
+                         ['Before', 'Discord: During', 'After'])
+        self.assertIsNone(w.second)
+
+    def test_the_same_apps_again_keep_their_captions(self):
+        """A pause, or Restart: the source starts again, and the captions carry on."""
+        w = self.worker(a=['one ', 'two '], b=['three '])
+        self.two()
+        w.feed(1, block('a'))
+        w.feed(1, block('b'), 1)
+        self.events.wait('lanes', lambda v: all(v[1]))
+        self.two(2)
+        w.feed(2, block('a'))
+        self.assertEqual(self.events.wait('lanes', lambda v: 'two' in v[1][0].lower())[1], ('One two', 'Three'))
+
+    def test_a_better_name_is_used_from_then_on(self):
+        w = self.worker(a=['hello '])
+        self.two()
+        w.name_lanes(('Discord Canary', 'Firefox'))
+        w.feed(1, block('a'))
+        self.events.wait('lanes', lambda v: v[1][0])
+        self.assertIn('Discord Canary: Hello', self.events.snapshot(w))
+
+    def test_clear_the_word_list_and_the_profanity_filter_reach_both(self):
+        w = self.worker(a=['damn ', 'in video '], b=['damn ', 'in video '])
+        self.two()
+        w.set_words(engine.captioner.WordFixes([('in video', 'NVIDIA')]))
+        for name, lane in (('a', 0), ('b', 1)):
+            w.feed(1, block(name), lane)
+        self.events.wait('lanes', lambda v: all(v[1]))
+        w.clear(1)
+        for name, lane in (('a', 0), ('b', 1)):
+            w.feed(1, block(name), lane)
+        self.assertEqual(self.events.wait('lanes', lambda v: v[0] == 1 and all(v[1]))[1], ('NVIDIA', 'NVIDIA'))
+
+    def test_a_failure_in_one_recovers_both_and_keeps_the_lines(self):
+        w = self.worker(a=['one ', 'two '], b=['three ', 'four '])
+        self.two()
+        w.feed(1, block('a'))
+        w.feed(1, block('b'), 1)
+        self.events.wait('lanes', lambda v: all(v[1]))
+        self.rec.fail = True
+        w.feed(1, block('b'), 1)
+        self.events.wait('error')
+        self.rec.fail = False
+        w.restart(recover_only=True, source_gen=1)
+        w.feed(1, block('a'))
+        w.feed(1, block('b'), 1)
+        self.events.wait('lanes', lambda v: 'two' in v[1][0].lower() and 'four' in v[1][1].lower())
+
+    def test_another_language_keeps_both_lanes(self):
+        w = self.worker(a=['one ', 'two '], b=['three ', 'four '])
+        french = engine.Pack('nowcaption-fr-v1', 'fr', 'French', 1, Path('/nowhere'), (),
+                             writes='capitals and punctuation')
+        self.two()
+        for text in ('one', 'two'):
+            w.feed(1, block('a'))
+            w.feed(1, block('b'), 1)
+            self.events.wait('lanes', lambda v, text=text: text in v[1][0].lower() and v[1][1])
+            if text == 'one':
+                w.set_language(french)
+                self.events.wait('language')
+        self.assertEqual(sorted(line[11:].lower() for line in self.events.snapshot(w).splitlines()),
+                         ['discord: one', 'discord: two', 'firefox: four', 'firefox: three'])
+
+    def test_twice_the_audio_is_not_falling_behind(self):
+        w = engine.RecognitionWorker(lambda *a: self.fail(a), load=lambda: None)
+        w.set_lanes(APPS, NAMES)
+        w.set_source(1)
+        for _ in range(w.MAX_BACKLOG):
+            w.feed(1, SPEECH)
+            w.feed(1, SPEECH, 1)
+        self.assertEqual(w.backlog, 2 * w.MAX_BACKLOG)
+
+    def test_each_lane_has_its_own_sound_labels(self):
+        made = []
+
+        class Tagger:
+            def __init__(self, on_sounds, on_failed=None):
+                self.on_sounds, self.heard, self.running = on_sounds, 0, False
+                made.append(self)
+
+            def start(self):
+                self.running = True
+
+            def stop(self):
+                self.running = False
+
+            def feed(self, pcm):
+                self.heard += 1
+
+            def reset(self):
+                pass
+        w = self.worker(tagger=Tagger)
+        with patch.object(engine.worker, 'sound_model_dir', lambda: Path('/model')):
+            w.set_sounds(True)
+        self.assertEqual(len(made), 1)  # one source, one tagger
+        self.two()
+        first, second = made
+        w.feed(1, SILENCE)
+        w.feed(1, SILENCE, 1)
+        self.assertEqual((first.heard, second.heard), (1, 1))
+        second.on_sounds(['doorbell'])
+        self.assertEqual(self.events.wait('lanes', lambda v: v[1][1])[1], ('', '[Doorbell]'))
+        w.set_lanes(None)
+        self.assertEqual((first.running, second.running), (True, False))
+        self.two(2)
+        self.assertTrue(made[2].running)
+        w.set_sounds(False)
+        self.assertEqual([t.running for t in made], [False] * 3)
+
+
+class CaptureTwoAppsTests(unittest.TestCase):
+    """Two apps' sound on one connection: each app's streams reach its own lane only."""
+
+    def capture(self, connection):
+        self.audio, self.told = queue.Queue(), queue.Queue()
+        capture = engine.Capture(lambda *a: self.audio.put(a), on_app=lambda *a: self.told.put(a),
+                                 gst=FakeGst('ok'), connect=lambda: connection)
+        self.addCleanup(capture.stop)
+        return capture
+
+    def test_each_apps_sound_goes_to_its_own_lane(self):
+        connection = FakeConnection([playback(1), playback(2, 'firefox', 'Firefox'), playback(3, 'mpv', 'mpv')])
+        capture = self.capture(connection)
+        capture.start(engine.app_device('Discord'), 5, engine.app_device('firefox'))
+        self.assertEqual(self.told.get(timeout=2), (5, True, 'Discord', 0))
+        self.assertEqual(self.told.get(timeout=2), (5, True, 'Firefox', 1))
+        self.assertEqual(connection.records, [1, 2])  # and mpv is not heard at all
+        size = engine.capture.BLOCK
+        connection.recording(2).sound.append(b'b' * size)
+        self.assertEqual(self.audio.get(timeout=2), (5, b'b' * size, 1))
+        connection.recording(1).sound.append(b'a' * size)
+        self.assertEqual(self.audio.get(timeout=2), (5, b'a' * size, 0))
+        capture.stop()
+        self.assertTrue(capture.wait_stopped(3))
+        self.assertTrue(connection.closed)
+        self.assertTrue(all(r.closed for r in connection.recordings))
+
+    def test_an_app_that_makes_its_stream_again_stays_on_its_lane(self):
+        connection = FakeConnection([playback(1), playback(2, 'firefox', 'Firefox')])
+        capture = self.capture(connection)
+        capture.start(engine.app_device('Discord'), 1, engine.app_device('firefox'))
+        self.told.get(timeout=2), self.told.get(timeout=2)
+        connection.set_streams(playback(1), playback(7, 'firefox', 'Firefox'))
+        end = time.monotonic() + 2
+        while 7 not in connection.records and time.monotonic() < end:
+            time.sleep(0.01)
+        connection.recording(7).sound.append(b'b' * engine.capture.BLOCK)
+        self.assertEqual(self.audio.get(timeout=2)[2], 1)
+
+
+if __name__ == '__main__':
+    unittest.main(verbosity=2)
