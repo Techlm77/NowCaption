@@ -6,10 +6,16 @@ or audio pipeline are started.
 
 TranscriptWindowTests come from the first window tests, TranscriptFixTests from 1.1.16,
 TranscriptScreenTests from the distro test lab's laptop screens, and SaveMenuTests from the
-subtitles feature (2026-12-12), and UnreadPillTests from #24 (2026-12-30).
+subtitles feature (2026-12-12), and UnreadPillTests from #24 (2026-12-30). The review of 1.2.35 to
+1.2.38 (2026-12-31) added the count, keyboard and accessibility tests there, and LongHistoryTests.
 """
 import gc
+import os
 import re
+import shutil
+import subprocess
+import sys
+import tempfile
 import time
 import unittest
 import weakref
@@ -430,12 +436,18 @@ class UnreadPillTests(unittest.TestCase):
         self.assertFalse(w.pill.get_visible())
         self.assertEqual(w.unread, 0)
 
-    def test_it_is_announced_only_where_there_is_an_accessibility_bus(self):
-        """GTK's announce() crashes the program when no accessibility bus is there (30 Dec 2026)."""
+    def context(self, name):
+        """The accessibility context GTK would give the window, by the name of its type (None: none)."""
+        return name and NS(__gtype__=NS(name=name))
+
+    def test_it_is_announced_only_where_gtk_can_speak(self):
+        """GTK's announce() crashes the program on the context it falls back on when no accessibility bus is
+        there (30 Dec 2026), or one is installed but cannot start (31 Dec): only contexts known to work speak."""
         w = self.window
-        for there, said in ((False, 0), (True, 1)):
+        for name, said in ((None, 0), ('GtkTestATContext', 0), ('GtkSomeNewContext', 0),
+                           ('GtkAtSpiContext', 1), ('GtkAccessKitContext', 1)):
             heard = []
-            with patch.object(transcript_window, 'accessibility_bus', lambda there=there: there), \
+            with patch.object(type(w), 'get_at_context', lambda self, name=name: UnreadPillTests.context(self, name)), \
                     patch.object(type(w), 'announce', lambda self, text, priority, heard=heard: heard.append(text),
                                  create=True):
                 w.clear_unread()
@@ -443,9 +455,103 @@ class UnreadPillTests(unittest.TestCase):
                 w.apply(self.lines(82))
                 settle()
                 self.assertTrue(w.pill.get_visible())
-                self.assertEqual(len(heard), said, f'bus there: {there}')
+                self.assertEqual(len(heard), said, name)
             w.apply('')
             settle()
+
+    @unittest.skipUnless(shutil.which('dbus-run-session'), 'dbus-run-session is not installed')
+    def test_the_app_survives_where_the_accessibility_bus_cannot_start(self):
+        """org.a11y.Bus is installed, but its service fails: 1.2.38 took that for a bus and the first new line
+        while scrolled up ended the program (a segmentation fault), so this runs in a process of its own."""
+        folder = tempfile.mkdtemp(prefix='nowcaption-bus-')
+        self.addCleanup(shutil.rmtree, folder, True)
+        with open(os.path.join(folder, 'org.a11y.Bus.service'), 'w') as f:
+            f.write(f"[D-BUS Service]\nName=org.a11y.Bus\nExec={shutil.which('false')}\n")
+        with open(os.path.join(folder, 'bus.conf'), 'w') as f:
+            f.write(f"""<!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/dbus/1.0/busconfig.dtd">
+<busconfig>
+  <type>session</type>
+  <listen>unix:tmpdir={folder}</listen>
+  <servicedir>{folder}</servicedir>
+  <policy context="default">
+    <allow send_destination="*" eavesdrop="true"/>
+    <allow eavesdrop="true"/>
+    <allow own="*"/>
+  </policy>
+</busconfig>
+""")
+        env = {name: value for name, value in os.environ.items() if name not in ('AT_SPI_BUS_ADDRESS', 'GTK_A11Y')}
+        child = subprocess.run(['dbus-run-session', f'--config-file={folder}/bus.conf', '--', sys.executable,
+                                os.path.abspath(__file__), 'UnreadPillTests.'
+                                'test_lines_arriving_out_of_sight_are_counted_and_the_view_stays_put'],
+                               env=env, capture_output=True, text=True, timeout=120)
+        self.assertEqual(child.returncode, 0, child.stdout + child.stderr)
+        self.assertIn('Ran 1 test', child.stderr)
+
+    def test_the_text_has_the_keyboard_after_the_pill_is_pressed(self):
+        """GTK gave the focus of the hidden pill to the Find button, and the caret stayed at the old place, so
+        the next arrow key left the newest line again."""
+        w = self.window
+        self.scrolled_up()
+        w.buffer.place_cursor(w.buffer.get_start_iter())
+        w.apply(self.lines(82))
+        settle()
+        w.pill.grab_focus()
+        self.assertIs(w.get_focus(), w.pill)
+        w.pill.emit('clicked')
+        settle()
+        self.assertIs(w.get_focus(), w.view)
+        caret = w.buffer.get_iter_at_mark(w.buffer.get_insert())
+        end = caret.copy()
+        end.forward_to_line_end()
+        self.assertEqual(w.buffer.get_text(caret, end, False), '[14:01:21] Line 81', 'the caret is at the newest line')
+        for lines in (1, -1, -1):  # Down, Up, Up
+            w.view.emit('move-cursor', nc.Gtk.MovementStep.DISPLAY_LINES, lines, False)
+            settle()
+            self.assertTrue(w.at_end())
+
+    def test_scrolling_to_the_end_leaves_the_caret_and_keeps_the_keyboard_in_the_text(self):
+        w = self.window
+        adjustment = self.scrolled_up()
+        w.buffer.place_cursor(w.buffer.get_iter_at_line(3)[1])
+        w.apply(self.lines(82))
+        settle()
+        w.pill.grab_focus()
+        adjustment.set_value(adjustment.get_upper() - adjustment.get_page_size())
+        settle()
+        self.assertFalse(w.pill.get_visible())
+        self.assertIs(w.get_focus(), w.view)
+        self.assertEqual(w.buffer.get_iter_at_mark(w.buffer.get_insert()).get_line(), 3)
+
+    def count(self, text):
+        """The pill's words once the session's lines are text (None: no pill)."""
+        self.window.apply(text)
+        settle()
+        return self.window.pill_content.get_label() if self.window.pill.get_visible() else None
+
+    def test_a_line_that_comes_and_goes_leaves_no_wrong_number(self):
+        self.scrolled_up()
+        for n, pill in ((81, '1 new line'), (80, None), (81, '1 new line'), (80, None), (81, '1 new line'),
+                        (83, '3 new lines'), (82, '2 new lines')):
+            self.assertEqual(self.count(self.lines(n)), pill)
+            self.assertGreaterEqual(self.window.unread, 0)
+
+    def test_a_line_already_read_is_not_new_when_it_goes_and_comes_back(self):
+        self.scrolled_up()
+        self.assertIsNone(self.count(self.lines(79)))
+        self.assertEqual(self.window.unread, 0)
+        self.assertIsNone(self.count(self.lines(80)))
+        self.assertEqual(self.count(self.lines(81)), '1 new line')
+
+    def test_a_line_that_comes_and_goes_is_not_announced_each_time(self):
+        w, heard = self.window, []
+        self.scrolled_up()
+        with patch.object(w, 'can_announce', lambda: True), \
+                patch.object(type(w), 'announce', lambda self, text, priority: heard.append(text), create=True):
+            for n in (81, 80, 81, 80, 81):
+                self.count(self.lines(n))
+        self.assertEqual(heard, ['1 new line below'])
 
     def test_clearing_the_session_clears_it(self):
         w = self.window
@@ -481,6 +587,53 @@ class PillOnOpenTests(unittest.TestCase):
     def forget_history(self):
         for _, path in nc.engine.history_files():  # the tests after these expect no earlier sessions
             path.unlink()
+
+    def test_lines_said_before_it_was_opened_are_not_new_however_late_they_come(self):
+        """The worker is busy, loading another language: its first answer comes once the reader has scrolled up."""
+        asked = []
+        with patch.object(self.app.listening, 'worker', NS(snapshot=asked.append)):
+            w = transcript_window.TranscriptWindow(self.app)
+            self.addCleanup(w.destroy)
+            w.set_default_size(680, 400)
+            w.present()
+            settle()
+        self.assertTrue(w.at_end())
+        w.scroller.get_vadjustment().set_value(100)
+        settle()
+        session = [f'[22:40:{i:02d}] Line {i}' for i in range(50)]
+        asked[0]('\n'.join(session))
+        settle()
+        self.assertFalse(w.pill.get_visible(), w.pill_content.get_label())
+        w.apply('\n'.join([*session, '[22:41:00] And the next line.']))
+        settle()
+        self.assertEqual(w.pill_content.get_label(), '1 new line')
+
+    def test_clear_and_then_speech_before_the_next_refresh_counts_from_the_clear(self):
+        w = self.opened(None)
+        w.scroller.get_vadjustment().set_value(100)  # reading an earlier session
+        settle()
+        for text, pill in (('[22:40:01] [Music]\n[22:40:05] One\n[22:40:09] Two\n[22:40:12] Three', '3 new lines'),
+                           ('[22:41:00] Hello', '1 new line'),
+                           ('[22:41:00] Hello there.\n[22:41:04] And more', '2 new lines')):
+            w.apply(text)
+            settle()
+            self.assertEqual(w.pill_content.get_label(), pill)
+
+    def test_the_first_line_of_all_is_new_to_a_reader_of_an_earlier_session(self):
+        asked = []
+        with patch.object(self.app.listening, 'worker', NS(snapshot=asked.append)):
+            w = transcript_window.TranscriptWindow(self.app)
+            self.addCleanup(w.destroy)
+            w.set_default_size(680, 400)
+            w.present()
+            settle()
+        w.scroller.get_vadjustment().set_value(100)
+        settle()
+        asked[0]('')  # nothing said yet
+        w.apply('[22:40:01] Hello')
+        settle()
+        self.assertTrue(w.pill.get_visible())
+        self.assertEqual(w.pill_content.get_label(), '1 new line')
 
     def opened(self, delay):
         """Open the transcript as the app does; the worker answers its first snapshot with one line after
@@ -538,6 +691,90 @@ class PillOnOpenTests(unittest.TestCase):
         w.apply('[22:40:01] [Music]\n[22:40:09] And the next line.')
         settle()
         self.assertEqual(w.pill_content.get_label(), '1 new line')
+
+
+@unittest.skipIf(nc is None, SKIP)
+class LongHistoryTests(unittest.TestCase):
+    """GTK lays a long text out bit by bit. 1.2.38 looked at where the view was only once all of it was done:
+    someone who scrolled up meanwhile, as the window was made narrower, was taken back to the end."""
+
+    LINES = 6000
+
+    @classmethod
+    def setUpClass(cls):
+        cls.app = shared_app()
+
+    def setUp(self):
+        self.app.settings.set('history', True)
+        self.forget_history()
+        folder = nc.engine.history_dir()
+        folder.mkdir(parents=True, exist_ok=True)
+        nc.engine.history_file(time.time() - 3600, folder).write_text(''.join(
+            f'[21:{i // 60 % 60:02d}:{i % 60:02d}] An earlier line, long enough to wrap in a narrow window, {i}.\n'
+            for i in range(self.LINES)))
+        self.addCleanup(self.forget_history)
+        self.window = transcript_window.TranscriptWindow(self.app)
+        self.addCleanup(self.window.destroy)
+        self.window.set_default_size(680, 400)
+        self.window.present()
+        self.laid_out()
+        self.window.apply('[22:40:01] Hello')
+        self.laid_out()
+
+    def forget_history(self):
+        for _, path in nc.engine.history_files():  # the tests after these expect no earlier sessions
+            path.unlink()
+
+    def laid_out(self):
+        """Run the main loop until GTK has laid out the whole text: until it has had nothing else to do for
+        100 ms (the desktop's answer to a new window size takes a moment), or 20 s."""
+        start = quiet = time.monotonic()
+        context = nc.GLib.MainContext.default()
+        while time.monotonic() - quiet < 0.1 and time.monotonic() - start < 20:
+            if context.iteration(False):
+                quiet = time.monotonic()
+            else:
+                time.sleep(0.002)
+
+    def resize(self, width, height=400):
+        """Ask for a window size, and return as GTK begins to lay the text out for it."""
+        begun = []
+        adjustment = self.window.scroller.get_vadjustment()
+        handler = adjustment.connect('changed', lambda a: begun.append(a))
+        self.window.set_default_size(width, height)
+        end = time.monotonic() + 5
+        while not begun and time.monotonic() < end:
+            nc.GLib.MainContext.default().iteration(True)
+        adjustment.disconnect(handler)
+        self.assertTrue(begun, 'the window never changed size')
+
+    def test_a_reader_who_scrolls_up_while_the_text_wraps_again_stays_there(self):
+        w, context = self.window, nc.GLib.MainContext.default()
+        adjustment = w.scroller.get_vadjustment()
+        for width, steps, line in ((420, 3, False), (680, 10, False), (430, 25, True), (690, 40, True),
+                                   (440, 60, False)):
+            w.jump_to_end()
+            self.laid_out()
+            self.assertTrue(w.at_end())
+            self.resize(width)
+            for _ in range(steps):  # further and further into it
+                context.iteration(False)
+            adjustment.set_value(adjustment.get_value() - 300)  # a turn of the wheel
+            if line:  # and someone says something
+                w.apply(f'[22:40:01] Hello\n[22:41:{steps:02d}] And the next line.')
+            self.laid_out()
+            self.assertFalse(w.at_end(), f'taken back to the end, {width} px wide after {steps} steps')
+            self.assertEqual(w.pill.get_visible(), line)
+
+    def test_a_view_nobody_scrolled_ends_at_the_end_however_the_window_is_resized(self):
+        w = self.window
+        for i, (width, height) in enumerate(((420, 400), (680, 640), (900, 300), (500, 700), (980, 560), (390, 420))):
+            self.resize(width, height)
+            w.apply('\n'.join(f'[22:40:{n:02d}] Hello, and a few more words so that this one wraps too'
+                              for n in range(i + 2)))
+            self.laid_out()
+            self.assertTrue(w.at_end(), f'{width}x{height}')
+            self.assertFalse(w.pill.get_visible(), f'{width}x{height}')
 
 
 @unittest.skipIf(nc is None, SKIP)

@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import bisect
 import logging
-import os
 import re
+from collections import Counter
 from collections.abc import Callable
 
 import gi
@@ -21,33 +21,6 @@ from ..words import has_cjk, has_devanagari
 from .fonts import DEVANAGARI_FAMILY, JAPANESE_FAMILY, chinese_families, line_family
 from .screen_fit import fit_height
 
-_A11Y_BUS: bool | None = None
-
-
-def accessibility_bus() -> bool:
-    """Whether there is an accessibility bus for Gtk.Accessible.announce() to speak on. Without one
-    (no at-spi2-core, as on the test runner), GTK's announce() crashes the whole program: GTK 4.14
-    there and 4.24 here, 30 Dec 2026. Looked for where GTK looks: AT_SPI_BUS_ADDRESS, or org.a11y.Bus
-    on the session bus, running or startable. Asked once; GTK_A11Y=none means none."""
-    global _A11Y_BUS
-    if _A11Y_BUS is None:
-        if os.environ.get('GTK_A11Y') == 'none':
-            _A11Y_BUS = False
-        elif os.environ.get('AT_SPI_BUS_ADDRESS'):
-            _A11Y_BUS = True
-        else:
-            try:
-                bus = Gio.bus_get_sync(Gio.BusType.SESSION)
-
-                def ask(method, args):
-                    return bus.call_sync('org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.freedesktop.DBus',
-                                         method, args, None, Gio.DBusCallFlags.NONE, 1000, None).unpack()[0]
-                _A11Y_BUS = bool(ask('NameHasOwner', GLib.Variant('(s)', ('org.a11y.Bus',)))
-                                 or 'org.a11y.Bus' in ask('ListActivatableNames', None))
-            except GLib.Error:
-                _A11Y_BUS = False
-    return _A11Y_BUS
-
 LOG = logging.getLogger(__name__)
 
 
@@ -59,6 +32,10 @@ def rgba(spec: str) -> Gdk.RGBA:
 
 
 TIME = re.compile(r'(\[\d\d:\d\d:\d\d\]) ')
+# The GTK accessibility contexts whose announce() works. GTK falls back on another (GtkTestATContext) where it
+# finds no accessibility bus, or one that cannot start, and announce() then crashes the whole program: GTK 4.14
+# and 4.24, December 2026. A context not named here stays silent.
+ANNOUNCING = ('GtkAtSpiContext', 'GtkAccessKitContext')
 SUBTITLES = (('srt', 'Subtitle file (SRT)'), ('vtt', 'Subtitle file (WebVTT)'))  # what Save offers besides text
 
 
@@ -121,12 +98,16 @@ class TranscriptWindow(Adw.Window):
         # Lines that came in while the view was scrolled up (#24): a deaf reader re-reading something can't hear
         # that someone has started talking again. The pill never moves the view or takes the focus; it goes at the
         # end, or when it is clicked.
-        self.unread, self.announced = 0, 0.0
+        self.unread, self.announced = 0, None  # announced: when the pill last was, since the reader was at the end
+        # The times in front of this session's lines, and of those the reader has had in view: each line keeps its
+        # own as its words change, so the lines without one in read are new. None until the session's lines are in.
+        self.stamps, self.read = None, None
         # Whether the view follows the end. Only the reader scrolling up stops it: a desktop sizing the window as
         # it opens, or the text wrapping again, moves the end away from a view that was following it (1.2.37
-        # showed "1 new line" as the transcript opened). seen is (value, (upper, page size)) as last seen.
-        self.following, self.relayout, self.follow_id = True, False, None
-        self.seen = (0.0, (0.0, 0.0))
+        # showed "1 new line" as the transcript opened). seen is (value, (upper, page size)) as last seen, and
+        # top (the line at the top of the view, page size), from the last time the view moved or the layout settled.
+        self.following, self.relayout, self.settle_id, self.follow_id = True, False, None, None
+        self.seen, self.top = (0.0, (0.0, 0.0)), (0, 0.0)
         self.pill_content = Adw.ButtonContent(icon_name='go-down-symbolic')  # the arrow, then "3 new lines"
         self.pill = Gtk.Button(child=self.pill_content, halign=Gtk.Align.CENTER, valign=Gtk.Align.END, margin_bottom=18,
                                visible=False, css_classes=['pill', 'suggested-action'],
@@ -241,9 +222,10 @@ class TranscriptWindow(Adw.Window):
         if self.refresh_id is not None:
             GLib.source_remove(self.refresh_id)
             self.refresh_id = None
-        if self.follow_id is not None:
-            GLib.source_remove(self.follow_id)
-            self.follow_id = None
+        for source in (self.settle_id, self.follow_id):
+            if source is not None:
+                GLib.source_remove(source)
+        self.settle_id = self.follow_id = None
         self.matches, self.match = [], -1
         GLib.idle_add(self.buffer.set_text, '')  # after the window has gone, or its view starts scrolling as it closes
         return False
@@ -272,8 +254,9 @@ class TranscriptWindow(Adw.Window):
             self.add_lines([session_heading(started)] + text.splitlines())
         self.fill_save_menu([started for started, _ in earlier])
         self.current = self.buffer.create_mark(None, self.buffer.get_end_iter(), True)  # stays before this session
-        self.block = []
+        self.block, self.stamps = [], None
         self.clear_unread()
+        self.top = (0, 0.0)
         self.following = True  # opened, or the history deleted: at the end of what is there
         self.actions.lookup_action('save-subtitles').set_enabled(False)
         self.find(keep=True)  # the old matches went with the text
@@ -323,13 +306,15 @@ class TranscriptWindow(Adw.Window):
             return
         lines = text.splitlines()
         block = [session_heading(self.app.started)] + lines if lines else []
+        opening, self.stamps = self.stamps is None, [line[:10] for line in lines]  # '[14:05:20]'
+        if opening:
+            self.read = self.stamps  # said before the transcript was opened: not new, however late they come in
         same = 0
         while same < min(len(block), len(self.block)) and block[same] == self.block[same]:
             same += 1
         if same == len(block) == len(self.block):
             return
         follow = self.following or self.at_end()
-        new = max(0, len(lines) - max(0, len(self.block) - 1))  # lines added at the end (the heading is not one)
         start = self.buffer.get_iter_at_mark(self.current).get_offset()
         start += sum(len(line) + 1 for line in self.block[:same])
         self.buffer.delete(self.buffer.get_iter_at_offset(start), self.buffer.get_end_iter())
@@ -342,26 +327,46 @@ class TranscriptWindow(Adw.Window):
         if not block:
             self.clear_unread()  # Clear: this session's lines are gone
         elif follow:
-            GLib.idle_add(self.scroll_to_end)
-        elif new:
-            self.add_unread(new)
+            self.read, self.following = self.stamps, True
+            self.follow_soon()
+        else:
+            self.count_unread()
 
-    def add_unread(self, n: int) -> None:
-        """n lines came in while the view is scrolled up: count them on the pill, and tell a screen
-        reader (when the pill appears, then at most every 30 s), without moving the view or the focus."""
-        self.unread += n
+    def count_unread(self) -> None:
+        """The view is scrolled up: count the lines the reader has not had in view on the pill, and tell a
+        screen reader of more (when the pill appears, then at most every 30 s), without moving the view or
+        the focus. Counted afresh each time, so a line that comes and goes, or Clear, leaves no wrong number."""
+        before, self.unread = self.unread, (Counter(self.stamps) - Counter(self.read)).total()
+        if self.unread == before:
+            return
+        if not self.unread:
+            self.hide_pill()
+            return
         lines = f"{self.unread} new {'line' if self.unread == 1 else 'lines'}"
         self.pill_content.set_label(lines)
         self.pill.update_property([Gtk.AccessibleProperty.LABEL], [f'{lines}. Go to the newest line'])
-        first = not self.pill.get_visible()
         self.pill.set_visible(True)
         now = GLib.get_monotonic_time() / 1e6
-        if (first or now - self.announced >= 30) and hasattr(self, 'announce') and accessibility_bus():  # GTK 4.14+
+        if self.unread > before and (self.announced is None or now - self.announced >= 30) and self.can_announce():
             self.announce(f'{lines} below', Gtk.AccessibleAnnouncementPriority.MEDIUM)
             self.announced = now
 
+    def can_announce(self) -> bool:
+        """Whether GTK can speak to a screen reader here without crashing (see ANNOUNCING)."""
+        if not hasattr(self, 'announce'):  # GTK 4.14+
+            return False
+        context = self.get_at_context()
+        return context is not None and context.__gtype__.name in ANNOUNCING
+
     def clear_unread(self) -> None:
-        self.unread = 0
+        """The reader is at the end: every line has been in view."""
+        self.unread, self.read, self.announced = 0, self.stamps, None
+        self.hide_pill()
+
+    def hide_pill(self) -> None:
+        """Hide the pill. The text takes the keyboard focus from it, or GTK would give it to the Find button."""
+        if self.get_focus() is self.pill:
+            self.view.grab_focus()
         self.pill.set_visible(False)
 
     def scrolled(self) -> None:
@@ -370,46 +375,76 @@ class TranscriptWindow(Adw.Window):
         view's changed (relaid), it follows the end as before."""
         adjustment = self.scroller.get_vadjustment()
         value, measures = adjustment.get_value(), (adjustment.get_upper(), adjustment.get_page_size())
-        last_value, last_measures = self.seen
-        self.seen = (value, measures)
+        (last_value, last_measures), (last_top, last_page) = self.seen, self.top
+        self.seen, self.top = (value, measures), (self.top_line(), measures[1])
         if self.at_end():
             self.following = True
-            if self.unread:
-                self.clear_unread()
-        elif value < last_value and measures == last_measures and not self.relayout:
+            self.clear_unread()
+            return
+        still = measures == last_measures and not self.relayout  # the layout did not change: the reader's doing
+        # While a long text wraps again, the layout changes with the reader's own scroll too, as the lines that come
+        # into view are wrapped. Wrapping alone does not take the view both back and to an earlier line, unless
+        # the window got taller with it.
+        if value < last_value and (still or (self.top[0] < last_top and self.top[1] <= last_page)):
             self.following = False
+
+    def top_line(self) -> int:
+        """The number of the line at the top of the view."""
+        return self.view.get_line_at_y(self.view.get_visible_rect().y)[0].get_line()
 
     def relaid(self) -> None:
         """The text's height or the view's changed: lines came in, the window was resized, or the text
-        wrapped again. A view that was following the end goes back to it once the layout has settled."""
+        wrapped again. A view that was following the end goes back to it once this has settled."""
         self.relayout = True
         self.seen = (self.seen[0], (self.scroller.get_vadjustment().get_upper(),
                                     self.scroller.get_vadjustment().get_page_size()))
-        if self.follow_id is None:
-            self.follow_id = GLib.idle_add(self.settled)
+        if self.settle_id is None:
+            # After drawing (GDK_PRIORITY_REDRAW, 120) and before GtkTextView lays out more of the text (125). At an
+            # idle's own priority it waited for the whole of a long history to wrap again, a second or more, and a
+            # reader who scrolled up meanwhile was not noticed and was taken back to the end.
+            self.settle_id = GLib.idle_add(self.settled, priority=GLib.PRIORITY_HIGH_IDLE + 22)
 
     def settled(self) -> bool:
         """After a change of layout: back to the end, if the view was following it; and a view the end has
         come to (the text got shorter, or all fits) follows it from now on. False, so it runs once as an
         idle callback."""
-        self.follow_id, self.relayout = None, False
+        self.settle_id, self.relayout = None, False
+        self.top = (self.top_line(), self.scroller.get_vadjustment().get_page_size())
         if self.at_end():
             self.following = True
-            if self.unread:
-                self.clear_unread()
+            self.clear_unread()
         elif self.following:
-            self.scroll_to_end()
+            self.follow_soon()
         return False
 
     def jump_to_end(self) -> None:
+        """The pill was pressed: go to the newest line, and the caret with it, so the arrow keys go on from
+        there and not from the place that was being read."""
+        newest = self.buffer.get_end_iter()
+        newest.backward_line()  # the text ends with a line break: this is the start of the last line
+        self.buffer.place_cursor(newest)
         self.clear_unread()
         self.following = True
-        self.scroll_to_end()
+        self.follow_soon()
 
     def at_end(self) -> bool:
         """Whether the view is scrolled to the end, give or take 24 px."""
         adjustment = self.scroller.get_vadjustment()
         return adjustment.get_value() + adjustment.get_page_size() >= adjustment.get_upper() - 24
+
+    def follow_soon(self) -> None:
+        """Go to the end once the text is laid out, however long that takes (an idle's own priority is after
+        GtkTextView's). Asked to scroll before, GTK would keep that for later, and either take a reader who has
+        scrolled up since back to the end, or never get round to it."""
+        if self.follow_id is None:
+            self.follow_id = GLib.idle_add(self.follow_end)
+
+    def follow_end(self) -> bool:
+        """Go to the end, unless the reader has scrolled up since. False, so it runs once as an idle callback."""
+        self.follow_id = None
+        if self.following:
+            self.scroll_to_end()
+        return False
 
     def scroll_to_end(self) -> bool:
         """Scroll to the last line. False, so it runs once as an idle callback."""
