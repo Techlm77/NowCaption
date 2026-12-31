@@ -38,7 +38,8 @@ class TwoAppsCase(unittest.TestCase):
         self.window = self.app.window = caption_window.CaptionWindow(self.app)
         self.listening = self.app.listening
         self.worker, self.capture = Mock(), Mock()
-        for name, value in (('worker', self.worker), ('capture', self.capture), ('ready', True), ('apps', None)):
+        for name, value in (('worker', self.worker), ('capture', self.capture), ('ready', True), ('apps', None),
+                            ('named', set())):
             patcher = patch.object(self.listening, name, value)
             patcher.start()
             self.addCleanup(patcher.stop)
@@ -146,6 +147,22 @@ class ListeningTests(TwoAppsCase):
         self.listening.lane_playing(self.listening.source_gen, True, 'Mozilla Firefox', 1)
         self.worker.name_lanes.assert_called_once_with(('Discord', 'Mozilla Firefox'))
         self.assertEqual(self.window.lanes.names, ('Discord', 'Mozilla Firefox'))
+
+    def test_saved_subtitles_know_every_name_the_apps_had_in_the_session(self):
+        self.two()
+        self.listening.lane_playing(self.listening.source_gen, True, 'Mozilla Firefox', 1)
+        self.choose(two_apps='False')
+        saving, saved = self.app.saving, []
+        start = saving.session_start()[0]
+        with patch.object(saving, 'ask_where', lambda title, name, what, then: then(Mock())), \
+                patch.object(saving, 'write_file', lambda f, data, **kwargs: saved.append(data.decode())):
+            saving.save_subtitles('vtt')
+            self.worker.snapshot.call_args.args[0](
+                [(start + 5 * n, line) for n, line in enumerate(
+                    ('Discord: Hang on.', 'Firefox: Go now.', 'Mozilla Firefox: Quick.', 'Note: one again.'), 1)])
+        self.assertEqual([cue.splitlines()[2] for cue in saved[0].strip().split('\n\n')[2:]],
+                         ['<v Discord>Discord: Hang on.</v>', '<v Firefox>Firefox: Go now.</v>',
+                          '<v Mozilla Firefox>Mozilla Firefox: Quick.</v>', 'Note: one again.'])
 
 
 @unittest.skipIf(nc is None, SKIP)
