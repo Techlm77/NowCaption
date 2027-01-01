@@ -709,6 +709,22 @@ class LookTests(PrompterTests):
             w.close()
             settle(0.2)
         self.assertEqual(watching.without_surface, [])
+        self.assertEqual(w.text.get_property('im-module'), 'gtk-im-context-simple', 'on any GTK')
+
+    def test_nor_does_one_while_a_script_is_read(self):
+        """Choosing a place moves the caret of the script being read, in a view nothing is typed in."""
+        self.read()
+        w = self.window
+        with watching_input() as watching:
+            settle(0.1)
+            w.on_pick(SCRIPT.index('three paintings'))
+            self.key(Gdk.KEY_Down)
+            self.key(Gdk.KEY_Up)
+            w.close()
+            settle(0.2)
+        self.assertEqual(watching.without_surface, [])
+        self.assertEqual(w.view.view.get_property('im-module'), 'gtk-im-context-simple', 'on any GTK')
+        self.assertFalse(w.view.view.get_editable(), 'if it can be typed in, it needs one')
 
 
 del PrompterTests  # only its subclasses have tests

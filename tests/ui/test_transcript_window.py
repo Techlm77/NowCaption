@@ -833,6 +833,23 @@ class ClosingTests(unittest.TestCase):
                     settle(0.2)
                     self.assertEqual(watching.without_surface, [], 'IBus ends the program at the first of these')
 
+    def test_closed_at_once_no_input_method_looks_for_it_later(self):
+        """IBus's answers a moment after Find's text is made. Closed within about 5 ms of opening, the window had
+        gone by then, and that ended the program too."""
+        self.window.close()
+        self.app.open_transcript()
+        w = self.app.transcript
+        with watching_input() as watching:
+            w.close()
+            settle(0.2)
+        self.assertEqual(watching.without_surface, [])
+
+    def test_find_has_the_desktops_input_method_until_the_window_closes(self):
+        text = self.window.entry.get_delegate()
+        self.assertIsNone(text.get_property('im-module'), 'it is typed in')
+        self.window.close()
+        self.assertEqual(text.get_property('im-module'), 'gtk-im-context-simple')
+
     def test_the_text_has_no_use_for_an_input_method(self):
         self.assertEqual(self.window.view.get_property('im-module'), 'gtk-im-context-simple')
         self.assertFalse(self.window.view.get_editable(), 'if it can be typed in, it needs one')

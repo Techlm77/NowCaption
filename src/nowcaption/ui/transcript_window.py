@@ -234,6 +234,9 @@ class TranscriptWindow(Adw.Window):
         # view then laid itself out again in a window that had gone, and told its input method where the caret was.
         self.view.set_buffer(Gtk.TextBuffer())
         self.buffer.set_text('')
+        # Find is typed in, so it has the desktop's input method until now. IBus's answers a moment after a text is
+        # made, and in a window closed before then that answer ended the program too.
+        self.entry.get_delegate().set_property('im-module', 'gtk-im-context-simple')
         return False
 
     def restyle(self) -> bool:
