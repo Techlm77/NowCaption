@@ -78,6 +78,8 @@ class CaptionText(Gtk.Widget):
         label.set_parent(self)
         self.layout, self.rows, self.row_height, self.wrapper = None, ROWS, 0, None
         self.lift = 0  # px of room above the top row, for marks that reach above it (Vietnamese Ỗ)
+        self.drop = 0  # and below the bottom row, for tails and marks that reach below it
+        self.mixed = False  # rows may differ in height: some letters come from a taller font (Vietnamese)
         self.tight = False  # Japanese: rows put no space around a Latin word (words.TIGHT)
         self.pitch = 0.0  # how far apart the label's lines are, px (see configure)
         self.flexible = False  # docked at a side, the compositor's height decides the rows
@@ -134,8 +136,9 @@ class CaptionText(Gtk.Widget):
         """Exactly the rows tall (flexible: at least one row). No minimum width; the label's natural
         width is this widget's natural width."""
         if orientation == Gtk.Orientation.VERTICAL:
-            height = self.rows * self.row_height + self.lift
-            return self.row_height + self.lift if self.flexible else height, height, -1, -1
+            room = self.lift + self.drop
+            height = self.rows * self.row_height + room
+            return self.row_height + room if self.flexible else height, height, -1, -1
         return 0, self.label.measure(orientation, -1)[1], -1, -1
 
     def do_size_allocate(self, width, height, baseline):
@@ -148,13 +151,15 @@ class CaptionText(Gtk.Widget):
         self.label.allocate(width, height, -1, up)
 
     def configure(self, layout: Pango.Layout, rows: int, row_height: int, flexible: bool = False,
-                  sample: str = 'Ag', lift: int = 0) -> None:
+                  sample: str = 'Ag', lift: int = 0, drop: int = 0, mixed: bool = False) -> None:
         """A new width, font or number of rows: the rows are shown at rest, wrapped afresh.
         flexible: docked at a side, where the compositor's height decides the rows. sample: text
-        as tall as a row (row_height measures it), such as 'Ag国' for Chinese captions. lift: px
-        of room above the top row for marks that reach above it (Vietnamese capitals such as Ỗ)."""
+        as tall as a row (row_height measures it), such as 'Ag国' for Chinese captions. lift, drop: px
+        of room above the top row and below the bottom one, for marks that reach past a row
+        (Vietnamese capitals such as Ỗ). mixed: row_height is the tallest a row can be, and a row
+        whose letters all come from the caption's own font may be shorter (Vietnamese in Ubuntu's)."""
         self.layout, self.rows, self.row_height, self.flexible = layout, rows, row_height, flexible
-        self.lift = lift
+        self.lift, self.drop, self.mixed = lift, drop, mixed
         # The label's lines are this far apart: a fraction of a pixel less than the whole-pixel
         # row height, as fonts go. Gliding by it ends exactly where the rows come to rest.
         one, two = (self.label.create_pango_layout(text).get_size()[1] for text in (sample, f'{sample}\n{sample}'))
@@ -272,7 +277,9 @@ class CaptionText(Gtk.Widget):
         text = '\n'.join(RLM + line if self.rtl else line for line in lines) if lines else ' '
         if self.label.get_text() != text:
             self.label.set_text(text)
-        offset = (extra - min(glide, extra)) * self.pitch
+        # the row on its way out may be shorter than the others: glide by its own height
+        pitch = self.row_extents(self.label.get_layout())[1] if self.mixed and extra else self.pitch
+        offset = (extra - min(glide, extra)) * pitch
         if offset != self.offset:
             self.offset = offset
             self.queue_allocate()
@@ -334,9 +341,12 @@ class CaptionText(Gtk.Widget):
         first, last = layout.index_to_pos(start), layout.index_to_pos(start + len(word[:-1].encode()))
         # the edges of its first and last characters, which a right-to-left word has the other way round
         edges = (first.x, first.x + first.width, last.x, last.x + last.width)
-        # with the room above the row, for marks that reach above it (Vietnamese Ỗ)
-        box = (min(edges) / Pango.SCALE, first.y / Pango.SCALE - self.lift, (max(edges) - min(edges)) / Pango.SCALE,
-               first.height / Pango.SCALE + self.lift)
+        top, height = first.y / Pango.SCALE, first.height / Pango.SCALE
+        if self.mixed:  # those are the first letter's font's: a later one (the Ỗ of MỖI) may be taller
+            top, height = self.row_extents(layout, start)
+        # with the room above and below the row, for marks that reach past it (Vietnamese Ỗ)
+        box = (min(edges) / Pango.SCALE, top - self.lift, (max(edges) - min(edges)) / Pango.SCALE,
+               height + self.lift + self.drop)
         native = self.get_native()
         surface = native.get_surface() if native else None
         scale = surface.get_scale() if surface else self.get_scale_factor()
@@ -345,7 +355,7 @@ class CaptionText(Gtk.Widget):
         pieces = self.pieces.get(i)
         if pieces is None or pieces.key != key:
             old = pieces
-            if self.lift:  # the room has the feet of the row above in it (g, y): cut the word alone
+            if self.mixed:  # the room has the feet of the row above in it (g, y): cut the word alone
                 layout = layout.copy()
                 layout.set_attributes(only(start, end))
             try:
@@ -357,6 +367,15 @@ class CaptionText(Gtk.Widget):
             if old:
                 pieces.keep(old)
         return pieces
+
+    @staticmethod
+    def row_extents(layout: Pango.Layout, index: int = 0) -> tuple[float, float]:
+        """The top and the height, px, of the layout's line that has byte index in it."""
+        rows = layout.get_iter()
+        for _ in range(layout.index_to_line_x(index, False)[0]):
+            rows.next_line()
+        logical = rows.get_line_extents()[1]
+        return logical.y / Pango.SCALE, logical.height / Pango.SCALE
 
     def layout_x(self) -> int:
         """How far right of its left edge the label draws its layout, px: 0 for rows against

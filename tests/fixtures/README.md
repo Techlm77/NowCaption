@@ -9,3 +9,7 @@ https://groups.inf.ed.ac.uk/ami/corpus/ (Carletta et al., 2005): one recording o
 repeated 0-300 ms apart over quiet background noise, or, for "varied recordings", each time one
 of four recordings of the word by the same speaker, up to 10% faster or slower and 3 dB louder or
 quieter, 30-250 ms apart. "said" is how many times the word was said.
+
+`ShortLatin.ttf` (tests/ui/test_vietnamese_captions.py): a small font of boxes in place of letters, made by
+`make-short-font.py` beside it and part of NowCaption. It lacks most of Vietnamese's letters and its
+rows are short, as with Ubuntu's font.

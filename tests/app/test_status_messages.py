@@ -25,7 +25,7 @@ class NotificationTests(unittest.TestCase):
         window.status_sticky = False
         window.failures, window.status_scope = {}, None
         window.x = window.y = 0
-        window.row_height, window.status_height, window.rows, window.lift = 30, 24, 2, 0
+        window.row_height, window.status_height, window.rows, window.lift, window.drop = 30, 24, 2, 0, 0
         window.layout = None
         # The caption rows and fades are GTK's; these tests are about which text goes where.
         window.caption = NS(show=lambda text, status=False, waiting=False: setattr(window, 'visible', text or ' '),

@@ -31,7 +31,7 @@ ROOT = Path(__file__).resolve().parents[2]  # the repository
 METHODS = {
     ('NowCaption', 'app.py'): ['earlier_sessions', 'history_days', 'on_shutdown', 'save_subtitles',
                                'save_transcript', 'threads_finished'],
-    ('CaptionWindow', 'ui/caption_window/window.py'): ['box_height', 'caption_height', 'clear_failure',
+    ('CaptionWindow', 'ui/caption_window/window.py'): ['around', 'box_height', 'caption_height', 'clear_failure',
                                                        'disconnect_monitors', 'end_status', 'on_monitor_geometry',
                                                        'render', 'show_failure', 'show_footer', 'show_status',
                                                        'show_text', 'use_monitor', 'watch_monitor', 'width_for'],
