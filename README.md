@@ -18,7 +18,7 @@ your desktop. It is made for people who are deaf or hard of hearing.
   accuracy as a PC ([measured](https://nowcaption.co.uk/#models-pi5)).
 - **30 languages.** English is built in, and [29 more](#languages) can be downloaded.
 
-**Guides:** [Installing](docs/INSTALL.md) · [User guide](docs/GUIDE.md) · [Languages](docs/LANGUAGES.md) · [Contributing](CONTRIBUTING.md)
+**Guides:** [Installing](docs/INSTALL.md) · [User guide](docs/GUIDE.md) · [Languages](docs/LANGUAGES.md) · [Plans](docs/ROADMAP.md) · [Contributing](CONTRIBUTING.md)
 
 ## Install
 
@@ -117,6 +117,8 @@ asking for a language moves it up.
 NowCaption will also show the captions in another language as they appear, on your own computer, on the
 CPU, offline ([asked for in #16](https://github.com/Techlm77/NowCaption/issues/16)). Japanese ↔ English
 and German ↔ English come first, as a preview. [How it will work](docs/LANGUAGES.md#live-translation-planned).
+
+Everything else that is planned, including experiments that are not promised yet, is in [Plans](docs/ROADMAP.md).
 
 ## Tested on
 
