@@ -403,6 +403,21 @@ class Captioner:
         self.caption_text()
         self.store.keep_waiting(self.pending_lines()[:self.count - self.settled])
 
+    def oldest(self) -> float | None:
+        """When the oldest line not in the store yet started, the words being spoken included; None
+        without one."""
+        if self.count > self.settled:
+            return self.recent[self.settled - self.first][0]
+        return self.partial_since if self.partial.strip() else None
+
+    def settle_before(self, ts: float) -> None:
+        """The finished lines that started before ts become final now, as they are shown, though newer
+        ones have yet to follow them (another app's line comes after them: see lanes.py)."""
+        self.caption_text()  # punctuated in full first, as every line that becomes final is
+        lines = self.recent[self.settled - self.first:]
+        older = next((i for i, line in enumerate(lines) if line[0] >= ts), len(lines))
+        self._settle(len(lines) - older)
+
     def release(self) -> None:
         """Let go of the models and the stream, so their memory can go before another language's
         model loads. Call finish() first: the session's lines stay, as they were last shown, for

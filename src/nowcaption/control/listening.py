@@ -1,10 +1,11 @@
 """Listening: the recognition worker and the audio capture it hears. Starts and pauses them,
-switches the sound source (the desktop's sound, the microphone or one app's), retries a capture or
-recognition that failed, and shows the worker's and the capture's events on the caption box.
-Uses the app's window, settings, transcript window and quit state; never imports the windows
-(ui), and app.py only for annotations."""
+switches the sound source (the desktop's sound, the microphone, one app's or two apps', each on a lane
+of its own), retries a capture or recognition that failed, and shows the worker's and the capture's
+events on the caption box. Uses the app's window, settings, transcript window and quit state; never
+imports the windows (ui), and app.py only for annotations."""
 from __future__ import annotations
 
+import contextlib
 import logging
 import os
 import time
@@ -15,6 +16,7 @@ from gi.repository import GLib
 from .. import engine, words
 
 if TYPE_CHECKING:  # for annotations only
+    from collections.abc import Iterator
     from pathlib import Path
 
     from ..app import NowCaption
@@ -38,12 +40,17 @@ class Listening:
         self.retry_id = None
         self.recognition_retry_id = None
         self.recognition_retry_token = 0
+        self.apps = None  # the two apps captioned, each on its lane, or None (see set_lanes)
+        self.titles, self.names, self.playing = [], (), []  # their names, what the lanes are called, which play
+        self.named = set()  # everything a lane has been called: whose words a line is, in subtitles
+        self.holding = self.due = False  # see one_start
         self.cleared = None  # when this session was last cleared: its subtitles count from then
         self.capture = engine.Capture(
-            on_audio=lambda gen, pcm: self.worker.feed(gen, pcm),
+            on_audio=lambda gen, pcm, *lane: self.worker.feed(gen, pcm, *lane),
             on_started=lambda gen: GLib.idle_add(self.capture_started, gen),
             on_ended=lambda gen, reason: GLib.idle_add(self.capture_ended, gen, reason),
-            on_app=lambda gen, playing, title: GLib.idle_add(self.app_playing, gen, playing, title))
+            on_app=lambda gen, playing, title, *lane: GLib.idle_add(self.lane_playing if lane else self.app_playing,
+                                                                    gen, playing, title, *lane))
 
     def start(self, history: Path | None, word_list: list[tuple[str, str]], pack: engine.Pack | None = None) -> None:
         """Start the recognition worker, keeping what is said in history (a file, or None while
@@ -84,6 +91,59 @@ class Listening:
         self.app.settings.set('source_app', value.get_string())
         if self.ready and self.app.settings.get('source') == 'app':
             self.start_capture()
+
+    def on_second_app(self, action, value):
+        """The second of two apps captioned at once: listen to it now, if two are."""
+        if self.app.closing or self.app.quitting.quit_requested:
+            return
+        action.set_state(value)
+        self.app.settings.set('second_app', value.get_string())
+        if self.ready and self.app.settings.get('source') == 'app' and self.app.settings.get('two_apps'):
+            self.start_capture()
+
+    def on_two_apps(self, action, value):
+        """Caption a second app beside the one chosen, each on a lane of its own ('True'), or only the
+        one ('False'), as More options applies it."""
+        if self.app.closing or self.app.quitting.quit_requested:
+            return
+        on = value.get_string() == 'True'
+        action.set_state(GLib.Variant('s', str(on)))
+        self.app.settings.set('two_apps', on)
+        if self.apps:  # turned off: start_capture does not ask about lanes then
+            self.set_lanes()
+        if self.ready and self.app.settings.get('source') == 'app':
+            self.start_capture()
+
+    def set_lanes(self) -> tuple[str, str] | None:
+        """The two apps to caption, each on a lane of its own, or None for one source: while one app is
+        the source, two_apps is on and another app is chosen. Tells the worker and the caption box
+        when that changes."""
+        get = self.app.settings.get
+        first, second = get('source_app'), get('second_app')
+        two = (get('two_apps') and get('source') == 'app' and first and second
+               and first.casefold() != second.casefold() and not os.environ.get('NOWCAPTION_SOURCE'))
+        apps = (first, second) if two else None
+        self.playing = [None, None]  # not known yet
+        if apps != self.apps:
+            self.apps = apps
+            self.titles = [engine.app_title(key) for key in apps or ()]
+            self.names = engine.lane_names(apps or (), self.titles)
+            self.named.update(self.names)
+            self.worker.set_lanes(apps, self.names)
+            self.app.window.set_lanes(self.names if apps else None)
+        return apps
+
+    @contextlib.contextmanager
+    def one_start(self) -> Iterator[None]:
+        """For choices used together (More options' Apply): listening starts again once, after the last
+        of them. Two apps swapped one at a time would be the same app for a moment, and start twice."""
+        self.holding, self.due = True, False
+        try:
+            yield
+        finally:
+            self.holding = False
+            if self.due:
+                self.start_capture()
 
     def on_sound_labels(self, action, value):
         """Sound labels in the captions ("[Laughter]"), on ('True') or off ('False'), as More options
@@ -210,8 +270,16 @@ class Listening:
             self.app.languages.on_switch_failed(*value)
         elif kind == 'caption':
             gen, text = value
+            if self.app.settings.get('two_apps') and self.apps:
+                return False  # from before the lanes began
             if gen == self.ui_gen:  # ignore captions from before the last Clear
                 self.app.window.show_text(text)
+                if self.app.transcript:
+                    self.app.transcript.changed()
+        elif kind == 'lanes':
+            gen, texts = value
+            if gen == self.ui_gen and self.apps:  # nor those of lanes that have ended
+                self.app.window.show_lanes(texts)
                 if self.app.transcript:
                     self.app.transcript.changed()
         elif kind == 'recognition-ok':
@@ -259,14 +327,20 @@ class Listening:
         the speech model is ready, and not while paused or as the app closes."""
         if not self.ready or self.app.closing or self.paused:
             return
+        if self.holding:
+            self.due = True
+            return
         self.cancel_recognition_retry()
         if self.retry_id:
             GLib.source_remove(self.retry_id)
             self.retry_id = None
+        apps = self.set_lanes() if self.app.settings.get('two_apps') else None  # before the source they begin with
         self.source_gen += 1
         self.worker.set_source(self.source_gen)
         self.app.window.clear_failure('waiting')
         device, listening = self.chosen_source()
+        if apps:
+            listening = f'Listening to {self.names[0]} and {self.names[1]}…'
         # NOWCAPTION_SOURCE names any PulseAudio/PipeWire source (or app:<program>), overriding the choice
         device = os.environ.get('NOWCAPTION_SOURCE') or device
         if device is None:  # one app, but none chosen yet
@@ -274,7 +348,7 @@ class Listening:
             self.app.window.show_failure('waiting', 'Choose the app to caption in More options.')
             return
         try:
-            self.capture.start(device, self.source_gen)
+            self.capture.start(device, self.source_gen, *(engine.app_device(key) for key in (apps or ())[1:]))
         except Exception as e:
             return self.capture_ended(self.source_gen, str(e))
         if not self.app.window.text:
@@ -310,6 +384,26 @@ class Listening:
                 self.app.window.show_status(f'Listening to {title}…')
         else:
             self.app.window.show_failure('waiting', f'Waiting for {title} to play sound…')
+        return False
+
+    def lane_playing(self, gen, playing, title, lane):
+        """One of two apps started or stopped playing (app_playing, for lanes): its lane is called by
+        the name its sound gives it, and the caption box says so while neither plays."""
+        if gen != self.source_gen or self.app.closing or not self.apps:
+            return False
+        self.titles[lane], self.playing[lane] = title, playing
+        names = engine.lane_names(self.apps, self.titles)
+        if names != self.names:
+            self.names = names
+            self.named.update(names)
+            self.worker.name_lanes(names)
+            self.app.window.name_lanes(names)
+        if any(self.playing):
+            self.app.window.clear_failure('waiting')
+            if not self.app.window.text:
+                self.app.window.show_status(f'Listening to {names[0]} and {names[1]}…')
+        elif None not in self.playing:
+            self.app.window.show_failure('waiting', f'Waiting for {names[0]} or {names[1]} to play sound…')
         return False
 
     def capture_ended(self, gen, reason):

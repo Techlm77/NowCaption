@@ -148,7 +148,8 @@ def app_with_fakes():
     a.started = 1792760700.0
     a.listening = collaborator('Listening', a, worker=None, ready=False, paused=False, source_gen=0, ui_gen=0,
                                capture_failures=0, recognition_failures=0, retry_id=None,
-                               recognition_retry_id=None, recognition_retry_token=0, cleared=None)
+                               recognition_retry_id=None, recognition_retry_token=0, cleared=None,
+                               holding=False, named=set())
     a.history = collaborator('History', a, history_path=engine.history_file(a.started))
     a.saving = collaborator('Saving', a, save_queues={})
     a.quitting = collaborator('Quitting', a, pending_saves=0, quit_requested=False, fading_out=False)

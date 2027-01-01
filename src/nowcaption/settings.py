@@ -31,6 +31,7 @@ DEFAULTS = {'source': 'desktop', 'size': 30, 'opacity': 0.78, 'x': -1, 'y': -1, 
             'word_effect': 'fade', 'word_speed': 'normal', 'unfloated': '',
             'history_days': engine.HISTORY_DAYS, 'font': '', 'shortcuts': False, 'autostart': False,
             'language': engine.ENGLISH, 'source_app': '', 'sound_labels': True, 'profanity': 'off',
+            'two_apps': False, 'second_app': '',
             'file_turbo': False, 'prompter_size': 48, 'prompter_colour': 'white', 'prompter_mirror': False,
             'prompter_hide': True, 'prompter_steady': False, 'prompter_speed': PROMPTER_SPEED}
 LIMITS = {'size': (SIZES[0], SIZES[-1]), 'opacity': (0.2, 1.0), 'rows': (1, 100), 'dock_rows': (1, 100),
@@ -42,8 +43,10 @@ CHOICES = {'source': ('desktop', 'mic', 'app'), 'colour': tuple(COLOURS),
            'history_days': engine.HISTORY_CHOICES, 'profanity': engine.PROFANITY_MODES}
 # Settings whose values are not a fixed list: the language spoken is any language code, and its pack
 # may or may not be installed (Languages.start_pack falls back to English when it is not); the app
-# whose sound is captioned (source 'app') is a program's name (engine.app_audio.app_key).
-FORMS = {'language': re.compile(r'^[a-z]{2,3}$'), 'source_app': re.compile(r'^[^\x00-\x1f\x7f]{0,200}\Z')}
+# whose sound is captioned (source 'app') is a program's name (engine.app_audio.app_key), and so is the
+# second one's (two_apps).
+PROGRAM = re.compile(r'^[^\x00-\x1f\x7f]{0,200}\Z')
+FORMS = {'language': re.compile(r'^[a-z]{2,3}$'), 'source_app': PROGRAM, 'second_app': PROGRAM}
 
 
 class Settings:

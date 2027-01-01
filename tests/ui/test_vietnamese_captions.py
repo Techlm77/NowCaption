@@ -107,9 +107,12 @@ class MixedRowTests(unittest.TestCase):
     def cut(self):
         """How much of the caption is missing: what a box that did not clip its rows would also show."""
         clipped = self.picture()
-        self.window.caption.set_overflow(nc.Gtk.Overflow.VISIBLE)
+        clips = [self.window.caption, *(self.window.lanes.captions if self.window.lanes else ())]
+        for widget in clips:
+            widget.set_overflow(nc.Gtk.Overflow.VISIBLE)
         whole = self.picture()
-        self.window.caption.set_overflow(nc.Gtk.Overflow.HIDDEN)
+        for widget in clips:
+            widget.set_overflow(nc.Gtk.Overflow.HIDDEN)
         return int((abs(whole - clipped) > 8).sum())
 
     def test_the_test_font_has_short_rows_and_borrows_vietnamese_letters(self):
@@ -130,6 +133,24 @@ class MixedRowTests(unittest.TestCase):
                 self.show(caption)
                 self.assertEqual(w.label.get_text(), '\n'.join(caption))
                 self.assertEqual(self.cut(), 0, (size, caption))
+
+    def test_no_row_of_two_apps_is_cut_either(self):
+        """Each app's lane has a top and a bottom row of its own (ui/caption_window/lanes.py)."""
+        shown = {}
+        for size, rows in ((30, 2), (30, 4), (60, 4)):
+            w = self.open(size, rows)
+            w.set_lanes(('Discord', 'Firefox'))
+            w.show_lanes(('MỖI', 'cả'))
+            self.settle()
+            for lane, caption in enumerate(w.lanes.captions):
+                self.assertEqual(caption.rows, rows // 2)
+                caption.wrapper = lambda words, lane=lane: list(shown[lane])
+            self.assertEqual(w.box.measure(nc.Gtk.Orientation.VERTICAL, -1)[1], w.caption_height())
+            for top, low in itertools.product(self.TOPS, self.LOWS):
+                shown[0], shown[1] = ((top,), (low,)) if rows == 2 else ((top, low), ('MỖI mai', low))
+                w.show_lanes((' '.join(shown[0]) + ' .', ' '.join(shown[1]) + ' .'))
+                self.assertEqual([c.label.get_text() for c in w.lanes.captions], ['\n'.join(shown[i]) for i in (0, 1)])
+                self.assertEqual(self.cut(), 0, (size, rows, top, low))
 
     def test_the_room_above_is_enough_for_a_row_without_borrowed_letters(self):
         # next to ả, whose font is taller, Ỗ is inside its row: measured together, it seemed to need no room

@@ -30,6 +30,7 @@ from .history import (
 from .installer import Cancelled, InstallError, fetch_catalogue, megabytes
 from .installer import install as install_pack
 from .installer import remove as remove_pack
+from .lanes import lane_names
 from .memory import release_free_memory
 from .models import (
     ASR_DIR,
@@ -66,7 +67,7 @@ __all__ = [
     'HISTORY_CHOICES', 'HISTORY_DAYS', 'history_cutoff', 'history_dir', 'history_file',
     'history_files', 'history_span', 'history_title', 'prune_history', 'session_heading',
     'Cancelled', 'InstallError', 'fetch_catalogue', 'install_pack', 'megabytes', 'remove_pack',
-    'release_free_memory',
+    'lane_names', 'release_free_memory',
     'ASR_DIR', 'ASR_FILES', 'PUNCT_DIR', 'PUNCT_FILES', 'built_in_dirs', 'complete', 'load_models',
     'load_punctuation', 'load_recognizer', 'models_dir',
     'ENGLISH', 'Pack', 'all_packs', 'find_pack', 'installed_packs', 'user_models_dir', 'pack_credit',

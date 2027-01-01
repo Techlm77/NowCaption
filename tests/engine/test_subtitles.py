@@ -7,9 +7,10 @@ repeat). Then where the times come from: an earlier session's history file, to t
 (KeptLinesTests), and this session's lines, to the millisecond (SessionTimesTests). No models,
 GTK or audio.
 
-Every class comes from the subtitles feature (2026-12-12).
+Every class comes from the subtitles feature (2026-12-12), but TwoAppsTests from two apps' lanes.
 """
 import calendar
+import html
 import math
 import random
 import re
@@ -20,6 +21,7 @@ from unittest.mock import patch
 import support.sandbox  # noqa: F401 - private XDG folders and a quiet log for this process
 from nowcaption import engine
 from nowcaption.engine import subtitles as S
+from nowcaption.words import tagged
 from support.fakes import SILENCE, SPEECH, Events, FakeRecognizer
 
 T = float(calendar.timegm((2026, 12, 11, 14, 3, 21)))  # when captions started (seconds)
@@ -259,6 +261,85 @@ def local(day, clock):
     """Seconds since the epoch at this local time (day: (year, month, day); clock: 'HH:MM:SS')."""
     hour, minute, second = map(int, clock.split(':'))
     return time.mktime((*day, hour, minute, second, 0, 0, -1))
+
+
+class TwoAppsTests(SubtitleTestCase):
+    """Two apps captioned at once: whose words each cue has, a long line's later cues included."""
+
+    NAMES = {'Discord', 'Firefox'}
+    LONG = ('So the plan is that we meet at the old mill at seven, and then we all walk over the bridge '
+            'together, unless it rains, in which case we wait for the bus and go there tomorrow instead.')
+
+    def test_every_cue_of_a_long_line_has_the_name(self):
+        lines = [(T + 1, f'Discord: {self.LONG}'), (T + 30, 'Firefox: Go.')]
+        cues = S.cues(lines, origin=T, names=self.NAMES)
+        self.assert_well_formed('two apps', cues)
+        self.assertGreater(len(cues), 2)
+        self.assertEqual([c.name for c in cues], ['Discord'] * (len(cues) - 1) + ['Firefox'])
+        self.assertEqual(words_of(' '.join(row for c in cues[:-1] for row in c.rows)), self.LONG)
+
+    def test_subrip_has_it_in_front_of_each_with_room_for_it_in_the_row(self):
+        text = S.subtitle_file('srt', [(T + 1, f'Discord: {self.LONG}'), (T + 30, 'Firefox: Go.')], T, names=self.NAMES)
+        cues = [cue.split('\r\n')[2:] for cue in text.strip().split('\r\n\r\n')]
+        self.assertTrue(all(rows[0].startswith('Discord: ') for rows in cues[:-1]), cues)
+        self.assertEqual(cues[-1], ['Firefox: Go.'])
+        for rows in cues:
+            self.assertLessEqual(len(rows), 2)
+            self.assertTrue(all(len(row) <= 42 for row in rows), rows)
+        self.assertEqual(' '.join(' '.join(rows).removeprefix('Discord: ') for rows in cues[:-1]), self.LONG)
+
+    def shown(self, text):
+        """A WebVTT file's cues, each as its rows on screen: no player shows a tag, nor whose voice it is."""
+        cues = [cue.split('\n', 2)[2] for cue in text.strip().split('\n\n')[1:]]
+        return [html.unescape(re.sub('<[^>]*>', '', cue)).split('\n') for cue in cues]
+
+    def test_webvtt_shows_the_name_in_front_of_each_and_has_it_as_the_voice(self):
+        lines = [(T + 1, f'Discord: {self.LONG}'), (T + 30, 'Firefox: Go.')]
+        text = S.subtitle_file('vtt', lines, T, names=self.NAMES)
+        cues = self.shown(text)
+        self.assertGreater(len(cues), 2)
+        self.assertTrue(all(rows[0].startswith('Discord: ') for rows in cues[:-1]), cues)
+        self.assertEqual(cues[-1], ['Firefox: Go.'])
+        for rows in cues:
+            self.assertLessEqual(len(rows), 2)
+            self.assertTrue(all(len(row) <= 42 for row in rows), rows)  # with the name in it
+        self.assertEqual(len(re.findall(r'^<v Discord>Discord: [^<>]+</v>$', text, re.M)), len(cues) - 1)
+        self.assertIn('\n<v Firefox>Firefox: Go.</v>\n', text)
+
+    def test_both_files_have_the_times_of_the_words(self):
+        words = 'one two three. ' * 12
+        lines = [(T + 1, f'Discord: {words}'), (T + 40, 'Firefox: Go.')]
+        srt, vtt = (re.findall(r'(\S+) --> (\S+)', S.subtitle_file(kind, lines, T, names=self.NAMES).replace(',', '.'))
+                    for kind in ('srt', 'vtt'))
+        self.assertEqual(srt, vtt)
+        named = [c.start for c in S.cues(lines, origin=T, names=self.NAMES)]
+        plain = [c.start for c in S.cues([(T + 1, words), (T + 40, 'Go.')], origin=T)]
+        self.assertEqual(len(named), len(plain))
+        for a, b in zip(named, plain):  # a name takes time to read, but none to say
+            self.assertLess(abs(a - b), 1500)
+        self.assertEqual((named[0], named[-1]), (1000, 40000))
+
+    def test_marks_right_to_left_and_a_long_name(self):
+        name = 'R&D <Voice> --> chat'
+        lines = [(T + 1, f'{name}: a < b'), (T + 5, tagged('Discord', 'שלום לכולם'))]
+        names = {name, 'Discord'}
+        text = S.subtitle_file('vtt', lines, T, names=names)
+        escaped = 'R&amp;D &lt;Voice&gt; --&gt; chat'
+        self.assertIn(f'\n<v {escaped}>{escaped}: a &lt; b</v>\n', text)
+        self.assertIn('\n<v Discord>\u200fDiscord: שלום לכולם</v>\n', text)
+        self.assertEqual(self.shown(text), [[f'{name}: a < b'], ['\u200fDiscord: שלום לכולם']])
+        text = S.subtitle_file('srt', lines, T, names=names)
+        self.assertIn('\r\nR&D <Voice> → chat: a < b\r\n', text)
+        self.assertIn('\r\n\u200fDiscord: שלום לכולם\r\n', text)
+        wide = 'An extraordinarily long name for an app, wider than a row'
+        cues = S.cues([(T, f'{wide}: {self.LONG}')], origin=T, names={wide})
+        self.assertEqual({c.name for c in cues}, {wide})
+        self.assertEqual(words_of(' '.join(row for c in cues for row in c.rows)), self.LONG)
+
+    def test_names_change_nothing_for_other_lines(self):
+        lines = [(T + 1, 'Note: hang on.'), (T + 4, self.LONG), (T + 30, 'He said Discord: no.')]
+        for kind in ('srt', 'vtt'):
+            self.assertEqual(S.subtitle_file(kind, lines, T, names=self.NAMES), S.subtitle_file(kind, lines, T))
 
 
 class KeptLinesTests(unittest.TestCase):

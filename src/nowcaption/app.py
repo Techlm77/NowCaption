@@ -10,6 +10,7 @@ import os
 import sys
 import time
 from collections.abc import Callable, Iterable
+from contextlib import AbstractContextManager
 
 import gi
 
@@ -311,6 +312,10 @@ class NowCaption(Adw.Application):
         """The caption box's menu (see actions.build_menu)."""
         languages = [(code, title) for code, title, _ in self.languages.spoken()]
         return actions.build_menu(self.history_days(), several_screens, layer, self.listening.paused, languages)
+
+    def one_start(self) -> AbstractContextManager[None]:
+        """For choices used together: listening starts again once, after them all (Listening.one_start)."""
+        return self.listening.one_start()
 
     def word_effect(self) -> tuple[str, float]:
         """How new words arrive, and the factor of its speed (see Appearance.word_effect)."""
