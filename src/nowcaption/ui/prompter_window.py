@@ -202,6 +202,9 @@ class PrompterWindow(Adw.Window):
             if timer:
                 GLib.source_remove(timer)
         self.keep_id = self.bars_id = None
+        # The input method goes before the window does: were anything to hold the closed window a moment longer, GTK
+        # 4.24 would still tell it where the caret is, and IBus's ends the program (see TranscriptWindow's view).
+        self.text.set_property('im-module', 'gtk-im-context-simple')
         return False
 
     def on_keep(self):

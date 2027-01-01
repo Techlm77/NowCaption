@@ -27,6 +27,20 @@ BLOCK = np.full(640, 1000, dtype=np.int16)
 QUIET = np.zeros(640, dtype=np.int16)
 
 
+def full_disk(fits=0):
+    """The disk is full once this many bytes have gone to the history file; the store's own file, which has no name, is
+    written as always."""
+    real, left = os.pwrite, [fits]
+
+    def pwrite(fd, data, at):
+        if os.fstat(fd).st_nlink:
+            data, left[0] = data[:left[0]], 0
+            if not data:
+                raise OSError(errno.ENOSPC, os.strerror(errno.ENOSPC))
+        return real(fd, data, at)
+    return patch.object(engine.transcript.os, 'pwrite', pwrite)
+
+
 def lines(path):
     return [line.split('] ', 1)[1] for line in path.read_text().splitlines()]
 
@@ -69,6 +83,118 @@ class HistoryStoreTests(unittest.TestCase):
         self.store.append(time.time(), 'Still captioned.')
         self.assertEqual(len(self.store.lines()), 1)
         self.assertEqual(self.store.history, blocker / 'session.txt')  # tried again with the next line
+
+
+class WaitingLinesTests(unittest.TestCase):
+    """The newest finished lines are in the history file at once, before they are final (1.2.39 and before lost up
+    to two whenever NowCaption crashed, as its Flatpak did when the transcript was closed)."""
+
+    def setUp(self):
+        self.dir = Path(tempfile.mkdtemp())
+        self.path = self.dir / 'history' / '2026-12-31 10.00.00.txt'
+        self.warnings = []
+        self.store = engine.TranscriptStore(self.dir / 'cache', on_warning=self.warnings.append)
+        self.store.set_history(self.path)
+        self.at = time.mktime((2026, 12, 31, 10, 0, 5, 0, 0, -1))
+
+    def test_they_make_way_for_their_final_form(self):
+        self.store.append(self.at, 'First.')
+        self.store.keep_waiting([(self.at + 1, 'second'), (self.at + 2, 'third')])
+        self.assertEqual(self.path.read_text(), '[10:00:05] First.\n[10:00:06] second\n[10:00:07] third\n')
+        self.store.append(self.at + 1, 'Second,')
+        self.store.keep_waiting([(self.at + 2, 'third.'), (self.at + 3, 'Fourth')])
+        self.assertEqual(lines(self.path), ['First.', 'Second,', 'third.', 'Fourth'])
+        self.store.keep_waiting([])
+        self.assertEqual(lines(self.path), ['First.', 'Second,'])
+        self.assertEqual(self.store.count, 2, 'Copy and Save have them from the captioner, not from the store')
+
+    def test_clear_takes_them_too(self):
+        self.store.keep_waiting([(self.at, 'Something private.')])
+        self.store.clear()
+        self.assertEqual(self.path.read_text(), '')
+        self.store.append(self.at, 'After the clear.')
+        self.assertEqual(lines(self.path), ['After the clear.'])
+
+    def test_turning_history_off_leaves_only_the_final_lines(self):
+        self.store.append(self.at, 'Kept.')
+        self.store.keep_waiting([(self.at + 1, 'Not final yet.')])
+        self.store.set_history(None)
+        self.store.keep_waiting([(self.at + 1, 'Not final yet.')])
+        self.store.append(self.at + 1, 'Not final yet.')
+        self.assertEqual(lines(self.path), ['Kept.'])
+
+    def test_a_full_disk_leaves_no_half_line(self):
+        self.store.append(self.at, 'First.')
+        self.store.keep_waiting([(self.at + 1, 'second')])
+        with full_disk(fits=5):
+            self.store.keep_waiting([(self.at + 1, 'second'), (self.at + 2, 'third')])
+        self.assertEqual(self.warnings, ['Could not save the history: No space left on device'])
+        self.assertEqual(lines(self.path), ['First.'])
+        self.store.append(self.at + 1, 'Second.')
+        self.store.keep_waiting([(self.at + 2, 'third')])
+        self.assertEqual(lines(self.path), ['First.', 'Second.', 'third'])
+
+    def test_they_are_in_the_file_at_every_moment(self):
+        """A crash can come between any two of these calls: each time, every line has to be there."""
+        self.store.append(self.at, 'One.')
+        self.store.keep_waiting([(self.at + 1, 'two'), (self.at + 2, 'three')])
+        seen = []
+
+        def noting(name):
+            real = getattr(os, name)
+
+            def call(*args):
+                seen.append((name, self.path.read_text()))
+                result = real(*args)
+                seen.append((name, self.path.read_text()))
+                return result
+            return patch.object(engine.transcript.os, name, call)
+        with noting('pwrite'), noting('ftruncate'):
+            self.store.append(self.at + 1, 'Two, longer than it was.')
+            self.assertEqual(lines(self.path), ['One.', 'Two, longer than it was.', 'three'])
+            self.store.keep_waiting([(self.at + 2, 'three.'), (self.at + 3, 'four')])
+            self.store.append(self.at + 2, 'T3.')  # shorter than it was: the rest is cut off afterwards
+            self.store.append(self.at + 3, 'Four.')
+        self.assertIn('ftruncate', [name for name, text in seen])
+        for name, text in seen:
+            for start in ('[10:00:05] One.', '[10:00:06] ', '[10:00:07] '):
+                self.assertIn(start, text, name)
+        self.assertEqual(lines(self.path), ['One.', 'Two, longer than it was.', 'T3.', 'Four.'])
+
+    def test_no_second_copy_stays_if_they_cannot_be_cut_off(self):
+        refused = patch.object(engine.transcript.os, 'ftruncate', side_effect=OSError(errno.EIO, 'Input/output error'))
+        for off_and_on in (False, True):
+            with self.subTest(history_off_and_on=off_and_on):
+                self.store.clear()
+                self.store.append(self.at, 'First.')
+                self.store.keep_waiting([(self.at + 1, 'second'), (self.at + 2, 'third')])
+                with refused:
+                    if off_and_on:
+                        self.store.set_history(None)
+                    else:
+                        self.store.keep_waiting([(self.at + 1, '2'), (self.at + 2, '3')])
+                self.store.set_history(self.path)
+                self.store.append(self.at + 1, '2.')
+                self.assertEqual(lines(self.path), ['First.', '2.'])
+
+    def test_each_line_is_in_the_file_as_soon_as_it_is_finished(self):
+        events = Events()
+        words = ['one', ' two', ' three', ' four']
+        worker = engine.RecognitionWorker(events, load=lambda: (StrippedRecognizer(words), FakePunct()))
+        self.addCleanup(worker.join, 3)
+        self.addCleanup(worker.stop)
+        worker.set_history(self.path)
+        worker.start()
+        events.wait('ready')
+        worker.set_source(1)
+        for number in range(1, 5):
+            worker.feed(1, BLOCK.tobytes())
+            for _ in range(22):  # a pause of 0.88 s: the line is finished
+                worker.feed(1, QUIET.tobytes())
+                events.snapshot(worker)  # it keeps up, however busy the PC is
+            shown = [line.split('] ', 1)[1] for line in events.snapshot(worker).splitlines()]
+            self.assertEqual(len(shown), number)
+            self.assertEqual(lines(self.path), shown, 'before anything else can happen to NowCaption')
 
 
 class PruneTests(unittest.TestCase):
@@ -172,7 +298,7 @@ class WriteErrorTests(unittest.TestCase):
         self.store.append(time.time(), 'Kept again.')
         self.assertEqual(lines(self.path), ['Kept again.'])
         self.assertEqual(len(self.store.lines()), 3, 'Copy and Save still have every line')
-        with patch.object(engine.transcript.os, 'write', side_effect=OSError(errno.ENOSPC, os.strerror(errno.ENOSPC))):
+        with full_disk():
             self.store.append(time.time(), 'Lost again.')  # it fails again: the user is told again
         self.assertEqual(self.warnings[1:], ['Could not save the history: No space left on device'])
         self.assertEqual(lines(self.path), ['Kept again.'])
@@ -180,15 +306,7 @@ class WriteErrorTests(unittest.TestCase):
     def test_a_failed_write_leaves_no_half_line(self):
         self.blocker.unlink()
         self.store.append(time.time(), 'First.')
-        real = os.write
-        calls = []
-
-        def disk_fills(fd, data):
-            calls.append(len(data))
-            if len(calls) == 1:
-                return real(fd, data[:5])
-            raise OSError(errno.ENOSPC, os.strerror(errno.ENOSPC))
-        with patch.object(engine.transcript.os, 'write', disk_fills):
+        with full_disk(fits=5):
             self.store.append(time.time(), 'Cut off by a full disk.')
         self.assertEqual(self.warnings, ['Could not save the history: No space left on device'])
         self.assertEqual(lines(self.path), ['First.'])

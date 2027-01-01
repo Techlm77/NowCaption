@@ -78,8 +78,10 @@ class ScriptView(Gtk.Box):
         self.buffer = Gtk.TextBuffer()
         self.look = self.buffer.create_tag('look')
         self.dim = self.buffer.create_tag('said')
+        # Nothing is typed here, so it needs no input method: IBus's could end the program as the window closes (see
+        # TranscriptWindow's view).
         self.view = Gtk.TextView(buffer=self.buffer, editable=False, cursor_visible=False, can_focus=False,
-                                 wrap_mode=Gtk.WrapMode.WORD_CHAR)
+                                 im_module='gtk-im-context-simple', wrap_mode=Gtk.WrapMode.WORD_CHAR)
         self.view.update_property([Gtk.AccessibleProperty.LABEL], ['The script'])
         click = Gtk.GestureClick()
         click.connect('released', weakly(self.on_click))

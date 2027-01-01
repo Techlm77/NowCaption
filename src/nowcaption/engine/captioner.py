@@ -156,6 +156,7 @@ class Captioner:
         self.live = []  # words of the live passage as last shown, for freezing its oldest line
         self.live_input = None  # exporting unchanged words reuses their on-screen punctuation
         self.live_exact = True  # False while the last word's punctuation is copied: see caption_text()
+        self.kept = 0  # finished lines the history had been given at the last keep_waiting()
         self.raw = [] if keep_raw else None  # the whole session's raw text, for benchmark tracing only
         self.stream = recognizer.create_stream()
         self.primed = False  # see WARMUP_S
@@ -391,6 +392,16 @@ class Captioner:
         keep = max(self.first, keep)
         del self.recent[:keep - self.first]
         self.first = keep
+
+    def keep_waiting(self) -> None:
+        """If another line has finished since the last call, have the newest finished lines in the history too, as
+        they are shown now. They are only final, and in the store, once LIVE_LINES more have followed them, and a
+        crash before then would lose them. The words still being spoken stay out until they are a line."""
+        if self.count == self.kept:
+            return
+        self.kept = self.count
+        self.caption_text()
+        self.store.keep_waiting(self.pending_lines()[:self.count - self.settled])
 
     def release(self) -> None:
         """Let go of the models and the stream, so their memory can go before another language's

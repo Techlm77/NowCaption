@@ -268,6 +268,8 @@ class RecognitionWorker(threading.Thread):
                     self._safely(self._command, kind, value)
             elif kind in ('restart', 'source'):  # loading failed earlier: try again
                 loaded = self._load()
+            if self.captioner:
+                self._safely(self.captioner.keep_waiting)  # a line that has just finished is in the history at once
         if loaded and self.captioner:  # finish() needs no native stream, so a failed one does not matter
             self._safely(self.captioner.finish)  # the last words reach the session's history
         self.captioner = self.models = None  # whoever still holds this thread holds no model
