@@ -11,8 +11,8 @@ It is a thread of its own with a speech model of its own, let go when it ends: l
 on meanwhile, and it runs at a low priority so it slows neither them nor a game.
 
 Reading the file is the caller's (control/media.py, through GStreamer): the engine never uses gi.
-Depends on captioner.py, memory.py, models.py, profanity.py and subtitles.py (a language pack is
-only named in annotations).
+Depends on captioner.py, chinese_script.py, memory.py, models.py, profanity.py and subtitles.py (a
+language pack is only named in annotations).
 """
 from __future__ import annotations
 
@@ -30,6 +30,7 @@ import numpy as np
 
 from ..words import WordFixes, tight
 from .captioner import RATE, Captioner
+from .chinese_script import SIMPLIFIED, script_converter
 from .memory import release_free_memory
 from .models import load_models
 from .profanity import profanity_filter
@@ -100,15 +101,16 @@ class FileTranscriber(threading.Thread):
 
     def __init__(self, audio: FileAudio, on_event: Callable[[str, object], None], pack: Pack | None = None,
                  fixes: WordFixes | None = None, profanity: str = 'off', pieces: int = 1,
-                 load: Callable[[], tuple] | None = None) -> None:
+                 load: Callable[[], tuple] | None = None, chinese_script: str = SIMPLIFIED) -> None:
         """audio: the file's sound (closed at the end). pack: the language pack for the language
-        spoken, None for English. fixes, profanity: the user's word list and the profanity filter's
-        mode, as for live captions. pieces: how many pieces to recognise at once (turbo_pieces()),
-        1 for the file as a whole. load() returns (recognizer, punctuation or None); by default
-        models.load_models."""
+        spoken, None for English. fixes, profanity, chinese_script: the user's word list, the profanity
+        filter's mode and the characters Chinese is written in, as for live captions. pieces: how
+        many pieces to recognise at once (turbo_pieces()), 1 for the file as a whole. load() returns
+        (recognizer, punctuation or None); by default models.load_models."""
         super().__init__(name='nowcaption-file', daemon=True)
         self.audio, self.on_event, self.pack = audio, on_event, pack
         self.fixes, self.profanity, self.pieces = fixes or WordFixes(), profanity, pieces
+        self.chinese_script = chinese_script
         self.load = load or (lambda: load_models(pack=pack))
         self.cancelled = threading.Event()
         self.models = None  # (recognizer, punctuation or None) while it runs
@@ -189,7 +191,8 @@ class FileTranscriber(threading.Thread):
         captioner = Captioner(*self.models, fixes=self.fixes,
                               cased=self.pack is not None and self.pack.cased,
                               profanity=profanity_filter(language, self.profanity),
-                              tight=tight(language), now=lambda: START + start + self.done[start])
+                              tight=tight(language), now=lambda: START + start + self.done[start],
+                              script=script_converter(language, self.chinese_script))
         pending, samples, count = b'', 0, 0
         for pcm in sound:
             pending = pending + pcm if pending else pcm

@@ -51,6 +51,7 @@ class FakeWorker:
         self.on_event, self.load, self.pack, self.keep = on_event, load, pack, keep
         self.ui_gen, self.said = 0, ''
         self.sources, self.fed, self.words, self.restarts, self.alive = [], [], None, 0, False
+        self.script = None
         FakeWorker.made.append(self)
 
     def start(self):
@@ -67,6 +68,9 @@ class FakeWorker:
 
     def set_words(self, fixes):
         self.words = fixes
+
+    def set_chinese_script(self, script):
+        self.script = script
 
     def set_source(self, gen):
         """As the real one: the words being spoken are finished, and so come as a caption again."""
@@ -291,6 +295,7 @@ class ReadingTests(PrompterTests):
         [microphone] = FakeMicrophone.made
         self.assertEqual(microphone.starts, [(prompter.engine.MICROPHONE, worker.sources[-1])])
         self.assertEqual(worker.words.heard('in video'), 'nvidia')
+        self.assertEqual(worker.script, 'simplified', 'Chinese heard as the captions write it')
         self.assertFalse(worker.keep, 'what is said is written nowhere')
         self.assertIn('Start reading', self.window.heading.get_subtitle())
         microphone.on_audio(worker.sources[-1], b'sound')

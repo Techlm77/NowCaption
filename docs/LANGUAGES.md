@@ -17,7 +17,7 @@ stays as light as with English. It goes online only when you press **Download**,
 
 | Language | Needs | Notes |
 |---|---|---|
-| Chinese (Mandarin) | 1.2.6 or later | Simplified Chinese characters, in NowCaption's own Chinese font |
+| Chinese (Mandarin) | 1.2.6 or later | Simplified Chinese characters, in NowCaption's own Chinese font. NowCaption 1.2.40 or later can also write it in Traditional characters, as Taiwan or Hong Kong write it (軟體, 資訊), in its own Traditional font: **More options… → Captions → Write Chinese in** |
 | Persian | 1.2.16 or later | Right-to-left captions, from the right |
 | Hebrew | 1.2.16 or later | Right-to-left captions, from the right. A first version: about 1 word in 9 wrong on everyday speech, more on read speech |
 | Arabic | 1.2.16 or later | Right-to-left captions, from the right; Modern Standard Arabic and everyday online speech, written without short-vowel marks |

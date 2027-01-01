@@ -93,8 +93,12 @@ class Prompter:
         if self.app.closing or self.app.quitting.quit_requested:
             return
         self.stop()
-        self.follower = engine.ScriptFollower(script)
-        if self.app.settings.get('prompter_steady'):
+        steady = self.app.settings.get('prompter_steady')
+        # Chinese is heard in the captions' characters (set_chinese_script below), and the script is read
+        # in them too: one written in Simplified still follows while Traditional is chosen
+        self.follower = engine.ScriptFollower(script, None if steady else engine.script_converter(
+            language, self.app.settings.get('chinese_script')))
+        if steady:
             self.pace = engine.SteadyPace(script, self.follower.spans)
             self.from_the_top()
             return self.hide_captions()
@@ -109,6 +113,8 @@ class Prompter:
             load=lambda: (engine.load_models(pack=pack)[0], None), pack=pack, keep=False)
         if self.app.word_list:
             self.worker.set_words(words.WordFixes(self.app.word_list))
+        # Chinese heard in the captions' characters, as the follower reads the script
+        self.worker.set_chinese_script(self.app.settings.get('chinese_script'))
         self.show('loading')
         self.worker.start()
         self.hide_captions()

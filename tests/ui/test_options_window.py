@@ -88,7 +88,7 @@ class OptionsWindowTests(OptionsCase):
     def test_choices_show_in_the_sample_and_reach_the_captions_only_with_apply(self):
         self.assertEqual(set(self.checks()), {'desktop', 'mic', 'app'})
         dropdowns = self.dropdowns()
-        self.assertEqual(set(dropdowns), {'word-effect', 'history-days', 'profanity'})
+        self.assertEqual(set(dropdowns), {'word-effect', 'history-days', 'profanity', 'chinese-script'})
         self.assertEqual(dropdowns['word-effect'].values, list(style.WORD_EFFECTS))
         self.assertEqual(dropdowns['history-days'].values, [str(days) for days in nc.engine.HISTORY_CHOICES])
         self.assertFalse(self.window.apply_button.get_sensitive())
@@ -296,10 +296,11 @@ class OptionsSidebarTests(OptionsCase):
 
     def test_each_page_holds_its_options(self):
         self.assertEqual(self.page_rows('captions'), [['Desktop audio', 'Microphone', 'One app'], [],
-                                                      ['Sound labels'], ['Start again']])
+                                                      ['Write Chinese in'], ['Sound labels'], ['Start again']])
         groups = list(find(self.window.pages['captions'], nc.Adw.PreferencesGroup))
-        self.assertEqual([group.get_title() for group in groups], ['Listen to', 'App', 'Sounds', ''])
+        self.assertEqual([group.get_title() for group in groups], ['Listen to', 'App', 'Chinese', 'Sounds', ''])
         self.assertFalse(groups[1].get_visible())  # the apps show only while One app is chosen
+        self.assertFalse(groups[2].get_visible())  # and Write Chinese in for Chinese (OptionsChineseScriptTests)
         self.assertEqual(self.page_rows('look'), [[], ['Caption font'], ['Effect', 'Speed'], []])
         look = list(find(self.window.pages['look'], nc.Adw.PreferencesGroup))
         self.assertIs(self.window.pages['look'].preview.get_ancestor(nc.Adw.PreferencesGroup), look[0])
@@ -513,6 +514,82 @@ class OptionsProfanityTests(OptionsCase):
         self.assertTrue(note.get_visible())
         self.pick('profanity', 'off')
         self.assertFalse(note.get_visible())
+
+
+@unittest.skipIf(nc is None, SKIP)
+class OptionsChineseScriptTests(OptionsCase):
+    """Write Chinese in, on the Captions page: Simplified (as the Chinese pack writes it) by default, or
+    Taiwan's or Hong Kong's Traditional; shown only for Chinese, a choice that waits for Apply."""
+
+    def setUp(self):
+        super().setUp()
+        self.calls = []
+        worker, self.app.listening.worker = self.app.listening.worker, nc.engine.RecognitionWorker(lambda *a: None)
+        self.app.listening.worker.set_chinese_script = self.calls.append
+        self.addCleanup(setattr, self.app.listening, 'worker', worker)
+        self.addCleanup(self.app.lookup_action('chinese-script').change_state, nc.GLib.Variant('s', 'simplified'))
+        self.addCleanup(self.app.settings.set, 'chinese_script', 'simplified')
+        self.page = self.window.pages['captions']
+
+    def test_simplified_by_default_with_taiwan_and_hong_kong_to_choose(self):
+        self.assertEqual(settings.DEFAULTS['chinese_script'], 'simplified')
+        row = self.dropdowns()['chinese-script']
+        self.assertIs(row, self.page.script_row)
+        self.assertEqual(row.get_title(), 'Write Chinese in')
+        self.assertEqual(row.values, ['simplified', 'taiwan', 'hong-kong'])
+        self.assertEqual([row.get_model().get_string(i) for i in range(3)],
+                         ['Simplified', 'Traditional (Taiwan)', 'Traditional (Hong Kong)'])
+        self.assertEqual(row.value(), 'simplified')
+        self.assertIn('软件', row.get_subtitle())
+        self.pick('chinese-script', 'taiwan')
+        self.assertIn('軟體', row.get_subtitle())
+
+    def test_it_shows_only_while_chinese_is_on_this_computer_or_chosen(self):
+        group = self.page.chinese
+        self.assertFalse(group.get_visible())
+        pack = fake_packs.write_pack(nc.engine.user_models_dir(), 'zh', 1)
+        self.addCleanup(self.app.languages.refresh)
+        self.addCleanup(shutil.rmtree, pack, True)
+        self.app.languages.refresh()
+        self.window.show_languages()  # as a download or a removal does
+        self.assertTrue(group.get_visible())
+        shutil.rmtree(pack)
+        self.app.languages.refresh()
+        self.window.show_languages()
+        self.assertFalse(group.get_visible())
+        self.addCleanup(self.app.settings.set, 'language', 'en')
+        self.app.settings.set('language', 'zh')  # chosen, as the captions' menu does, though not here yet
+        self.window.show_languages()
+        self.assertTrue(group.get_visible())
+
+    def test_it_waits_for_apply_then_reaches_the_captions_and_their_font(self):
+        from nowcaption.desktop import CHINESE_FAMILY, TRADITIONAL_FAMILY
+        from nowcaption.ui import caption_window
+        self.app.window = caption_window.CaptionWindow(self.app)  # the caption box, which Apply restyles
+        self.addCleanup(setattr, self.app, 'window', None)
+        self.addCleanup(self.app.window.destroy)
+        self.addCleanup(self.app.window.disconnect_monitors)
+        self.app.window.show_text('的 人')
+        self.assertEqual(self.app.window.look[2], CHINESE_FAMILY)
+        self.pick('chinese-script', 'hong-kong')
+        self.assertEqual(self.app.settings.get('chinese_script'), 'simplified')  # not yet
+        self.assertEqual(self.calls, [])
+        self.assertTrue(self.window.apply_button.get_sensitive())
+        self.window.apply_button.emit('clicked')
+        self.assertEqual(self.app.settings.get('chinese_script'), 'hong-kong')
+        self.assertEqual(self.app.lookup_action('chinese-script').get_state().get_string(), 'hong-kong')
+        self.assertEqual(self.calls, ['hong-kong'])
+        self.assertEqual(self.app.window.look[2], TRADITIONAL_FAMILY, 'the caption box changed its font at once')
+        self.assertEqual(settings.Settings().get('chinese_script'), 'hong-kong', 'kept for next time')
+        self.assertFalse(self.window.apply_button.get_sensitive())
+
+    def test_closing_without_apply_keeps_it_as_it_was(self):
+        self.pick('chinese-script', 'taiwan')
+        self.window.close()
+        self.app.open_options()
+        self.window = self.app.options
+        self.assertEqual(self.window.pages['captions'].script_row.value(), 'simplified')
+        self.assertEqual((self.calls, self.app.settings.get('chinese_script')), ([], 'simplified'))
 
 
 @unittest.skipIf(nc is None, SKIP)

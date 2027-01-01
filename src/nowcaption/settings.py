@@ -33,14 +33,16 @@ DEFAULTS = {'source': 'desktop', 'size': 30, 'opacity': 0.78, 'x': -1, 'y': -1, 
             'language': engine.ENGLISH, 'source_app': '', 'sound_labels': True, 'profanity': 'off',
             'two_apps': False, 'second_app': '',
             'file_turbo': False, 'prompter_size': 48, 'prompter_colour': 'white', 'prompter_mirror': False,
-            'prompter_hide': True, 'prompter_steady': False, 'prompter_speed': PROMPTER_SPEED}
+            'prompter_hide': True, 'prompter_steady': False, 'prompter_speed': PROMPTER_SPEED,
+            'chinese_script': engine.CHINESE_SCRIPTS[0]}
 LIMITS = {'size': (SIZES[0], SIZES[-1]), 'opacity': (0.2, 1.0), 'rows': (1, 100), 'dock_rows': (1, 100),
           'prompter_size': (PROMPTER_SIZES[0], PROMPTER_SIZES[-1]),
           'prompter_speed': (PROMPTER_SPEEDS[0], PROMPTER_SPEEDS[-1])}
 CHOICES = {'source': ('desktop', 'mic', 'app'), 'colour': tuple(COLOURS),
            'prompter_colour': tuple(COLOURS), 'position': tuple(POSITIONS),
            'word_effect': tuple(WORD_EFFECTS), 'word_speed': tuple(WORD_SPEEDS),
-           'history_days': engine.HISTORY_CHOICES, 'profanity': engine.PROFANITY_MODES}
+           'history_days': engine.HISTORY_CHOICES, 'profanity': engine.PROFANITY_MODES,
+           'chinese_script': engine.CHINESE_SCRIPTS}
 # Settings whose values are not a fixed list: the language spoken is any language code, and its pack
 # may or may not be installed (Languages.start_pack falls back to English when it is not); the app
 # whose sound is captioned (source 'app') is a program's name (engine.app_audio.app_key), and so is the

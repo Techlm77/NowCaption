@@ -224,7 +224,7 @@ class FileWindow(Adw.Window):
 
     def family(self, text: str) -> str:
         """The fonts for Chinese, Japanese or Hindi text, as the captions have them ('' for others)."""
-        return own_families(text, self.chosen_language())
+        return own_families(text, self.chosen_language(), self.app.settings.get('chinese_script'))
 
     def font_for(self, text: str) -> Pango.AttrList | None:
         """The same, for a label; None for any other text."""

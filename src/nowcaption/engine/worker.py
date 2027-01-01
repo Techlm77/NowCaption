@@ -3,8 +3,8 @@ audio and commands; it answers through on_event, on its own thread (the app hand
 GTK). Its SoundTagger (sounds.py), while sound labels are on, hears the same audio on a thread of its
 own and hands the sounds it hears back to this one, which adds them to the captions. While two apps
 are captioned (set_lanes), each has a Captioner, and with sound labels a SoundTagger, of its own; the
-one speech model serves both, on this thread. Depends on captioner.py, lanes.py, memory.py, models.py,
-profanity.py, sounds.py and words.py (a language pack is only named in annotations).
+one speech model serves both, on this thread. Depends on captioner.py, chinese_script.py, lanes.py,
+memory.py, models.py, profanity.py, sounds.py and words.py (a language pack is only named in annotations).
 """
 from __future__ import annotations
 
@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING
 
 from ..words import WordFixes, tight
 from .captioner import RATE, Captioner
+from .chinese_script import SIMPLIFIED, Converter, script_converter
 from .lanes import Lanes
 from .memory import release_free_memory
 from .models import load_models
@@ -98,6 +99,7 @@ class RecognitionWorker(threading.Thread):
         self.history = None  # the session's history file, or None while history is off
         self.fixes = WordFixes()  # the user's word list
         self.profanity = 'off'  # the profanity filter's mode (see set_profanity)
+        self.chinese_script = SIMPLIFIED  # the characters Chinese is written in (see set_chinese_script)
         self.confirmed = False
         self.make_tagger = tagger or SoundTagger
         self.tagger = None  # the SoundTagger while sound labels are on (see set_sounds)
@@ -217,6 +219,11 @@ class RecognitionWorker(threading.Thread):
         with the list for the language captioned, whichever that is."""
         self._put('profanity', mode)
 
+    def set_chinese_script(self, script: str) -> None:
+        """Write Chinese in these characters from now on: 'simplified', as the model writes it, or
+        'taiwan' or 'hong-kong' for Traditional (chinese_script.py). Other languages stay as they are."""
+        self._put('script', script)
+
     def set_sounds(self, on: bool) -> bool:
         """Label sounds in the captions from now on ("[Laughter]", see sounds.py), or stop. The
         sound model loads on a thread of its own, and goes when they stop. Returns whether sound
@@ -313,7 +320,7 @@ class RecognitionWorker(threading.Thread):
                 with self.lock:
                     if not any(k == 'language' for k, _ in self.inbox):  # unless a newer choice is to come
                         self.switching = False
-            elif kind in ('snapshot', 'history', 'words', 'profanity', 'lanes', 'names'):
+            elif kind in ('snapshot', 'history', 'words', 'profanity', 'lanes', 'names', 'script'):
                 self._safely(self._command, kind, value)
             elif loaded:
                 if kind != 'source' or value == self.source_gen:
@@ -450,7 +457,8 @@ class RecognitionWorker(threading.Thread):
                         store=store, keep_raw=self.on_trace is not None,
                         fixes=self.fixes, cased=self.pack is not None and self.pack.cased,
                         profanity=self.profanity_filter(),
-                        tight=self.pack is not None and tight(self.pack.language))
+                        tight=self.pack is not None and tight(self.pack.language),
+                        script=self.script_converter())
         if old:
             new.continue_from(old, same_models)
             if afresh:
@@ -499,6 +507,10 @@ class RecognitionWorker(threading.Thread):
             self.names = value
             if self.lanes:
                 self.lanes.names = value
+        elif kind == 'script':
+            self.chinese_script = value
+            for captioner in self._captioners():
+                captioner.set_script(self.script_converter())
         elif kind == 'history':
             self.history = value
             if self.captioner:
@@ -544,6 +556,10 @@ class RecognitionWorker(threading.Thread):
     def profanity_filter(self) -> ProfanityFilter:
         """The profanity filter for the language captioned now, in the mode chosen."""
         return profanity_filter(self.pack.language if self.pack is not None else 'en', self.profanity)
+
+    def script_converter(self) -> Converter:
+        """What writes the language captioned now in the characters chosen: only Chinese changes."""
+        return script_converter(self.pack.language if self.pack is not None else 'en', self.chinese_script)
 
     def _safely(self, fn, *args):
         try:

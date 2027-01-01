@@ -51,6 +51,13 @@ DATA = (
      '© 2022 The Noto Project Authors',
      (OFL, ('Website', 'https://fonts.google.com/noto')),
      'Cut down by NowCaption to the Devanagari captions need.'),
+    ('Font for Traditional Chinese', 'NowCaption Sans TC, from Noto Sans TC\n'
+     "© 2014–2021 Adobe, with Reserved Font Name 'Source'",
+     (OFL, ('Website', 'https://fonts.google.com/noto')),
+     'Cut down by NowCaption to the characters captions need.'),
+    ('Traditional Chinese', 'Open Chinese Convert (OpenCC) by Carbo Kuo and contributors',
+     (APACHE, ('Website', 'https://github.com/BYVoid/OpenCC')),
+     "Its tables for Taiwan's and Hong Kong's characters and words, but for 30 phrases left out."),
     ('Profanity filter', 'List of Dirty, Naughty, Obscene, and Otherwise Bad Words by Shutterstock',
      (CC_BY, ('Website', 'https://github.com/LDNOOBW/List-of-Dirty-Naughty-Obscene-and-Otherwise-Bad-Words')), ''),
 )

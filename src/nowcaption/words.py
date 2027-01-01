@@ -11,7 +11,7 @@ import logging
 import os
 import re
 import unicodedata
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from itertools import pairwise
 from pathlib import Path
 
@@ -52,6 +52,12 @@ _LATIN = re.compile(r'[^\W_]', re.ASCII)  # letters and digits
 TIGHT = frozenset({'ja'})
 EDGE_MARKS = ('.,?!;:"\'()[]¿¡…“”‘’«»-' + CJK_OPEN + CJK_CLOSE + ARABIC_MARKS
               + DEVANAGARI_MARKS)  # what punctuation may put around a word
+# Around words the word list wrote in place of what the model heard, where Chinese in Traditional
+# characters keeps them as typed (chinese_script.Converter.for_words): each a word of its own, in the
+# Captioner's text only, and taken out again with what they mark before anyone reads it (Converter.apply).
+# Unicode noncharacters, never in what a model writes or a person types.
+KEEP_OPEN, KEEP_CLOSE = '\ufdd0', '\ufdd1'
+_KEPT = re.compile(f'{KEEP_OPEN}[^{KEEP_CLOSE}]*{KEEP_CLOSE}')
 
 
 def spaced(text: str) -> str:
@@ -108,6 +114,14 @@ def untagged(line: str, names: Iterable[str]) -> tuple[str, str]:
 def units(text: str) -> list[str]:
     """text's words: split at spaces, and each Chinese character a word of its own."""
     return spaced(text).split()
+
+
+def unmarked(text: str) -> str:
+    """Spaced text (the Captioner's) without the KEEP_OPEN and KEEP_CLOSE words in it, for another
+    language's model to read."""
+    if KEEP_OPEN not in text and KEEP_CLOSE not in text:
+        return text
+    return ' '.join(w for w in text.split(' ') if w not in (KEEP_OPEN, KEEP_CLOSE))
 
 
 def tight(language: str) -> bool:
@@ -180,21 +194,27 @@ class WordFixes:
     shows as "Nvidia's.".
     """
 
-    def __init__(self, fixes: Iterable[tuple[str, str]] = ()) -> None:
+    def __init__(self, fixes: Iterable[tuple[str, str]] = (), marked: Callable[[str], str] | None = None) -> None:
+        """fixes: (heard, write) pairs. marked: what heard() writes for a fix, given its write (the words
+        spaced, KEEP_OPEN and KEEP_CLOSE words of their own around what is to be kept as typed); without
+        it, the words in lower case, as the model writes them, for the spelling to case."""
         self.fixes = []
         swaps, spell = [], {}
         for heard, write in fixes:
-            write = ' '.join(str(write).split())
+            write = ' '.join(str(write).replace(KEEP_OPEN, '').replace(KEEP_CLOSE, '').split())
             heard = ' '.join(str(heard or '').lower().split())
             if not write:
                 continue
             self.fixes.append((heard, write))
             words = tuple(units(write))
             spell[tuple(w.lower() for w in words)] = words
-            if heard and heard != write.lower():
-                swaps.append((' '.join(units(heard)), ' '.join(units(write.lower()))))
+            right = ' '.join(units(write.lower()))
+            new = marked(write) if marked else right
+            # The same words are a fix too when they are to be kept as typed: 台北, which would be 臺北
+            if heard and (heard != write.lower() or KEEP_OPEN in new):
+                swaps.append((' '.join(units(heard)), right, new))
         swaps.sort(key=lambda s: -len(s[0]))  # "and video card" before "and video"
-        self.swaps = [(self.phrase(heard), self.phrase(write), write) for heard, write in swaps]
+        self.swaps = [(self.phrase(heard), self.phrase(right), write) for heard, right, write in swaps]
         self.spell = sorted(spell.items(), key=lambda s: -len(s[0]))  # longest phrase first
         self.longest = max((len(k) for k in spell), default=0)
 
@@ -213,10 +233,11 @@ class WordFixes:
     def heard(self, raw: str) -> str:
         """The model's raw words with each misheard phrase replaced (still lower case). A phrase
         that is part of the right words already ("studio" in "visual studio" for a fix that writes
-        "Visual Studio") is left alone."""
+        "Visual Studio") is left alone; one written as it was heard, to be kept as typed, only where
+        it is marked already."""
         for heard, right, write in self.swaps:
             if heard.search(raw):
-                spans = [m.span() for m in right.finditer(raw)]
+                spans = [m.span() for m in (_KEPT if heard == right else right).finditer(raw)]
                 # sub() calls the lambda before the loop moves on, so it sees this pass's spans and write
                 raw = heard.sub(lambda m: m.group(0) if any(a <= m.start() and m.end() <= b for a, b in spans)  # noqa: B023
                                 else write, raw)  # noqa: B023

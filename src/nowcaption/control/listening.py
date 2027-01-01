@@ -54,9 +54,9 @@ class Listening:
 
     def start(self, history: Path | None, word_list: list[tuple[str, str]], pack: engine.Pack | None = None) -> None:
         """Start the recognition worker, keeping what is said in history (a file, or None while
-        history is off), fixing the words in word_list, filtering profanity as chosen and captioning
-        with pack's model (None: English). The models load on the worker thread, so the window stays
-        responsive meanwhile; capture starts once they are ready."""
+        history is off), fixing the words in word_list, filtering profanity and writing Chinese as
+        chosen, and captioning with pack's model (None: English). The models load on the worker
+        thread, so the window stays responsive meanwhile; capture starts once they are ready."""
         self.worker = engine.RecognitionWorker(lambda kind, value: GLib.idle_add(self.on_worker, kind, value),
                                                pack=pack)
         if history:
@@ -64,6 +64,7 @@ class Listening:
         if word_list:
             self.worker.set_words(words.WordFixes(word_list))
         self.worker.set_profanity(self.app.settings.get('profanity'))
+        self.worker.set_chinese_script(self.app.settings.get('chinese_script'))
         self.worker.set_sounds(self.app.settings.get('sound_labels'))
         self.worker.start()
 
@@ -168,6 +169,22 @@ class Listening:
         self.app.settings.set('profanity', mode)
         if self.worker:
             self.worker.set_profanity(mode)
+
+    def on_chinese_script(self, action, value):
+        """The characters Chinese is written in ('simplified', 'taiwan' or 'hong-kong'), as More options
+        applies them: the captions on screen show them at once, and the lines kept from now on; the
+        caption box's font for Chinese follows."""
+        if self.app.closing or self.app.quitting.quit_requested:
+            return
+        script = value.get_string()
+        if script not in engine.CHINESE_SCRIPTS:
+            return
+        action.set_state(value)
+        self.app.settings.set('chinese_script', script)
+        if self.worker:
+            self.worker.set_chinese_script(script)
+        if self.app.window:
+            self.app.window.restyle()
 
     def restart_listening(self) -> None:
         """Choose the same sound source again, which starts capture again, or loads the speech

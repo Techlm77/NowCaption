@@ -18,7 +18,7 @@ if nc:  # GTK and a display are there
     from gi.repository import Gdk, Graphene, Pango
 
     from nowcaption import settings, words
-    from nowcaption.desktop import CHINESE_FAMILY, DEVANAGARI_FAMILY
+    from nowcaption.desktop import CHINESE_FAMILY, DEVANAGARI_FAMILY, JAPANESE_FAMILY, TRADITIONAL_FAMILY
     from nowcaption.ui import caption_text, caption_window
     from nowcaption.ui.caption_window import window as window_module
     from nowcaption.ui.caption_window import x11
@@ -715,6 +715,47 @@ class ChineseTests(unittest.TestCase):
     def test_a_chosen_font_with_chinese_characters_is_kept(self):
         self.assertEqual(self.window.chinese_font(''), CHINESE_FAMILY)
         self.assertEqual(self.window.chinese_font(CHINESE_FAMILY), '')
+
+    def traditional(self, script='taiwan'):
+        """Chinese written in Traditional characters (More options' Write Chinese in), until the test ends."""
+        self.app.settings.set('chinese_script', script)
+        self.addCleanup(self.app.settings.set, 'chinese_script', 'simplified')
+
+    def test_traditional_chinese_is_drawn_in_its_own_font_in_rows_that_hold_it(self):
+        # The Simplified font lacks most of Traditional's characters and draws the shared ones in its
+        # own shapes: Chinese in Taiwan's or Hong Kong's characters gets NowCaption Sans TC.
+        self.traditional()
+        w = self.window
+        w.present()
+        w.show_text(' '.join(words.units('這個軟體的資訊很重要，我們看 YouTube 影片。' * 4)))
+        end = time.monotonic() + 5
+        while time.monotonic() < end and (
+                (TRADITIONAL_FAMILY, '這個') not in [(f, t[:2]) for f, t in self.runs(w.label.get_layout())]
+                or w.row_height != w.label.create_pango_layout('Ag國').get_pixel_size()[1]):
+            nc.GLib.MainContext.default().iteration(False)
+            time.sleep(0.005)
+        self.assertEqual(w.look[2], TRADITIONAL_FAMILY)
+        self.assertEqual(w.row_sample(), 'Ag國', 'the Traditional font has 國, not 国')
+        for family, text in self.runs(w.label.get_layout()):
+            if words.has_cjk(text):
+                self.assertEqual(family, TRADITIONAL_FAMILY, text)
+            elif 'YouTube' in text:
+                self.assertNotEqual(family, TRADITIONAL_FAMILY, 'Latin words keep the desktop font')
+        self.assertEqual(w.row_height, w.label.create_pango_layout('Ag國').get_pixel_size()[1])
+
+    def test_the_chinese_font_follows_the_characters_chosen_and_never_japanese(self):
+        w = self.window
+        w.show_text('的 人')
+        self.assertEqual(w.look[2], CHINESE_FAMILY)
+        self.traditional('hong-kong')
+        w.restyle()  # as Apply does
+        self.assertEqual(w.look[2], TRADITIONAL_FAMILY)
+        self.assertEqual(w.chinese_font(TRADITIONAL_FAMILY), '', 'a chosen font with Traditional characters is kept')
+        self.addCleanup(self.app.settings.set, 'language', 'en')
+        self.app.settings.set('language', 'ja')
+        w.show_text('ゲームの 売 り 場')
+        self.assertEqual(w.look[2], JAPANESE_FAMILY, 'Japanese keeps its own font')
+        self.assertEqual(w.row_sample(), 'Ag国')
 
     def test_a_missing_chinese_font_is_pointed_out_once(self):
         clock = [0]

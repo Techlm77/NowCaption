@@ -18,8 +18,11 @@ nowcaption: font-in-non-font-package [usr/share/nowcaption/fonts/NowCaptionSansJ
 nowcaption: font-outside-font-dir [usr/share/nowcaption/fonts/NowCaptionSansJP.ttf]
 nowcaption: font-in-non-font-package [usr/share/nowcaption/fonts/NowCaptionSansDevanagari.ttf]
 nowcaption: font-outside-font-dir [usr/share/nowcaption/fonts/NowCaptionSansDevanagari.ttf]
+nowcaption: font-in-non-font-package [usr/share/nowcaption/fonts/NowCaptionSansTC.ttf]
+nowcaption: font-outside-font-dir [usr/share/nowcaption/fonts/NowCaptionSansTC.ttf]
 
-# Each model and the font keep their notices beside them, as in the Flatpak (debian/copyright has
-# them too); tokens.txt is the speech model's vocabulary, which the app loads
+# Each model, the font and OpenCC's tables keep their notices beside them, as in the Flatpak
+# (debian/copyright has them too); tokens.txt is the speech model's vocabulary, which the app loads
 nowcaption: extra-license-file [usr/share/nowcaption/models/nowcaption-sound-ced-tiny-v2/LICENSE]
+nowcaption: extra-license-file [usr/share/nowcaption/nowcaption/engine/opencc/LICENSE]
 nowcaption: package-contains-documentation-outside-usr-share-doc [usr/share/nowcaption/*]

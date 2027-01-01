@@ -1,0 +1,48 @@
+OpenCC's tables, for writing Chinese in Traditional characters
+
+The .txt files here are dictionaries of Open Chinese Convert (OpenCC), https://github.com/BYVoid/OpenCC,
+version 1.4.2 (tag ver.1.4.2, commit 025f371dc76b598d77384fbdab90c937471844d8). They are the files of
+the release's opencc-v1.4.2-resources.zip
+(https://github.com/BYVoid/OpenCC/releases/download/ver.1.4.2/opencc-v1.4.2-resources.zip, SHA-256
+9ea0d303219b34d014d5c116677b5d325043beafb2c8a62ee889ca67f4d054a5), whose manifest gives the same SHA-256
+for each as below, but for one: STPhrases.txt.
+
+Changed by NowCaption: STPhrases.txt leaves out 30 of the 49,238 entries of OpenCC's (49,208 are kept,
+each line as OpenCC has it, in OpenCC's order), and has a line of comment at the top that says so. The
+release's STPhrases.txt has SHA-256 e077f8b7100d4cbdcb1de1441330f6f4859c31255815b453df7dc7f25773517f.
+Every other file is unchanged.
+
+STPhrases_GeneratedFromRegionalPhrases.txt is made by OpenCC's own build from TWPhrases.txt and
+HKPhrases.txt; the others are data/dictionary/<name>.txt in OpenCC's source, which has a few lines of
+comment at the top of each.
+
+Copyright 2010-2026 Carbo Kuo and contributors (see AUTHORS in OpenCC's source).
+Licence: Apache License, Version 2.0 (LICENSE, beside them: OpenCC's own copy). OpenCC has no NOTICE
+file of its own.
+
+NowCaption reads them with its own code (../chinese_script.py, MIT, as the rest of NowCaption), in the
+way of OpenCC's configurations s2twp (Taiwan) and s2hkp (Hong Kong), and tw2sp and hk2sp (back to
+Simplified, for the word list; without TSCharactersExt.txt, as OpenCC's option
+include_tofu_risk_dictionaries=False has them), each with its normalisation
+(CJK_Compatibility_Ideographs.txt).
+
+SHA-256 of each file:
+5ee4a07d93aafee09cd4417db067dbd42eac53ad4c6666d546ea58218b68f9ba  CJK_Compatibility_Ideographs.txt
+1e0c7a11ebe0dc532ebc91dd79cbf46bf176fefc77558c9d49d973140c57f1a5  STPhrases.txt
+23255132b8fbce4425191e23ca8dba9c56a6490d9262cd62e19185d4c66f5b74  STPhrases_GeneratedFromRegionalPhrases.txt
+af83b53fd6526eb15507686ee71a8e275b3bd3d622e91a9ba8f5148d476243b0  STCharacters.txt
+d08ca010ba15a798e696c536b4805098209335c939489fe571b33a6d59e22db5  TWPhrases.txt
+34a8637506603b2790baab4c0197ff28896b5f0fa60e60cf65d6fa0003bd5329  TWVariantsPhrases.txt
+1c03c64bff4c66c5a3a6df49e83bfd4f9531a768ab4b0c7a25b5fb1510bf0cd6  TWVariants.txt
+7ef3d7a5ab72118e48057d820b77e8678358cf5ca4031c6117ac40236e169ca7  HKPhrases.txt
+201c598ca13c2ed580f222ff4f2c4a25d6ab2e1adc57e545fbad7aa268be9e0a  HKVariantsPhrases.txt
+27da0eab379a2e34797c364e47219973235468a8ad2813c3cc4595764400cf12  HKVariants.txt
+85e4bb2ad661537fdd6c7e40cbaccb2eaa6575f19aeb431d10768c80a4bd8c01  TSPhrases.txt
+d8c619b5e61c3f3c0200be947cdb4e4e361a5dec01e0d3f805d601b0a8bde230  TSCharacters.txt
+806e4ae92a6d9fe54770aa3387f17648b79af2be30b0ac2d267521d2da56438d  TWPhrasesRev.txt
+93a10ecd43c0efddd5eacb11174a30d8af19f74f4cb0569d6478db08623f1c2a  TWVariantsRevPhrases.txt
+ab059484c60f0983a8c841cd1edb622db883bf7627a872c92e29f70ec9ecd2de  TWVariantsRev.txt
+e5c6cad0c4c22aed9d20ee4b2657dd9567ddaaaf9a76446ba0cd4fd7e5916a93  HKPhrasesRev.txt
+4797755d9a1e1e175e9de9ab27a679f2c7bae2accaa9c01289d97bf0929d086f  HKVariantsRevPhrases.txt
+e9392136bbd7b4c9ec55b04bfa1f33fc10b08f40a5236bfe8a227d642230b724  HKVariantsRev.txt
+b534e465949558eec2597b04f5092b5e161236a68dfbfd04d547592ac3964308  LICENSE

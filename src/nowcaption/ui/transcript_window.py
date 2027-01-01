@@ -18,7 +18,7 @@ from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk, Pango
 from .. import engine
 from ..engine import history_title, session_heading
 from ..words import has_cjk, has_devanagari
-from .fonts import DEVANAGARI_FAMILY, JAPANESE_FAMILY, chinese_families, line_family
+from .fonts import DEVANAGARI_FAMILY, JAPANESE_FAMILY, TRADITIONAL_FAMILY, chinese_families, line_family
 from .screen_fit import fit_height
 
 LOG = logging.getLogger(__name__)
@@ -84,6 +84,7 @@ class TranscriptWindow(Adw.Window):
         self.current_tag = self.buffer.create_tag('current-match', background_rgba=rgba('rgba(255, 140, 0, 0.75)'))
         self.chinese_tag = self.buffer.create_tag('chinese', family=chinese_families())  # as the captions show it
         self.japanese_tag = self.buffer.create_tag('japanese', family=chinese_families(JAPANESE_FAMILY))
+        self.traditional_tag = self.buffer.create_tag('traditional', family=chinese_families(TRADITIONAL_FAMILY))
         self.devanagari_tag = self.buffer.create_tag('devanagari', family=chinese_families(DEVANAGARI_FAMILY))
         self.end = self.buffer.create_mark('end', self.buffer.get_end_iter(), False)
         # The caret shows, so the keyboard (Shift+arrows) can select, and screen readers can follow it. Nothing is
@@ -284,9 +285,9 @@ class TranscriptWindow(Adw.Window):
                 self.buffer.insert_with_tags(self.buffer.get_end_iter(), stamp.group(1), self.time_tag)
                 line = ' ' + line[stamp.end():]
             if has_cjk(line):
-                japanese = line_family(line, self.app.settings.get('language')) == JAPANESE_FAMILY
-                self.buffer.insert_with_tags(self.buffer.get_end_iter(), line + '\n',
-                                             self.japanese_tag if japanese else self.chinese_tag)
+                family = line_family(line, self.app.settings.get('language'), self.app.settings.get('chinese_script'))
+                tag = {JAPANESE_FAMILY: self.japanese_tag, TRADITIONAL_FAMILY: self.traditional_tag}.get(family)
+                self.buffer.insert_with_tags(self.buffer.get_end_iter(), line + '\n', tag or self.chinese_tag)
             elif has_devanagari(line):
                 self.buffer.insert_with_tags(self.buffer.get_end_iter(), line + '\n', self.devanagari_tag)
             else:

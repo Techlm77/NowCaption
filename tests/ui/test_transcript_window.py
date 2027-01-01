@@ -32,7 +32,7 @@ from support.windows import SKIP, nc, screen_size, shared_app
 if nc:  # GTK and a display are there
     from gi.repository import Pango
 
-    from nowcaption.desktop import CHINESE_FAMILY, DEVANAGARI_FAMILY, JAPANESE_FAMILY
+    from nowcaption.desktop import CHINESE_FAMILY, DEVANAGARI_FAMILY, JAPANESE_FAMILY, TRADITIONAL_FAMILY
     from nowcaption.ui import transcript_window
     from support.input_method import watching_input
 
@@ -140,6 +140,21 @@ class TranscriptWindowTests(unittest.TestCase):
             found = buffer.get_start_iter().forward_search(word, 0, None)
             where = found[1] if len(found) == 3 else found[0]
             self.assertEqual(where.has_tag(tag), hindi, word)
+
+    def test_chinese_lines_get_the_traditional_font_while_chinese_is_written_in_it(self):
+        # Write Chinese in (More options): Taiwan's or Hong Kong's characters get NowCaption Sans TC
+        self.app.settings.set('chinese_script', 'taiwan')
+        self.addCleanup(self.app.settings.set, 'chinese_script', 'simplified')
+        self.newer.write_text('[13:00:00] 這個軟體的資訊很重要。\n[13:00:04] Welcome back.\n')
+        self.window.reload()
+        buffer, tag = self.window.buffer, self.window.traditional_tag
+        self.assertEqual(tag.get_property('family').split(',')[:2], [TRADITIONAL_FAMILY, CHINESE_FAMILY])
+        for word, traditional in (('軟體', True), ('Welcome', False)):
+            found = buffer.get_start_iter().forward_search(word, 0, None)
+            where = found[1] if len(found) == 3 else found[0]
+            self.assertEqual(where.has_tag(tag), traditional, word)
+        self.assertEqual(self.window.chinese_tag.get_property('family').split(',')[:2],
+                         [CHINESE_FAMILY, TRADITIONAL_FAMILY], 'Simplified falls back on Traditional')
 
     def test_japanese_lines_get_the_japanese_font(self):
         # 1.2.18: a line with kana is Japanese; one with only kanji is Japanese while Japanese is spoken

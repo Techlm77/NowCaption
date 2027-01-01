@@ -131,8 +131,9 @@ NowCaption never makes itself the app that opens your files.
 
 - **Text colour:** white by default, or yellow, lime, cyan, orange, pink, lavender, brown or red.
   NowCaption remembers it, with your text size, background and position.
-- **Font:** your desktop's font, or any installed font, such as one made for easy reading. Chinese,
-  Japanese and Hindi use NowCaption's own fonts unless the font you pick has their characters.
+- **Font:** your desktop's font, or any installed font, such as one made for easy reading. Chinese
+  (Simplified, or Traditional with 1.2.40 or later), Japanese and Hindi use NowCaption's own fonts
+  unless the font you pick has their characters.
 - **New words:** fade in by default, or appear at once, or arrive as pixels (**Pixel assemble**,
   **Pixel dissolve**, **Mosaic sharpen** or **Pixel rain**), at a fast, normal or slow speed.
 - **Motion:** new lines glide up, and "Listening…" gently pulses. Turn animations off for your

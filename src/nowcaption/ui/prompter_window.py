@@ -289,7 +289,8 @@ class PrompterWindow(Adw.Window):
         text = self.script().strip()
         if not units(text):
             return
-        self.view.set_script(text, self.chosen_language(), self.app.settings.get('font'))
+        self.view.set_script(text, self.chosen_language(), self.app.settings.get('font'),
+                             self.app.settings.get('chinese_script'))
         self.app.start_prompter(text, self.chosen_language())
 
     def show_state(self) -> None:

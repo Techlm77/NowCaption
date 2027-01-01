@@ -29,12 +29,28 @@ License: MIT
 Comment: The entries of those lists that the filter leaves alone, and the
  lists' credit.
 
+Files: src/nowcaption/engine/opencc/*
+Copyright: 2010-2026 Carbo Kuo and contributors
+License: Apache-2.0
+Comment: Open Chinese Convert's (OpenCC) tables for writing Chinese in
+ Traditional characters, as Taiwan and Hong Kong write it, and back
+ (https://github.com/BYVoid/OpenCC, version 1.4.2), unchanged but for 30 of
+ the entries of STPhrases.txt, which NowCaption leaves out (NOTICE.txt);
+ LICENSE is OpenCC's own copy of the licence.
+
+Files: src/nowcaption/engine/opencc/NOTICE.txt
+Copyright: 2026 Techlm77
+License: MIT
+Comment: The tables' credit and SHA-256 sums.
+
 Files: data/fonts/*
 Copyright: 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'
            2022 The Noto Project Authors (https://github.com/notofonts/devanagari)
 License: OFL-1.1
 Comment: NowCaption Sans SC: Noto Sans SC cut down to the characters Chinese
- captions need (tools/make-chinese-font.py). Installed in /usr/share/nowcaption/fonts.
+ captions need (tools/make-chinese-font.py); NowCaption Sans TC: Noto Sans TC
+ cut down to the characters Chinese in Traditional characters needs (the same
+ tool). Installed in /usr/share/nowcaption/fonts.
 
 Files: data/fonts/NowCaptionSansDevanagari.ttf
 Copyright: 2022 The Noto Project Authors (https://github.com/notofonts/devanagari)

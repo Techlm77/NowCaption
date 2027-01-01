@@ -70,7 +70,8 @@ class FileSubtitles:
         self.transcriber = engine.FileTranscriber(
             MediaAudio(path), lambda kind, value: GLib.idle_add(self.on_event, job, kind, value),
             pack=pack, fixes=words.WordFixes(self.app.word_list),
-            profanity=self.app.settings.get('profanity'), pieces=engine.turbo_pieces() if turbo else 1)
+            profanity=self.app.settings.get('profanity'), pieces=engine.turbo_pieces() if turbo else 1,
+            chinese_script=self.app.settings.get('chinese_script'))
         self.transcriber.start()
         self.changed()
 

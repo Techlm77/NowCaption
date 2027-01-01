@@ -203,6 +203,7 @@ class OptionsWindow(Adw.Window):
         """The languages changed (another one chosen, a download, a removal, a check): show them again."""
         self.pages[LanguagesPage.NAME].show_languages()
         self.pages[WordFixesPage.NAME].show_choices()  # which has a list depends on the language
+        self.pages[CaptionsPage.NAME].show_chinese()  # Write Chinese in shows only for Chinese
 
     def show_shortcuts(self) -> None:
         """The keyboard shortcuts' keys, or whether they work, changed: show them again."""

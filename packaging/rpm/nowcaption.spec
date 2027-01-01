@@ -12,8 +12,8 @@ Name:           nowcaption
 Version:        1.2.39
 Release:        1%{?dist}
 Summary:        On-device live captions for desktop audio, one app or the microphone
-# NowCaption (MIT), the speech model (CC-BY-4.0), sherpa-onnx, the punctuation and sound models
-# (Apache-2.0), the fonts (OFL-1.1), ONNX Runtime (MIT), and inside
+# NowCaption (MIT), the speech model (CC-BY-4.0), sherpa-onnx, the punctuation and sound models and
+# OpenCC's tables for Traditional Chinese (Apache-2.0), the fonts (OFL-1.1), ONNX Runtime (MIT), and inside
 # sherpa-onnx's wheel a copy of alsa-lib (LGPL-2.1-or-later), Eigen (MPL-2.0) and small libraries
 # (MIT, BSD-2-Clause, BSD-3-Clause): see THIRD-PARTY-NOTICES.txt.
 License:        MIT AND Apache-2.0 AND BSD-2-Clause AND BSD-3-Clause AND CC-BY-4.0 AND LGPL-2.1-or-later AND MPL-2.0 AND OFL-1.1
@@ -264,7 +264,7 @@ install -Dpm644 -t "$models/$model" models/$model/{model.int8.onnx,bpe.vocab,REA
 model=nowcaption-sound-ced-tiny-v2
 install -Dpm644 -t "$models/$model" \
   models/$model/{model.int8.onnx,class_labels_indices.csv,LICENSE,README.md}
-install -Dpm644 -t "$share/fonts" data/fonts/NowCaptionSansSC.ttf data/fonts/NowCaptionSansJP.ttf data/fonts/NowCaptionSansDevanagari.ttf data/fonts/OFL.txt
+install -Dpm644 -t "$share/fonts" data/fonts/NowCaptionSansSC.ttf data/fonts/NowCaptionSansJP.ttf data/fonts/NowCaptionSansDevanagari.ttf data/fonts/NowCaptionSansTC.ttf data/fonts/OFL.txt
 
 install -d %{buildroot}%{_bindir}
 sed 's|@LIBDIR@|%{_libdir}|g' %{SOURCE6} > %{buildroot}%{_bindir}/%{name}

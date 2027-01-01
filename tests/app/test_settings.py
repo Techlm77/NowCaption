@@ -61,6 +61,19 @@ class SettingsTests(unittest.TestCase):
             self.settings.kf.set_string('main', 'profanity', hand_edited)
             self.assertEqual(self.settings.get('profanity'), 'off', hand_edited)
 
+    def test_chinese_is_written_in_simplified_until_traditional_is_chosen_and_kept(self):
+        self.assertEqual(self.settings.get('chinese_script'), 'simplified')
+        for script in ('taiwan', 'hong-kong', 'simplified', 'taiwan'):
+            self.settings.set('chinese_script', script)
+            self.assertEqual(self.settings.get('chinese_script'), script)
+        again = settings.Settings()  # as NowCaption reads it the next time it starts
+        again.path = self.settings.path
+        again.kf.load_from_file(str(again.path), nc.GLib.KeyFileFlags.NONE)
+        self.assertEqual(again.get('chinese_script'), 'taiwan')
+        for hand_edited in ('Taiwan', 'traditional', 'zh-TW', ''):
+            self.settings.kf.set_string('main', 'chinese_script', hand_edited)
+            self.assertEqual(self.settings.get('chinese_script'), 'simplified', hand_edited)
+
     def test_one_app_is_a_sound_source_and_the_app_is_kept_by_its_programs_name(self):
         self.assertEqual((self.settings.get('source'), self.settings.get('source_app')), ('desktop', ''))
         self.settings.set('source', 'app')

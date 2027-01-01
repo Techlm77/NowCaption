@@ -71,6 +71,23 @@
     <color type="primary" scheme_preference="dark">#7a5214</color>
   </branding>
   <releases>
+    <!-- DRAFT for 1.2.40. At the release, take it out of this comment, put version first and add the date:
+         test_version.py takes the first "release version" here as the newest release.
+    <release type="stable" version="1.2.40">
+      <description>
+        <p>
+          Two apps can have captions of their own, Chinese can be written in Traditional characters, and closing the transcript no longer closes the Flatpak.
+        </p>
+        <ul>
+          <li>Flatpak: closing the transcript no longer closes NowCaption on desktops that use the IBus input method, such as GNOME and Cinnamon</li>
+          <li>With history on, each line is saved as soon as it is finished, so the newest lines are kept even if NowCaption stops unexpectedly</li>
+          <li>Vietnamese captions are no longer cut off at the top or bottom in fonts that lack some of its letters, such as the ones Ubuntu and Linux Mint use</li>
+          <li>Caption a second app separately, such as a voice chat and a game, each with its name. Off by default: it only helps when the voices come from two apps, and uses about twice the processor time. In More options, under Captions, choose One app first</li>
+          <li>Write Chinese in Traditional characters, as Taiwan or Hong Kong write it: More options, Captions, Write Chinese in</li>
+        </ul>
+      </description>
+    </release>
+    -->
     <release version="1.2.39" date="2026-12-31">
       <description>
         <p>

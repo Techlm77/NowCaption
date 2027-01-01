@@ -1,8 +1,8 @@
 Third-party notices
 
 NowCaption's own code is MIT licensed (LICENSE). Its packages also contain the libraries below, each under its own
-licence. The speech, punctuation and sound models, the language packs, the fonts and the profanity filter's lists are in
-MODEL-LICENSES.md. The AppImage contains further libraries from Ubuntu 24.04, whose notices are in usr/share/licenses
+licence. The speech, punctuation and sound models, the language packs, the fonts, the profanity filter's lists and the
+tables for Chinese in Traditional characters are in MODEL-LICENSES.md. The AppImage contains further libraries from Ubuntu 24.04, whose notices are in usr/share/licenses
 inside it.
 
 ====================================================================================================

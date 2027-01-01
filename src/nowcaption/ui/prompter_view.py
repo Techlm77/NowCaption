@@ -13,6 +13,7 @@ gi.require_version('Gsk', '4.0')
 gi.require_version('Graphene', '1.0')
 from gi.repository import Adw, Gdk, Graphene, Gsk, Gtk, Pango
 
+from ..engine.chinese_script import SIMPLIFIED
 from ..style import COLOURS, SCROLL_MS
 from ..words import right_to_left
 from .fonts import desktop_family, own_families
@@ -75,6 +76,7 @@ class ScriptView(Gtk.Box):
             ScriptView.styled = True
         self.on_pick = on_pick
         self.size, self.language, self.font, self.said, self.target = 48, 'en', '', 0, None
+        self.chinese = SIMPLIFIED  # the characters Chinese is written in (see set_script)
         self.buffer = Gtk.TextBuffer()
         self.look = self.buffer.create_tag('look')
         self.dim = self.buffer.create_tag('said')
@@ -103,9 +105,11 @@ class ScriptView(Gtk.Box):
 
     # --- how it looks ---------------------------------------------------------------------------------
 
-    def set_script(self, text: str, language: str, font: str = '') -> None:
-        """Show this script from its start, in the captions' font ('': the desktop's)."""
-        self.language, self.font = language, font
+    def set_script(self, text: str, language: str, font: str = '', chinese: str = SIMPLIFIED) -> None:
+        """Show this script from its start, in the captions' font ('': the desktop's), Chinese in
+        NowCaption's font for the characters the captions write it in (chinese: the setting
+        chinese_script)."""
+        self.language, self.font, self.chinese = language, font, chinese
         self.buffer.set_text(text)
         self.said, self.target = 0, None
         self.glide.pause()
@@ -131,7 +135,7 @@ class ScriptView(Gtk.Box):
         start, end = self.buffer.get_bounds()
         text = self.buffer.get_text(start, end, False)
         family = self.font.strip() or desktop_family()
-        own = own_families(text, self.language)
+        own = own_families(text, self.language, self.chinese)
         if own:
             family = f'{self.font},{own}' if self.font.strip() else own
         self.look.set_property('family', family)

@@ -1,6 +1,7 @@
 """More options' Captions page: what to listen to (the desktop's sound, the microphone, or one app
-picked from those playing sound, and beside it a second one), sound labels, and starting to listen
-again. The language spoken is in the captions' menu. Live translation adds its row here (captions_language_row)."""
+picked from those playing sound, and beside it a second one), the characters Chinese is written in,
+sound labels, and starting to listen again. The language spoken is in the captions' menu. Live
+translation adds its row here (captions_language_row)."""
 from __future__ import annotations
 
 import gi
@@ -12,7 +13,7 @@ from gi.repository import Adw, Gdk, GLib, Gtk
 from ... import engine
 from ..weak import weakly
 from .page import OptionsPage
-from .rows import radio_rows
+from .rows import ChoiceRow, radio_rows
 
 SOURCES = (('desktop', 'Desktop audio', 'Everything your computer plays'),
            ('mic', 'Microphone', 'Your microphone, for the people around you'),
@@ -29,17 +30,25 @@ SECOND_NOTE = ("Choose the second app below. Each app's captions show with its n
                'The captions have at least two rows.')
 NO_SECOND = 'No other app is playing sound right now. Start the sound in the second app, and it shows here.'
 
+CHINESE = 'zh'
+# Write Chinese in (the setting chinese_script, engine/chinese_script.py): value, title, what it writes
+SCRIPTS = (('simplified', 'Simplified', 'As the speech model writes it: 软件, 信息'),
+           ('taiwan', 'Traditional (Taiwan)', "Taiwan's characters and words: 軟體, 資訊"),
+           ('hong-kong', 'Traditional (Hong Kong)', "Hong Kong's characters and words: 軟件, 滑鼠"))
+SCRIPT_NOTE = 'For the captions, the transcript and subtitle files. Lines already kept stay as they are.'
+
 
 class CaptionsPage(OptionsPage):
     """Captions: Listen to (desktop audio, the microphone or one app), the app, a second app beside it
-    (off by default; it shows while One app is chosen) and Sound labels, choices that wait for Apply,
-    and Start again, which listens again at once.
-    Sound labels show only where the sound model is (see engine.sound_model_dir)."""
+    (off by default; it shows while One app is chosen), Write Chinese in and Sound labels, choices that
+    wait for Apply, and Start again, which listens again at once.
+    Sound labels show only where the sound model is (see engine.sound_model_dir), Write Chinese in
+    only while Chinese is on this computer or chosen."""
 
     NAME, TITLE = 'captions', 'Captions'
     # The app comes before the source: Apply then starts listening to the app chosen with it once.
     SETTINGS = {'second-app': 'second_app', 'two-apps': 'two_apps', 'source-app': 'source_app', 'source': 'source',
-                'sound-labels': 'sound_labels'}
+                'sound-labels': 'sound_labels', 'chinese-script': 'chinese_script'}
 
     def __init__(self, app, chosen, on_change) -> None:
         """See OptionsPage."""
@@ -61,6 +70,7 @@ class CaptionsPage(OptionsPage):
             language = Adw.PreferencesGroup(title='Language')
             language.add(shown)
             self.later.append(language)
+        self.later.append(self.chinese_group())
         self.sounds_row = None
         if engine.sound_model_dir() is not None:
             self.later.append(self.sounds_group())
@@ -194,6 +204,24 @@ class CaptionsPage(OptionsPage):
         """Show captions in: the language the captions are shown in, for live translation; None until
         NowCaption translates."""
         return None
+
+    # --- Write Chinese in ---------------------------------------------------------------------
+
+    def chinese_group(self) -> Adw.PreferencesGroup:
+        """Chinese: the characters it is written in, a dropdown for the choice 'chinese-script', each
+        way described. Shown only for Chinese (show_chinese)."""
+        self.script_row = ChoiceRow('Write Chinese in', self.chosen.lookup_action('chinese-script'), SCRIPTS,
+                                    describe=True)
+        self.chinese = Adw.PreferencesGroup(title='Chinese', description=SCRIPT_NOTE)
+        self.chinese.add(self.script_row)
+        self.show_chinese()
+        return self.chinese
+
+    def show_chinese(self) -> None:
+        """Show Write Chinese in while Chinese is on this computer or is the language chosen; hide it
+        otherwise. What is chosen stays either way, and changes only Chinese."""
+        codes = [code for code, *_ in self.app.languages_spoken()]
+        self.chinese.set_visible(CHINESE in codes or self.app.settings.get('language') == CHINESE)
 
     # --- Sound labels -------------------------------------------------------------------------
 

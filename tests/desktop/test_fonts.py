@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""NowCaption's own Chinese font (1.2.6), Japanese font (1.2.18) and Devanagari font (1.2.27): on a
-system with no font for Chinese characters, captions showed boxes, and Debian and openSUSE have none for
-Hindi. desktop/fonts.py adds data/fonts/NowCaptionSansSC.ttf, NowCaptionSansJP.ttf and
-NowCaptionSansDevanagari.ttf to fontconfig before GTK lays out text. Checked in fresh processes that see no
-system fonts at all (an empty fontconfig setup), with Pango as GTK uses it. Needs PyGObject.
+"""NowCaption's own Chinese font (1.2.6), Japanese font (1.2.18) and Devanagari font (1.2.27), and the
+Traditional Chinese one: on a system with no font for Chinese characters, captions showed boxes, and
+Debian and openSUSE have none for Hindi. desktop/fonts.py adds data/fonts/NowCaptionSansSC.ttf,
+NowCaptionSansJP.ttf, NowCaptionSansDevanagari.ttf and the rest of its FONTS to fontconfig before GTK lays
+out text. Checked in fresh processes that see no system fonts at all (an empty fontconfig setup), with
+Pango as GTK uses it. Needs PyGObject.
 """
 import os
 import subprocess
@@ -22,12 +23,17 @@ JAPANESE = 'ゲームの売り場で働いています。コーヒーは五百�
 # Conjuncts (द्ध, क्ष, त्र), the repha of र्, vowel signs above and below, a nukta, chandrabindu, the danda
 # (commas and question marks are the desktop font's, which these fresh processes do not have).
 HINDI = 'मैं ठीक हूँ धन्यवाद। क्षमा करें यह शुद्ध त्रुटि है। कर्म और ज़िंदगी कृपया।'
+# Taiwan's and Hong Kong's characters and words, as engine/chinese_script.py writes them (綫 and 衞 are Hong Kong's)
+TRADITIONAL = '這個軟體的資訊很重要，我的頭髮乾了嗎？「後來」他們說：綫、衞、裏。'
 
-# Counts the characters Pango finds no font for, after adding NowCaption's fonts or not (argv[1]).
+# Counts the characters Pango finds no font for, after adding NowCaption's fonts, its Simplified Chinese
+# one alone, or none (argv[1]).
 PROBE = '''
 import sys
 from nowcaption.desktop import fonts
-added = fonts.add_own_fonts() if sys.argv[1] == "add" else []
+if sys.argv[1] == "sc":
+    fonts.FONTS = ("NowCaptionSansSC.ttf",)
+added = fonts.add_own_fonts() if sys.argv[1] in ("add", "sc") else []
 import gi
 gi.require_version("Pango", "1.0")
 gi.require_version("PangoCairo", "1.0")
@@ -85,18 +91,28 @@ class OwnFontTests(unittest.TestCase):
         return int(out[0]), int(out[1])
 
     def test_chinese_has_a_font_even_where_the_system_has_none(self):
+        from nowcaption.desktop import fonts
         self.assertGreater(self.probe('none')[1], 0, 'with no fonts at all, Chinese shows as boxes')
         added, unknown = self.probe('add')
-        self.assertEqual(added, 3)
+        self.assertEqual(added, len(fonts.FONTS))
         self.assertEqual(unknown, 0)
 
     def test_japanese_has_a_font_even_where_the_system_has_none(self):
+        from nowcaption.desktop import fonts
         self.assertGreater(self.probe('none', JAPANESE)[1], 0, 'with no fonts at all, Japanese shows as boxes')
-        self.assertEqual(self.probe('add', JAPANESE), (3, 0))
+        self.assertEqual(self.probe('add', JAPANESE), (len(fonts.FONTS), 0))
 
     def test_hindi_has_a_font_even_where_the_system_has_none(self):
+        from nowcaption.desktop import fonts
         self.assertGreater(self.probe('none', HINDI)[1], 0, 'with no fonts at all, Hindi shows as boxes')
-        self.assertEqual(self.probe('add', HINDI), (3, 0))
+        self.assertEqual(self.probe('add', HINDI), (len(fonts.FONTS), 0))
+
+    def test_traditional_chinese_has_a_font_that_the_simplified_one_is_not(self):
+        from nowcaption.desktop import fonts
+        added, unknown = self.probe('sc', TRADITIONAL)
+        self.assertEqual(added, 1)
+        self.assertGreater(unknown, 10, 'the Simplified font lacks most of Traditional Chinese')
+        self.assertEqual(self.probe('add', TRADITIONAL), (len(fonts.FONTS), 0))
 
     def test_the_devanagari_font_joins_conjuncts_and_leaves_latin_to_the_desktop_font(self):
         # With no other fonts, क्ष (three characters) becomes one shape and द्ध a stacked one: the
@@ -119,11 +135,13 @@ class OwnFontTests(unittest.TestCase):
 
     def test_the_font_comes_with_its_licence(self):
         from nowcaption.desktop import fonts
-        chinese, japanese, devanagari = fonts.own_fonts()
-        self.assertEqual(chinese, ROOT / 'data' / 'fonts' / 'NowCaptionSansSC.ttf')
-        self.assertEqual(japanese, ROOT / 'data' / 'fonts' / 'NowCaptionSansJP.ttf')
-        self.assertEqual(devanagari, ROOT / 'data' / 'fonts' / 'NowCaptionSansDevanagari.ttf')
-        licence = (chinese.parent / 'OFL.txt').read_text()
+        found = fonts.own_fonts()
+        self.assertEqual(found, [ROOT / 'data' / 'fonts' / name for name in fonts.FONTS])
+        self.assertEqual({path.name for path in (ROOT / 'data' / 'fonts').glob('*.ttf')}, set(fonts.FONTS))
+        for name in ('NowCaptionSansSC.ttf', 'NowCaptionSansJP.ttf', 'NowCaptionSansDevanagari.ttf'):
+            self.assertIn(name, fonts.FONTS)
+        self.assertIn('NowCaptionSansTC.ttf', fonts.FONTS)
+        licence = (found[0].parent / 'OFL.txt').read_text()
         self.assertIn('SIL OPEN FONT LICENSE Version 1.1', licence)
         self.assertIn('Copyright 2022 The Noto Project Authors', licence)  # the Devanagari font's
 

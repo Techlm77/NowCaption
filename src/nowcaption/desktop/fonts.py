@@ -1,5 +1,5 @@
-"""NowCaption's own fonts: a Chinese one, a Japanese one and a Devanagari one (Hindi), for systems
-that have no font for those scripts.
+"""NowCaption's own fonts: two Chinese ones (Simplified and Traditional), a Japanese one and a Devanagari
+one (Hindi), for systems that have no font for those scripts.
 
 Many systems install none (Arch, for one), and Chinese captions then show as boxes; the ones
 systems have differ (Korean or Traditional Chinese forms, a full stop in the middle of the line,
@@ -13,6 +13,9 @@ characters Japanese uses, ー among them, and draws the kanji it shares in their
 Hindi captions get NowCaptionSansDevanagari.ttf (Noto Sans Devanagari cut down,
 tools/make-devanagari-font.py; DEVANAGARI_FAMILY): Debian and openSUSE install no font with
 Devanagari, and where fontconfig finds one by itself it is often GNU FreeSans, with no medium weight.
+Chinese written in Traditional characters (engine/chinese_script.py) gets NowCaptionSansTC.ttf (Noto
+Sans TC cut down, tools/make-chinese-font.py --traditional; TRADITIONAL_FAMILY): the Simplified font
+lacks most of its characters and draws the ones they share in their Simplified shapes.
 
 Uses nothing else in NowCaption. fontconfig is the system's (the Flatpak runtime's, or the host's
 for the AppImage, which leaves fontconfig out on purpose), loaded with ctypes as Pango loads it.
@@ -27,8 +30,9 @@ from pathlib import Path
 
 LOG = logging.getLogger(__name__)
 
-FONTS = ('NowCaptionSansSC.ttf', 'NowCaptionSansJP.ttf', 'NowCaptionSansDevanagari.ttf')
+FONTS = ('NowCaptionSansSC.ttf', 'NowCaptionSansJP.ttf', 'NowCaptionSansDevanagari.ttf', 'NowCaptionSansTC.ttf')
 CHINESE_FAMILY = 'NowCaption Sans SC'  # NowCaptionSansSC.ttf's family
+TRADITIONAL_FAMILY = 'NowCaption Sans TC'  # NowCaptionSansTC.ttf's family: Chinese in Traditional characters
 JAPANESE_FAMILY = 'NowCaption Sans JP'  # NowCaptionSansJP.ttf's family
 DEVANAGARI_FAMILY = 'NowCaption Sans Devanagari'  # NowCaptionSansDevanagari.ttf's family
 

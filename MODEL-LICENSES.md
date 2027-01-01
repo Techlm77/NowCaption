@@ -15,6 +15,7 @@ with the credit it asks for, and the data and tools the models were made with.
 | Speech models for the languages you download (downloaded separately) | CC-BY-4.0 | [Languages you download](#languages-you-download) |
 | Speech engine and other libraries | each its own, such as Apache-2.0, MIT, BSD-2-Clause, BSD-3-Clause, MPL-2.0, LGPL-2.1-or-later and, in the AppImage, Python's PSF license | [Libraries](#libraries) |
 | Profanity filter lists | CC-BY-4.0 | [Profanity filter lists](#profanity-filter-lists) |
+| Tables for Chinese in Traditional characters | Apache-2.0 | [Chinese in Traditional characters](#chinese-in-traditional-characters) |
 | Fonts | SIL Open Font License 1.1 | [Font](#font) |
 | Speech and tools used for training (not part of NowCaption) | each its own | [Speech the model was trained on](#speech-the-model-was-trained-on), [Tools the models were trained with](#tools-the-models-were-trained-with) |
 
@@ -295,16 +296,28 @@ The filter leaves some of their entries alone, everyday words in speech such as 
 fish and the Portuguese for to eat: `left-out.txt`, beside the lists, names them. `NOTICE.txt` there
 gives the same credit.
 
+## Chinese in Traditional characters
+
+| Tables | By | License |
+|---|---|---|
+| The tables that write Chinese in Taiwan's and Hong Kong's Traditional characters and words, and read a word typed in them back as Simplified (`src/nowcaption/engine/opencc/`): [Open Chinese Convert (OpenCC)](https://github.com/BYVoid/OpenCC) 1.4.2's CJK_Compatibility_Ideographs, STPhrases, STPhrases_GeneratedFromRegionalPhrases, STCharacters, TWPhrases, TWVariantsPhrases, TWVariants, HKPhrases, HKVariantsPhrases, HKVariants, TSPhrases, TSCharacters, TWPhrasesRev, TWVariantsRevPhrases, TWVariantsRev, HKPhrasesRev, HKVariantsRevPhrases and HKVariantsRev; unchanged, but for 30 of STPhrases' 49,238 entries, which NowCaption leaves out | Carbo Kuo and contributors | Apache-2.0 (`LICENSE`, beside them) |
+
+NowCaption's own code reads them (`src/nowcaption/engine/chinese_script.py`, MIT) and converts in the
+way of OpenCC's configurations s2twp and s2hkp, and tw2sp and hk2sp for the word list, each with its
+normalisation of CJK compatibility ideographs. `NOTICE.txt`, beside the tables, gives their source,
+the change and SHA-256 sums.
+
 ## Font
 
 | Font | By | License |
 |---|---|---|
 | NowCaption Sans SC (`data/fonts/NowCaptionSansSC.ttf`): [Noto Sans SC](https://github.com/google/fonts/tree/main/ofl/notosanssc) cut down to the characters Chinese captions need, by [`tools/make-chinese-font.py`](tools/make-chinese-font.py) | Adobe, for Google's Noto project | SIL Open Font License 1.1 ([OFL.txt](data/fonts/OFL.txt)) |
 | NowCaption Sans JP (`data/fonts/NowCaptionSansJP.ttf`): [Noto Sans JP](https://github.com/google/fonts/tree/main/ofl/notosansjp) cut down to the characters Japanese captions need, by [`tools/make-japanese-font.py`](tools/make-japanese-font.py) | Adobe, for Google's Noto project | SIL Open Font License 1.1 ([OFL.txt](data/fonts/OFL.txt), the same license text) |
+| NowCaption Sans TC (`data/fonts/NowCaptionSansTC.ttf`): [Noto Sans TC](https://github.com/google/fonts/tree/main/ofl/notosanstc) cut down to the characters Chinese in Traditional characters needs, by [`tools/make-chinese-font.py`](tools/make-chinese-font.py) | Adobe, for Google's Noto project | SIL Open Font License 1.1 ([OFL.txt](data/fonts/OFL.txt), the same license text) |
 | NowCaption Sans Devanagari (`data/fonts/NowCaptionSansDevanagari.ttf`): [Noto Sans Devanagari](https://github.com/google/fonts/tree/main/ofl/notosansdevanagari) cut down to the Devanagari Hindi captions need, by [`tools/make-devanagari-font.py`](tools/make-devanagari-font.py) | The Noto Project Authors | SIL Open Font License 1.1 ([OFL.txt](data/fonts/OFL.txt), the same license text) |
 
 NowCaption puts them first for Chinese, Japanese and Hindi captions, so they show on systems with no
-such font and look the same on every system, Japanese in its own shapes. As modified versions they have
+such font and look the same on every system, Japanese and Traditional Chinese in their own shapes. As modified versions they have
 names of their own, as the license asks.
 
 ## Speech the model was trained on

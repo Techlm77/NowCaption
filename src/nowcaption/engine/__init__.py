@@ -1,9 +1,9 @@
 """The speech pipeline and transcript storage: audio capture (the desktop's sound, the microphone
 or one app's sound), speech recognition (a sherpa-onnx streaming transducer plus a punctuation
 model, or a language pack's transducer), sound labels (a small sound model beside it), caption text
-and its profanity filter, the history files and the transcript as subtitles; and the language
-packs: finding them, the list of those that can be downloaded, and installing them (installer.py,
-the only module that goes online).
+with its profanity filter and Chinese in Traditional characters, the history files and the
+transcript as subtitles; and the language packs: finding them, the list of those that can be
+downloaded, and installing them (installer.py, the only module that goes online).
 
 Uses words only, and no gi but capture.py's GStreamer, imported when a Capture is made, so the
 engine imports with NumPy alone (CONTRIBUTING.md). libpulse (pulse.py, for one app's sound) loads
@@ -14,6 +14,8 @@ from .captioner import MAX_LINE, PAUSE_S, RATE, WARMUP_S, Captioner
 from .capture import APP, DESKTOP, MICROPHONE, Capture, app_device
 from .catalogue import Catalogue, CatalogueError, Offer
 from .catalogue import current as current_catalogue
+from .chinese_script import SCRIPTS as CHINESE_SCRIPTS
+from .chinese_script import script_converter
 from .file_transcriber import FileTranscriber, file_subtitles, turbo_pieces
 from .history import (
     HISTORY_CHOICES,
@@ -63,6 +65,7 @@ __all__ = [
     'App', 'app_title', 'playing_apps', 'PulseError',
     'APP', 'DESKTOP', 'MICROPHONE', 'Capture', 'app_device',
     'Catalogue', 'CatalogueError', 'Offer', 'current_catalogue',
+    'CHINESE_SCRIPTS', 'script_converter',
     'FileTranscriber', 'file_subtitles', 'turbo_pieces',
     'HISTORY_CHOICES', 'HISTORY_DAYS', 'history_cutoff', 'history_dir', 'history_file',
     'history_files', 'history_span', 'history_title', 'prune_history', 'session_heading',

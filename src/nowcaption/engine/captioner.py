@@ -17,12 +17,15 @@ written, with no punctuation model, apart from two habits put right (see LATE_MA
 Sound labels ("[Laughter]", see sounds.py) are lines of their own among the speech, shown as they are:
 punctuation runs over the words around them as if they were not there (see add_sound).
 
-The profanity filter (profanity.py) comes last, after the word fixes: on the passage each update shows,
-and on each line as the transcript keeps it, so its history, Copy, Save and subtitle files have the
-words as the captions showed them.
+The profanity filter (profanity.py) comes after the word fixes, and Chinese in Traditional characters
+(chinese_script.py), for those who chose it, last: on the passage each update shows, and on each line
+as the transcript keeps it, so its history, Copy, Save and subtitle files have the words as the
+captions showed them. With Traditional chosen, the word list is typed as the captions show it: a word
+heard is also looked for as the model writes it, and what it says to show instead stays as typed
+where the list writes it, and only there (Converter.for_words).
 
-No threads: RecognitionWorker (worker.py) owns the Captioner. Depends on words.py, profanity.py,
-steady.py and transcript.py only.
+No threads: RecognitionWorker (worker.py) owns the Captioner. Depends on words.py, chinese_script.py,
+profanity.py, steady.py and transcript.py only.
 """
 from __future__ import annotations
 
@@ -34,7 +37,19 @@ from collections.abc import Callable, Iterable
 
 import numpy as np
 
-from ..words import ARABIC_MARKS, CJK_CLOSE, DEVANAGARI_MARKS, WordFixes, has_cjk, spaced, unspaced
+from ..words import (
+    ARABIC_MARKS,
+    CJK_CLOSE,
+    DEVANAGARI_MARKS,
+    KEEP_CLOSE,
+    KEEP_OPEN,
+    WordFixes,
+    has_cjk,
+    spaced,
+    unmarked,
+    unspaced,
+)
+from .chinese_script import SAME, Converter
 from .profanity import OFF, ProfanityFilter
 from .steady import HOLD_S, SteadyText
 from .transcript import TranscriptStore, stamp
@@ -128,7 +143,7 @@ class Captioner:
                  on_warning: Callable[[str], None] | None = None, store: TranscriptStore | None = None,
                  keep_raw: bool = False, fixes: WordFixes | None = None, cased: bool = False,
                  profanity: ProfanityFilter | None = None, tight: bool = False,
-                 now: Callable[[], float] | None = None) -> None:
+                 now: Callable[[], float] | None = None, script: Converter | None = None) -> None:
         """recognizer: a sherpa-onnx OnlineRecognizer (see models.load_recognizer); punctuation: an
         OnlinePunctuation, or None for sentence case only. on_warning(message) says when something
         degrades; store keeps the finished lines (a new TranscriptStore by default); keep_raw also
@@ -138,12 +153,15 @@ class Captioner:
         profanity: the profanity filter for this recognizer's language (none by default). tight: its
         language runs Latin words on with its own characters (Japanese, words.TIGHT). now: the
         clock the lines are timed by (time.time by default; a file's own time for its subtitles,
-        see file_transcriber.py)."""
+        see file_transcriber.py). script: what turns the Chinese pack's Simplified characters into
+        the Traditional ones chosen (chinese_script.script_converter; none by default)."""
         self.now = now or (lambda: time.time())  # looked up at each call: tests stand in for time.time
         self.rec, self.punct = recognizer, punctuation
         self.cased, self.tight = cased, tight
         self.fixes = fixes or WordFixes()  # the user's word list
         self.profanity = profanity if profanity is not None else OFF
+        self.script = script if script is not None else SAME
+        self.words_for_script()
         self.on_update, self.on_warning = on_update, on_warning
         # settled lines, until cleared
         self.store = store if store is not None else TranscriptStore(on_warning=on_warning)
@@ -197,12 +215,18 @@ class Captioner:
 
     def heard(self, raw: str) -> str:
         """The model's words with the word list's fixes for what it mishears."""
-        return self.fixes.heard(raw) if self.fixes else raw
+        return self.heard_fixes.heard(raw) if self.heard_fixes else raw
+
+    def words_for_script(self) -> None:
+        """The word list as the characters chosen for Chinese need it (Converter.for_words): the
+        fixes for what the model mishears, with what they write marked where the conversion keeps it."""
+        self.heard_fixes = self.script.for_words(self.fixes)
 
     def set_fixes(self, fixes: WordFixes) -> None:
         """A new word list. Its spelling applies to the lines still live and the words being
         spoken; what it says the model mishears, to words heard from now on."""
         self.fixes = fixes
+        self.words_for_script()
         self.live_input = None  # punctuate the live passage again, now with the new list
         if self.on_update and (self.partial.strip() or self.count > self.settled):
             self.on_update(self.caption_text())
@@ -213,6 +237,29 @@ class Captioner:
         self.profanity = profanity
         if self.on_update and (self.shown or self.partial.strip() or self.count > self.settled):
             self.on_update(self.caption_text())
+
+    def set_script(self, script: Converter) -> None:
+        """Chinese in other characters from now on (chinese_script.py). As with set_profanity, the
+        passage on screen shows it at once, and the lines the transcript has kept stay as they were."""
+        self.script = script
+        self.words_for_script()
+        if self.on_update and (self.shown or self.partial.strip() or self.count > self.settled):
+            self.on_update(self.caption_text())
+
+    def written(self, text: str, passage: bool = False) -> str:
+        """text as the captions show it and the transcript keeps it: through the profanity filter, then
+        in the characters chosen for Chinese. passage: text is the passage on screen, Chinese spaced
+        (words.spaced); else a line as people read it. What the word list wrote stays as typed, there
+        only (its marks go here too: see Converter.for_words)."""
+        out = self.profanity.apply(text)
+        if self.profanity.active and (KEEP_OPEN in text or KEEP_CLOSE in text):
+            # The filter reads the list's writing apart from the words either side of it; if a word it
+            # filters runs over the edge, the filter wins, and that text is converted as if the list
+            # had not written it (as OpenCC converts it: no harm but a character's shape).
+            bare = self.profanity.apply(SAME.apply(text, spaced_form=passage))
+            if SAME.apply(out, spaced_form=passage) != bare:
+                out = bare
+        return self.script.apply(out, spaced_form=passage)
 
     def feed(self, pcm16: bytes | bytearray | memoryview | np.ndarray) -> None:
         """Recognise a block of 16 kHz mono PCM16 audio (bytes, or an int16 array). Digital silence
@@ -306,7 +353,10 @@ class Captioner:
             old.finish()
         self.store, self.raw = old.store, old.raw
         self.fixes = old.fixes
+        self.words_for_script()
         self.recent, self.first, self.settled = old.recent, old.first, old.settled
+        if not same_models:  # the word list's marks (Converter.for_words) are for its own model's text only
+            self.recent = [(ts, kind, unmarked(raw)) for ts, kind, raw in self.recent]
         self.shown, self.live = old.shown.copy(), old.live.copy()
         self.live_input, self.live_exact = old.live_input, old.live_exact
 
@@ -381,7 +431,7 @@ class Captioner:
             text = self.settle(line)
             # Copy/Save must retain the same punctuation that freezes on screen (and the same filter).
             # The newest LIVE_LINES remain editable in recent until this point.
-            self.store.append(line[0], self.profanity.apply(unspaced(text, self.tight)))
+            self.store.append(line[0], self.written(unspaced(text, self.tight)))
             self.shown.append(text)
             self.settled += 1
             self.live_input = None
@@ -616,7 +666,7 @@ class Captioner:
         so that phrases split at pauses still read as sentences. Only the newest LIVE_LINES are
         re-punctuated; older lines keep the punctuation they were last shown with, otherwise a
         comma that comes and goes far back in the passage would re-wrap every row. The profanity
-        filter is applied last, to the whole passage.
+        filter and the characters chosen for Chinese are applied last, to the whole passage.
 
         growing: the words still being spoken changed. When only the last word grew (the model
         spells long words out a piece at a time: a quarter of all updates), the punctuation
@@ -639,7 +689,7 @@ class Captioner:
         out = self.with_sounds(self.live)
         oldest = self.count - self.DISPLAY_LINES  # first line still in the passage
         shown = [s for s in self.shown[max(0, oldest - (self.settled - len(self.shown))):] if s]
-        return self.profanity.apply(' '.join(shown + out))
+        return self.written(' '.join(shown + out), passage=True)
 
     def with_sounds(self, words: list[str]) -> list[str]:
         """The live passage's punctuated words with the sound labels among them, where they came:
@@ -713,7 +763,8 @@ class Captioner:
     def pending_lines(self) -> list[tuple[float, str]]:
         """The lines not in the store yet, as last shown: the newest finished lines, whose
         punctuation can still change, then the words still being spoken, each through the profanity
-        filter as the store keeps them. Call caption_text() first."""
+        filter and in the characters chosen for Chinese, as the store keeps them. Call caption_text()
+        first."""
         pending = list(self.recent[self.settled - self.first:])
         if self.partial.strip():
             pending.append((self.partial_since or self.now(), None, self.heard(self.partial.strip())))
@@ -721,12 +772,12 @@ class Captioner:
         out, offset = [], 0
         for i, (ts, kind, raw) in enumerate(pending):
             if kind == SOUND:
-                out.append((ts, self.profanity.apply(unspaced(raw, self.tight))))
+                out.append((ts, self.written(unspaced(raw, self.tight))))
                 continue
             # Preserve the entire visible passage even if a punctuation backend
             # changes whitespace: the final line receives all remaining words.
             end = len(self.live) if i == last else offset + len(raw.split())
-            out.append((ts, self.profanity.apply(unspaced(' '.join(self.live[offset:end]), self.tight))))
+            out.append((ts, self.written(unspaced(' '.join(self.live[offset:end]), self.tight))))
             offset = end
         return out
 

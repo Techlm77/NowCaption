@@ -19,7 +19,7 @@ from gi.repository import Adw, Gdk, GLib, Gtk, Pango
 from ...style import BOTTOM_GAP, COLOURS, FADE_IN_MS, MIN_WIDTH, PAD_X, PAD_Y, ROWS, STATUS_MS
 from ...words import VIETNAMESE, has_cjk, has_devanagari, has_vietnamese, tight
 from ..caption_text import CaptionText, StyledLabel
-from ..fonts import JAPANESE, chinese_first, desktop_family, devanagari_first
+from ..fonts import JAPANESE, TRADITIONAL_FAMILY, chinese_first, desktop_family, devanagari_first, own_family
 from . import layer_shell, x11
 from .docking import Docking
 from .lanes import LaneRows, lanes_css, lanes_room
@@ -434,15 +434,20 @@ class CaptionWindow(Gtk.ApplicationWindow):
 
     def chinese_font(self, font: str) -> str:
         """The font to put before font (empty: the desktop's) for Chinese or Japanese captions:
-        NowCaption's own for the language spoken (ui/fonts.py), unless font has its characters itself."""
-        return chinese_first(self.label.get_pango_context(), font, self.settings.get('language'))
+        NowCaption's own for the language spoken and the characters Chinese is written in
+        (ui/fonts.py), unless font has its characters itself."""
+        return chinese_first(self.label.get_pango_context(), font, self.settings.get('language'),
+                             self.settings.get('chinese_script'))
 
     def row_sample(self) -> str:
         """Text as tall as a caption row: Chinese characters stand taller than Latin letters in
         most fonts that have them (see check_chinese), Devanagari fonts reach higher and lower
         for Hindi's vowel signs (see check_devanagari), and some of Vietnamese's letters may come
-        from a taller font than the caption's own (see check_vietnamese)."""
-        return ('Ag' + ('国' if self.cjk_rows else '') + ('कि' if self.devanagari_rows else '')
+        from a taller font than the caption's own (see check_vietnamese). The Chinese one is in the
+        characters the captions are written in: the Traditional font has 國, not 国."""
+        own = own_family(self.settings.get('language'), self.settings.get('chinese_script'))
+        chinese = '國' if own == TRADITIONAL_FAMILY else '国'
+        return ('Ag' + (chinese if self.cjk_rows else '') + ('कि' if self.devanagari_rows else '')
                 + (VIETNAMESE if self.vietnamese_rows else ''))
 
     def font_heights(self) -> tuple[int, int]:

@@ -410,6 +410,31 @@ class WorkerLaneTests(unittest.TestCase):
             w.feed(1, block(name), lane)
         self.assertEqual(self.events.wait('lanes', lambda v: v[0] == 1 and all(v[1]))[1], ('NVIDIA', 'NVIDIA'))
 
+    def test_chinese_in_traditional_characters_reaches_both_and_their_history(self):
+        folder = TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.addCleanup(lambda: w.join(3))
+        history = Path(folder.name) / 'history.txt'
+        w = self.worker(a=['软件', '软件', '软件'], b=['鼠标', '鼠标', '鼠标'])
+        w.set_chinese_script('taiwan')
+        w.set_language(engine.Pack('nowcaption-zh-v1', 'zh', 'Chinese', 1, Path('/nowhere'), (),
+                                   writes='capitals and punctuation'))
+        self.events.wait('language')  # audio that comes while a model loads is let go
+        w.set_history(history)
+        self.two()
+        for script, first, second in (('taiwan', '軟體', '滑鼠'), ('simplified', '软件', '鼠标'),
+                                      ('hong-kong', '軟件', '滑鼠')):
+            if script != 'taiwan':  # chosen already, before there were two
+                w.set_chinese_script(script)
+            w.clear(0)  # the lines before stay as they were written
+            for name, lane in (('a', 0), ('b', 1)):
+                w.feed(1, block(name), lane)
+                w.feed(1, SILENCE * 20, lane)
+            said = self.events.snapshot(w).splitlines()
+            self.assertEqual([line[11:] for line in said], [f'Discord: {first}', f'Firefox: {second}'], script)
+            self.assertEqual(history.read_text().splitlines(), said)
+        self.assertFalse(w.broken)
+
     def test_a_failure_in_one_recovers_both_and_keeps_the_lines(self):
         w = self.worker(a=['one ', 'two '], b=['three ', 'four '])
         self.two()

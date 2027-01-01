@@ -8,7 +8,9 @@ from the last place, the better they must fit. So reading on needs little, a ski
 sentence is found within its first few words, and talk that is not in the script moves nothing.
 
 No audio, models or threads, and nothing about any one language: Chinese and Japanese go character by
-character. Depends on words.py only.
+character. Chinese is heard in the characters the captions are written in (chinese_script.py), so the
+script is read in them too, and one written in Simplified still follows while Traditional is chosen.
+Depends on words.py, and on chinese_script.py's Converter for that.
 """
 from __future__ import annotations
 
@@ -16,10 +18,14 @@ import bisect
 import re
 import unicodedata
 from collections import Counter
+from typing import TYPE_CHECKING
 
 import numpy as np
 
 from ..words import has_cjk, unit_spans, units
+
+if TYPE_CHECKING:
+    from .chinese_script import Converter
 
 HEARD = 8           # how many of the last words heard are aligned
 FADE = 0.88         # how much less each word counts than the one after it
@@ -73,11 +79,21 @@ class ScriptFollower:
     """Follows one script. place is the index of the last word said (-1 before the first), in
     words, whose spans give each one's start and end in the script's text."""
 
-    def __init__(self, script: str) -> None:
+    def __init__(self, script: str, convert: Converter | None = None) -> None:
+        """convert: the characters the words heard are written in (chinese_script.script_converter);
+        the script is read in them too (Converter.parts), its words still where the script has them."""
         self.spans, tokens = [], []
-        for start, end in unit_spans(script):
-            for token in units(plain(script[start:end])):  # "well-known" is said as two words, "—" as none
-                self.spans.append((start, end))
+        text, origin = script, None
+        if convert is not None and convert.active:
+            parts = convert.parts(script)
+            text, origin = ''.join(out for _, _, out in parts), []
+            for start, end, out in parts:  # where each character of text is in the script
+                one = len(out) == end - start
+                origin += [(start + i, start + i + 1) if one else (start, end) for i in range(len(out))]
+        for start, end in unit_spans(text):
+            span = (start, end) if origin is None else (origin[start][0], origin[end - 1][1])
+            for token in units(plain(text[start:end])):  # "well-known" is said as two words, "—" as none
+                self.spans.append(span)
                 tokens.append(token)
         self.place = -1
         self.heard: list[str] = []

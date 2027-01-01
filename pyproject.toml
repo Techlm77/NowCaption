@@ -20,9 +20,10 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 # The list of languages that can be downloaded, as it was when this version was released, the
-# names of the sounds labelled in captions (NowCaption's own, MIT, see sounds.json), and the profanity
-# filter's lists (CC-BY-4.0, see profanity-lists/NOTICE.txt).
-"nowcaption.engine" = ["languages.json", "sounds.json", "profanity-lists/*.txt"]
+# names of the sounds labelled in captions (NowCaption's own, MIT, see sounds.json), the profanity
+# filter's lists (CC-BY-4.0, see profanity-lists/NOTICE.txt), and OpenCC's tables for Chinese in
+# Traditional characters (Apache-2.0, see opencc/NOTICE.txt).
+"nowcaption.engine" = ["languages.json", "sounds.json", "profanity-lists/*.txt", "opencc/*.txt", "opencc/LICENSE"]
 
 [tool.ruff]
 # The code wraps at about 120 characters (99% of lines are under 114); no formatter is used.
